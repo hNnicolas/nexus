@@ -7,7 +7,7 @@ import { API_URL } from "@/lib/api";
 export const dynamic = "force-dynamic";
 
 const REQUEST_HEADERS = ["accept", "content-type", "cookie", "origin", "user-agent", "x-forwarded-for"];
-const RESPONSE_HEADERS = ["cache-control", "content-type", "retry-after", "x-ratelimit-limit", "x-ratelimit-remaining", "x-ratelimit-reset"];
+const RESPONSE_HEADERS = ["cache-control", "content-disposition", "content-type", "retry-after", "x-ratelimit-limit", "x-ratelimit-remaining", "x-ratelimit-reset"];
 const MAX_BODY = 64 * 1024;
 
 async function proxy(req: Request, { params }: { params: Promise<{ path: string[] }> }): Promise<Response> {

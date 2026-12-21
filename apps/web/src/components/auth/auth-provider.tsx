@@ -15,6 +15,8 @@ interface AuthContextValue {
   state: AuthState;
   setProfile(profile: PlayerProfile): void;
   logout(): Promise<boolean>;
+  /** Après suppression du compte : la session n'existe plus côté serveur. */
+  clear(): void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -43,7 +45,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return res.ok;
   }, []);
 
-  const value = useMemo(() => ({ state, setProfile, logout }), [state, setProfile, logout]);
+  const clear = useCallback(() => setState({ status: "guest" }), []);
+  const value = useMemo(() => ({ state, setProfile, logout, clear }), [state, setProfile, logout, clear]);
   return <AuthContext value={value}>{children}</AuthContext>;
 }
 

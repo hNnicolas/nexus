@@ -53,7 +53,8 @@ runs.finish(score, preuve) ─────────────────�
 ```
 src/app.ts               Fastify : cookie, rate limit, garde d'origine, erreurs JSON
 src/auth/*               Inscription, connexion, sessions (jeton aléatoire, SHA-256 en base), Argon2id
-src/runs/*               Parcours classés, ouverture/validation des parties, pool de rejeu
+src/account/*            Historique, export des données, suppression du compte (cascade)
+src/runs/*               Parcours classés, ouverture/validation des parties, pool de rejeu, purge des parties abandonnées
 src/leaderboards/*       Meilleure partie validée de chaque joueur
 prisma/schema.prisma     users, sessions, runs
 ```

@@ -4,6 +4,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../app";
 import { toProfile } from "../auth/profile";
+import { requireUser } from "../auth/require-user";
 import { HttpError, parse } from "../http/errors";
 import { findTrack, tickBudget } from "./tracks";
 
@@ -21,8 +22,7 @@ export function runRoutes(app: FastifyInstance, ctx: AppContext) {
   const { db, replay } = ctx;
 
   app.post("/runs", { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } }, async (req, reply) => {
-    const user = req.user;
-    if (!user) throw new HttpError(401, "unauthenticated", "Connectez-vous pour jouer une partie classée.");
+    const user = requireUser(req.user, "Connectez-vous pour jouer une partie classée.");
     const body = parse(startBody, req.body);
     if (!findTrack(body.game, body.track)) throw new HttpError(404, "unknown_track", "Parcours non classé.");
     const run = await db.run.create({ data: { userId: user.id, game: body.game, track: body.track } });
@@ -30,8 +30,7 @@ export function runRoutes(app: FastifyInstance, ctx: AppContext) {
   });
 
   app.post("/runs/:id/finish", { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } }, async (req, reply) => {
-    const user = req.user;
-    if (!user) throw new HttpError(401, "unauthenticated", "Non connecté.");
+    const user = requireUser(req.user);
     const { id } = parse(params, req.params);
     const body = parse(finishBody, req.body);
 
