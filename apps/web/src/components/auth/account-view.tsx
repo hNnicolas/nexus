@@ -8,6 +8,7 @@ import type { PlayerProfile, RunSummary } from "@nexus/shared-types";
 import { GAMES, RANKED_TRACKS } from "@/content/games";
 import { API_BASE, apiRequest } from "@/lib/api";
 import { AccountSettings } from "./account-settings";
+import { LogoutButton } from "./logout-button";
 import { useAuth } from "./auth-provider";
 
 const dateFormat = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" });
@@ -82,6 +83,7 @@ function ProfileCard({ profile }: { profile: PlayerProfile }) {
       <p className="mt-2 text-xs text-silver">
         {next - profile.xp} XP avant le niveau {profile.level + 1}
       </p>
+      <LogoutButton className="mt-6" />
     </section>
   );
 }

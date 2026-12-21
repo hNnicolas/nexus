@@ -70,7 +70,7 @@ prisma/schema.prisma     users, sessions, runs
 
 - **Next.js 16 + Turbopack**, shaders importés comme texte par `raw-loader`.
 - **TypeScript 6.0**, la 7 n'étant pas encore supportée par typescript-eslint.
-- **Three.js direct plutôt que React Three Fiber** pour les jeux : la boucle de simulation reste hors de React. R3F reste envisageable pour le hub.
+- **Three.js direct plutôt que React Three Fiber** pour les jeux : la boucle de simulation reste hors de React. Le hub suit le même choix : une seule scène impérative pilotée par une petite poignée (`focus`, `setPaused`, `dispose`), sans dépendance de plus.
 - **Rapier** (`@dimforge/rapier3d-compat`), simulation déterministe à pas fixe.
 - **Mode invité** : profil et records en `localStorage`, explicitement non validés côté serveur. Ils ne doivent jamais alimenter un classement public.
 - Zustand, TanStack Query, React Hook Form et Motion ne sont pas installés côté site : aucun écran n'en a encore besoin. Zod valide les entrées de l'API.
