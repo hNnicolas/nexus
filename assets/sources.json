@@ -9,6 +9,12 @@
     { "id": "rock_09", "source": "polyhaven", "kind": "model", "game": "mini-golf-world", "category": "props", "resolution": "1k", "use": "Rochers décoratifs" },
     { "id": "fern_02", "source": "polyhaven", "kind": "model", "game": "mini-golf-world", "category": "vegetation", "resolution": "1k", "use": "Fougères en bordure" },
     { "id": "flower_gazania", "source": "polyhaven", "kind": "model", "game": "mini-golf-world", "category": "vegetation", "resolution": "1k", "use": "Massifs de fleurs" },
-    { "id": "painted_wooden_bench", "source": "polyhaven", "kind": "model", "game": "mini-golf-world", "category": "props", "resolution": "1k", "use": "Banc près du départ" }
+    { "id": "painted_wooden_bench", "source": "polyhaven", "kind": "model", "game": "mini-golf-world", "category": "props", "resolution": "1k", "use": "Banc près du départ" },
+    { "id": "birchwood", "source": "polyhaven", "kind": "hdri", "game": "mini-golf-world", "category": "environment", "resolution": "1k", "use": "Ciel et éclairage d'environnement de la Forêt Enchantée" },
+    { "id": "forest_leaves_02", "source": "polyhaven", "kind": "texture", "game": "mini-golf-world", "category": "textures", "resolution": "1k", "use": "Sol de feuilles mortes de la Forêt Enchantée" },
+    { "id": "rock_moss_set_01", "source": "polyhaven", "kind": "model", "game": "mini-golf-world", "category": "props", "resolution": "1k", "use": "Rochers moussus en bordure de forêt" },
+    { "id": "tree_stump_01", "source": "polyhaven", "kind": "model", "game": "mini-golf-world", "category": "props", "resolution": "1k", "use": "Souches d'arbres" },
+    { "id": "dry_branches_medium_01", "source": "polyhaven", "kind": "model", "game": "mini-golf-world", "category": "props", "resolution": "1k", "use": "Branches mortes au sol" },
+    { "id": "shrub_03", "source": "polyhaven", "kind": "model", "game": "mini-golf-world", "category": "vegetation", "resolution": "1k", "use": "Buissons de sous-bois" }
   ]
 }

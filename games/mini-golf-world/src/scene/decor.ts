@@ -5,7 +5,7 @@ import { holeBounds, type CourseDef } from "../course";
 import { ISLAND_CENTER, SHORE_RADIUS, islandHeight } from "./environment";
 import type { Theme } from "./themes";
 
-function mulberry32(seed: number) {
+export function mulberry32(seed: number) {
   return () => {
     seed |= 0;
     seed = (seed + 0x6d2b79f5) | 0;
@@ -47,6 +47,15 @@ function collectMeshes(root: THREE.Object3D) {
   return { parts, box };
 }
 
+/** Vrai hors des pistes (marge comprise) : le décor ne doit jamais gêner la balle ni la caméra. */
+export function freeArea(course: CourseDef, margin = 0.9) {
+  const blocked = course.holes.map((h) => {
+    const b = holeBounds(h);
+    return { min: [b.min[0] - margin, b.min[1] - margin], max: [b.max[0] + margin, b.max[1] + margin] };
+  });
+  return (x: number, z: number) => !blocked.some((b) => x > b.min[0]! && x < b.max[0]! && z > b.min[1]! && z < b.max[1]!);
+}
+
 export function createGltfLoader(manager: THREE.LoadingManager): GLTFLoader {
   return new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder);
 }
@@ -59,12 +68,7 @@ export function loadDecor(
   scene: THREE.Scene,
   onDispose: (d: { dispose(): void }) => void,
 ) {
-  const blocked = course.holes.map((h) => {
-    const b = holeBounds(h);
-    return { min: [b.min[0] - 0.9, b.min[1] - 0.9], max: [b.max[0] + 0.9, b.max[1] + 0.9] };
-  });
-  const isFree = (x: number, z: number) =>
-    !blocked.some((b) => x > b.min[0]! && x < b.max[0]! && z > b.min[1]! && z < b.max[1]!);
+  const isFree = freeArea(course);
 
   theme.decor.forEach((spec, specIndex) => {
     loader.load(`${base}/${spec.file}`, (gltf) => {

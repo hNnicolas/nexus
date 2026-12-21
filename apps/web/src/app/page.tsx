@@ -35,7 +35,7 @@ export default function HomePage() {
             <p className="font-display mt-5 max-w-xl text-2xl text-ivory/90 italic sm:text-3xl">One Platform. Infinite Ways to Play.</p>
             <p className="mt-5 max-w-lg text-silver">
               Plusieurs univers, un seul studio. Le premier est ouvert : <strong className="font-medium text-ivory">{featured.title}</strong>,
-              deux parcours de mini-golf en 3D au milieu d&apos;un lagon.
+              trois parcours de mini-golf en 3D, du lagon tropical à la forêt enchantée.
             </p>
             <div className="mt-9 flex flex-wrap gap-3">
               <Link href={`/games/${featured.slug}/play`} className="btn-primary">

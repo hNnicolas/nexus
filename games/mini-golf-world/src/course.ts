@@ -65,7 +65,7 @@ export interface HoleDef {
   pieces: readonly Piece[];
 }
 
-export type ThemeId = "tropical";
+export type ThemeId = "tropical" | "forest";
 
 export interface CourseDef {
   id: string;
@@ -208,8 +208,82 @@ export const CORAL_REEF: CourseDef = {
   ],
 };
 
+export const ENCHANTED_FOREST: CourseDef = {
+  id: "enchanted-forest",
+  name: "Forêt Enchantée",
+  theme: "forest",
+  holes: [
+    {
+      id: "sentier",
+      name: "Le Sentier des Lucioles",
+      par: 2,
+      origin: [-7, -1],
+      tee: [0, 0.8],
+      cup: [0, 7.2],
+      pieces: [
+        ...lane(-1.4, 1.4, 0, 8),
+        { kind: "wall", from: [-1.4, 0], to: [1.4, 0], base: 0 },
+        { kind: "wall", from: [-1.4, 8], to: [1.4, 8], base: 0 },
+        { kind: "wall", from: [-0.5, 3], to: [0.5, 3], base: 0 },
+        { kind: "wall", from: [-0.5, 5], to: [0.5, 5], base: 0 },
+        { kind: "wall", from: [-0.5, 3], to: [-0.5, 5], base: 0 },
+        { kind: "wall", from: [0.5, 3], to: [0.5, 5], base: 0 },
+      ],
+    },
+    {
+      id: "pont",
+      name: "Le Pont des Fées",
+      par: 3,
+      origin: [-2.5, -6.5],
+      tee: [0, 0.8],
+      cup: [0, 8.6],
+      pieces: [
+        { kind: "floor", min: [-1, 0], max: [1, 3], y: 0 },
+        { kind: "wall", from: [-1, 0], to: [1, 0], base: 0 },
+        { kind: "wall", from: [-1, 0], to: [-1, 3], base: 0 },
+        { kind: "wall", from: [1, 0], to: [1, 3], base: 0 },
+        { kind: "wall", from: [-1, 3], to: [-0.35, 3], base: 0 },
+        { kind: "wall", from: [0.35, 3], to: [1, 3], base: 0 },
+        { kind: "floor", min: [-0.35, 3], max: [0.35, 6], y: 0 },
+        { kind: "floor", min: [-1, 6], max: [1, 9.5], y: 0 },
+        { kind: "wall", from: [-1, 6], to: [-0.35, 6], base: 0 },
+        { kind: "wall", from: [0.35, 6], to: [1, 6], base: 0 },
+        { kind: "wall", from: [-1, 6], to: [-1, 9.5], base: 0 },
+        { kind: "wall", from: [1, 6], to: [1, 9.5], base: 0 },
+        { kind: "wall", from: [-1, 9.5], to: [1, 9.5], base: 0 },
+      ],
+    },
+    {
+      id: "clairiere",
+      name: "La Clairière",
+      par: 3,
+      origin: [1, 1],
+      tee: [0, 0.8],
+      cup: [5, 5.6],
+      teeHeading: 0,
+      pieces: [
+        { kind: "floor", min: [-0.8, 0], max: [0.8, 6.4], y: 0 },
+        { kind: "floor", min: [0.8, 4.8], max: [2.5, 6.4], y: 0 },
+        { kind: "ramp", min: [2.5, 4.8], max: [4, 6.4], axis: "x", y0: 0, y1: 0.4 },
+        { kind: "floor", min: [4, 4.8], max: [5.5, 6.4], y: 0.4 },
+        { kind: "wall", from: [-0.8, 0], to: [0.8, 0], base: 0 },
+        { kind: "wall", from: [-0.8, 0], to: [-0.8, 6.4], base: 0 },
+        { kind: "wall", from: [0.8, 0], to: [0.8, 4.8], base: 0 },
+        { kind: "wall", from: [-0.8, 6.4], to: [2.5, 6.4], base: 0 },
+        { kind: "wall", from: [0.8, 4.8], to: [2.5, 4.8], base: 0 },
+        { kind: "wall", from: [2.5, 6.4], to: [4, 6.4], base: 0, height: 0.65 },
+        { kind: "wall", from: [2.5, 4.8], to: [4, 4.8], base: 0, height: 0.65 },
+        { kind: "wall", from: [4, 6.4], to: [5.5, 6.4], base: 0.4 },
+        { kind: "wall", from: [4, 4.8], to: [5.5, 4.8], base: 0.4 },
+        { kind: "wall", from: [5.5, 4.8], to: [5.5, 6.4], base: 0.4 },
+        { kind: "spinner", at: [0, 2.6], length: 1.3, speed: 1.2, base: 0 },
+      ],
+    },
+  ],
+};
+
 /** Parcours jouables, dans l'ordre d'affichage. Le premier est celui par défaut. */
-export const COURSES: readonly CourseDef[] = [TROPICAL_ISLAND, CORAL_REEF];
+export const COURSES: readonly CourseDef[] = [TROPICAL_ISLAND, CORAL_REEF, ENCHANTED_FOREST];
 
 export function getCourse(id: string | null | undefined): CourseDef | undefined {
   return COURSES.find((c) => c.id === id);

@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { COURSES, CORAL_REEF, getCourse, holeBounds, type CourseDef } from "./course";
+import { COURSES, getCourse, holeBounds, type CourseDef } from "./course";
 import { loadRapier } from "./physics";
 import { createSimulation, replayRound } from "./simulation";
 import { playBot } from "./testing";
@@ -40,20 +40,31 @@ describe("courses", () => {
 });
 
 /** Solutions trouvées par une recherche sur grille : elles garantissent que chaque trou se joue dans le par. */
-const CORAL_REEF_LINES: Record<string, [number, number][]> = {
-  passe: [[5.553473382038646, 4.261330003061045], [2.8701257427381734, 6.929096493834651]],
-  chicane: [[3.4999999999999996, 6.062177826491071], [-7.931558890990484, 1.0442095377604101], [0.32631548055012893, 2.478612153434526]],
-  moulins: [[-2.4874423103730825, -6.005216961323365], [0.7653668647301796, 1.8477590650225735]],
+const REFERENCE_LINES: Record<string, Record<string, [number, number][]>> = {
+  "coral-reef": {
+    passe: [[5.553473382038646, 4.261330003061045], [2.8701257427381734, 6.929096493834651]],
+    chicane: [[3.4999999999999996, 6.062177826491071], [-7.931558890990484, 1.0442095377604101], [0.32631548055012893, 2.478612153434526]],
+    moulins: [[-2.4874423103730825, -6.005216961323365], [0.7653668647301796, 1.8477590650225735]],
+  },
+  "enchanted-forest": {
+    sentier: [[-3.7500000000000036, 6.495190528383288], [0.3915785766601547, 2.974334584121431]],
+    pont: [[0, 8], [0, 1]],
+    clairiere: [[5.629165124598851, 3.250000000000001], [-6.928203230275509, 4.000000000000001], [5.54327719506772, 2.296100594190539]],
+  },
 };
 
-describe("Récif de Corail", () => {
-  it.each(CORAL_REEF.holes.map((h) => [h.id, h] as const))("%s can be holed within par", (id, hole) => {
+const referenceCases = COURSES.flatMap((c) =>
+  REFERENCE_LINES[c.id] ? c.holes.map((h) => [`${c.id}/${h.id}`, h, REFERENCE_LINES[c.id]![h.id]!] as const) : [],
+);
+
+describe("reference lines", () => {
+  it.each(referenceCases)("%s can be holed within par", (_name, hole, line) => {
     const course: CourseDef = { id: "single", name: "single", holes: [hole] };
     const sim = createSimulation(R, course, { reducedMotion: true });
     // Lu via une fonction : la phase change à chaque pas, TypeScript ne doit pas la figer.
     const phase = () => sim.phase;
     try {
-      for (const [vx, vz] of CORAL_REEF_LINES[id]!) {
+      for (const [vx, vz] of line) {
         while (phase() !== "aiming" && phase() !== "finished") sim.step();
         expect(sim.shoot(vx, vz)).toBe(true);
         sim.step();
@@ -64,5 +75,9 @@ describe("Récif de Corail", () => {
     } finally {
       sim.dispose();
     }
+  });
+
+  it("cover every course except the original island", () => {
+    expect(COURSES.filter((c) => !REFERENCE_LINES[c.id]).map((c) => c.id)).toEqual(["tropical-island"]);
   });
 });

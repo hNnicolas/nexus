@@ -28,6 +28,8 @@ export interface Theme {
   decor: readonly DecorSpec[];
   bench: boolean;
   exposure: number;
+  /** Décor généré en code, en plus des modèles. */
+  procedural?: "forest";
 }
 
 export const THEMES: Record<ThemeId, Theme> = {
@@ -51,5 +53,28 @@ export const THEMES: Record<ThemeId, Theme> = {
     ],
     bench: true,
     exposure: 1.05,
+  },
+  forest: {
+    id: "forest",
+    hdri: "environment/birchwood.hdr",
+    backgroundIntensity: 0.4,
+    environmentIntensity: 0.55,
+    backgroundBlurriness: 0.25,
+    fog: { color: "#27384a", near: 22, far: 90 },
+    sun: { color: "#ffd9a8", intensity: 1.5, position: [-16, 18, 8] },
+    hemisphere: { sky: "#7f9cc9", ground: "#2e3a24", intensity: 0.3 },
+    ground: { texture: "forest_leaves_02", color: "#c9c2b0" },
+    water: { deep: "#0b2a33", shallow: "#2f6b62", sky: "#4d6a86" },
+    green: { light: "#3f8f5a", dark: "#22603f" },
+    decor: [
+      { file: "props/rock_moss_set_01.glb", count: 9, size: [0.8, 1.6], ring: [9, 0.4], sink: 0.15 },
+      { file: "props/tree_stump_01.glb", count: 6, size: [0.6, 1], ring: [4, -2] },
+      { file: "vegetation/shrub_03.glb", count: 12, size: [0.5, 0.9], ring: [3, -2] },
+      { file: "vegetation/fern_02.glb", count: 16, scale: [0.8, 1.3], ring: [2, -1.5] },
+      { file: "props/dry_branches_medium_01.glb", count: 6, size: [0.6, 1.1], ring: [3, -1.5] },
+    ],
+    bench: false,
+    exposure: 0.8,
+    procedural: "forest",
   },
 };

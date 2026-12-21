@@ -17,6 +17,12 @@ Toutes les sources actuelles sont sous licence CC0 1.0 (domaine public, usage co
 | Fern 02 | mini-golf-world | vegetation | Poly Haven | https://polyhaven.com/a/fern_02 | CC0 1.0 | Rob Tuytel, Rico Cilliers | glb | 177 Ko | TESTED | GLB meshopt, textures WebP 512 px | Fougères en bordure |
 | Flower Gazania | mini-golf-world | vegetation | Poly Haven | https://polyhaven.com/a/flower_gazania | CC0 1.0 | James Ray Cock, Jenelle van Heerden | glb | 412 Ko | TESTED | GLB meshopt, textures WebP 512 px | Massifs de fleurs |
 | Painted Wooden Bench | mini-golf-world | props | Poly Haven | https://polyhaven.com/a/painted_wooden_bench | CC0 1.0 | Kirill Sannikov | glb | 66 Ko | TESTED | GLB meshopt, textures WebP 512 px | Banc près du départ |
+| Birchwood | mini-golf-world | environment | Poly Haven | https://polyhaven.com/a/birchwood | CC0 1.0 | Sergej Majboroda | hdr | 1461 Ko | INTEGRATED | aucune (HDR 1k d'origine) | Ciel et éclairage d'environnement de la Forêt Enchantée |
+| Forest Leaves 02 | mini-golf-world | textures | Poly Haven | https://polyhaven.com/a/forest_leaves_02 | CC0 1.0 | Rob Tuytel | webp | 1189 Ko | INTEGRATED | WebP 1024 px | Sol de feuilles mortes de la Forêt Enchantée |
+| Rock Moss Set 01 | mini-golf-world | props | Poly Haven | https://polyhaven.com/a/rock_moss_set_01 | CC0 1.0 | Kless Gyzen | glb | 147 Ko | INTEGRATED | GLB meshopt, textures WebP 512 px | Rochers moussus en bordure de forêt |
+| Tree Stump 01 | mini-golf-world | props | Poly Haven | https://polyhaven.com/a/tree_stump_01 | CC0 1.0 | Rob Tuytel | glb | 261 Ko | INTEGRATED | GLB meshopt, textures WebP 512 px | Souches d'arbres |
+| Dry Branches Medium 01 | mini-golf-world | props | Poly Haven | https://polyhaven.com/a/dry_branches_medium_01 | CC0 1.0 | Rico Cilliers | glb | 251 Ko | INTEGRATED | GLB meshopt, textures WebP 512 px | Branches mortes au sol |
+| Shrub 03 | mini-golf-world | vegetation | Poly Haven | https://polyhaven.com/a/shrub_03 | CC0 1.0 | Rico Cilliers | glb | 198 Ko | INTEGRATED | GLB meshopt, textures WebP 512 px | Buissons de sous-bois |
 
 ## Éléments générés par le code (pas des substituts)
 
