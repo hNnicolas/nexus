@@ -17,6 +17,7 @@
   "dependencies": {
     "@nexus/api": "workspace:*",
     "@nexus/game-sdk": "workspace:*",
+    "@nexus/kart-universe": "workspace:*",
     "@nexus/mini-golf-world": "workspace:*",
     "@nexus/shared-types": "workspace:*",
     "next": "16.5.3",

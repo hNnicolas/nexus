@@ -115,6 +115,9 @@ importers:
       '@nexus/game-sdk':
         specifier: workspace:*
         version: link:../../packages/game-sdk
+      '@nexus/kart-universe':
+        specifier: workspace:*
+        version: link:../../games/kart-universe
       '@nexus/mini-golf-world':
         specifier: workspace:*
         version: link:../../games/mini-golf-world
@@ -174,11 +177,11 @@ importers:
         specifier: 6.0.3
         version: 6.0.3
 
-  games/mini-golf-world:
+  games/kart-universe:
     dependencies:
-      '@dimforge/rapier3d-deterministic-compat':
-        specifier: 0.21.0
-        version: 0.21.0
+      '@nexus/dmath':
+        specifier: workspace:*
+        version: link:../../packages/dmath
       '@nexus/game-sdk':
         specifier: workspace:*
         version: link:../../packages/game-sdk
@@ -198,6 +201,40 @@ importers:
       vitest:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@24.19.5)(vite@8.4.5(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16))
+
+  games/mini-golf-world:
+    dependencies:
+      '@dimforge/rapier3d-deterministic-compat':
+        specifier: 0.21.0
+        version: 0.21.0
+      '@nexus/dmath':
+        specifier: workspace:*
+        version: link:../../packages/dmath
+      '@nexus/game-sdk':
+        specifier: workspace:*
+        version: link:../../packages/game-sdk
+      '@nexus/shared-types':
+        specifier: workspace:*
+        version: link:../../packages/shared-types
+      three:
+        specifier: ^0.188.0
+        version: 0.188.0
+    devDependencies:
+      '@types/three':
+        specifier: ^0.187.0
+        version: 0.187.0
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@24.19.5)(vite@8.4.5(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16))
+
+  packages/dmath:
+    devDependencies:
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
 
   packages/game-sdk:
     dependencies:
