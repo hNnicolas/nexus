@@ -69,3 +69,13 @@ model Run {
   @@index([userId, game, track, status])
   @@map("runs")
 }
+
+/// Compteurs du rate limit, partagés entre instances (serverless). La clé est un HMAC : aucune IP en clair.
+model RateLimit {
+  key     String   @id
+  count   Int
+  resetAt DateTime @map("reset_at")
+
+  @@index([resetAt])
+  @@map("rate_limits")
+}

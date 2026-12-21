@@ -15,6 +15,7 @@
     "capture:cover": "node scripts/capture-cover.mjs"
   },
   "dependencies": {
+    "@nexus/api": "workspace:*",
     "@nexus/game-sdk": "workspace:*",
     "@nexus/mini-golf-world": "workspace:*",
     "@nexus/shared-types": "workspace:*",

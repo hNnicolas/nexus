@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 import { GAMES } from "@/content/games";
+import { SITE_URL } from "@/lib/site-url";
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3400";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   return [

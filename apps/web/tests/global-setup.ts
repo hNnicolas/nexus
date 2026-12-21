@@ -6,5 +6,5 @@ export default function setup() {
   const url = process.env.TEST_DATABASE_URL ?? "postgresql://nexus:nexus@127.0.0.1:5441/nexus_test";
   const env = { ...process.env, DATABASE_URL: url };
   execSync("pnpm --filter @nexus/api exec prisma migrate deploy", { env, stdio: "pipe" });
-  execSync(`docker compose exec -T db psql -U nexus -d nexus_test -qc "TRUNCATE runs, sessions, users CASCADE"`, { stdio: "pipe" });
+  execSync(`docker compose exec -T db psql -U nexus -d nexus_test -qc "TRUNCATE runs, sessions, users, rate_limits CASCADE"`, { stdio: "pipe" });
 }

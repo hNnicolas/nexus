@@ -1,8 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
-// Ports dédiés : les E2E ne réutilisent jamais un serveur de développement (3400/3401).
+// Port dédié : les E2E ne réutilisent jamais un serveur de développement (3400).
 const WEB = "http://localhost:3410";
-const API_PORT = 3411;
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL ?? "postgresql://nexus:nexus@127.0.0.1:5441/nexus_test";
 
 export default defineConfig({
@@ -22,19 +21,11 @@ export default defineConfig({
   ...(process.env.E2E_BASE_URL
     ? {}
     : {
-        webServer: [
-          {
-            command: "pnpm --filter @nexus/api start",
-            url: `http://127.0.0.1:${API_PORT}/health`,
-            env: { PORT: String(API_PORT), DATABASE_URL: TEST_DATABASE_URL, WEB_ORIGIN: WEB, NODE_ENV: "production" },
-            timeout: 30_000,
-          },
-          {
-            command: "pnpm exec next start --port 3410",
-            url: WEB,
-            env: { API_URL: `http://127.0.0.1:${API_PORT}` },
-            timeout: 120_000,
-          },
-        ],
+        webServer: {
+          command: "pnpm exec next start --port 3410",
+          url: WEB,
+          env: { DATABASE_URL: TEST_DATABASE_URL, RATE_LIMIT_SECRET: "e2e-rate-limit-secret-0123456789abcdef" },
+          timeout: 120_000,
+        },
       }),
 });

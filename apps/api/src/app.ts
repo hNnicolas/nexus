@@ -8,8 +8,10 @@ import type { Db } from "./db";
 import type { Env } from "./env";
 import type { User } from "./generated/prisma/client";
 import { HttpError } from "./http/errors";
+import { createPgRateLimitStore } from "./http/rate-limit-store";
 import { leaderboardRoutes } from "./leaderboards/routes";
 import type { ReplayService } from "./runs/replay";
+import { purgeExpired } from "./runs/purge";
 import { runRoutes } from "./runs/routes";
 
 declare module "fastify" {
@@ -31,6 +33,11 @@ const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 export async function buildApp(ctx: AppContext, options: FastifyServerOptions = {}) {
   const app = Fastify({
     bodyLimit: 64 * 1024,
+    logger: {
+      level: ctx.env.NODE_ENV === "test" ? "silent" : "info",
+      // Aucune adresse IP dans les journaux : le rate limit n'en garde qu'un HMAC, une minute.
+      serializers: { req: (req: { method: string; url: string }) => ({ method: req.method, url: req.url }) },
+    },
     // Le site relaie l'API : l'IP du joueur arrive par X-Forwarded-For, crue seulement depuis un proxy connu.
     trustProxy: ctx.env.TRUST_PROXY,
     ...options,
@@ -43,13 +50,18 @@ export async function buildApp(ctx: AppContext, options: FastifyServerOptions = 
   );
 
   await app.register(cookie);
-  await app.register(rateLimit, { global: false, ...(ctx.rateLimit === false && { allowList: () => true }) });
+  await app.register(rateLimit, {
+    global: false,
+    ...(ctx.rateLimit === false
+      ? { allowList: () => true }
+      : { store: createPgRateLimitStore(ctx.db, ctx.env.RATE_LIMIT_SECRET) as never }),
+  });
   app.decorateRequest("user", null);
 
   app.addHook("onRequest", async (req) => {
     // SameSite=Lax couvre déjà les POST intersites ; l'origine est vérifiée en plus quand le navigateur la fournit.
     const origin = req.headers.origin;
-    if (!SAFE_METHODS.has(req.method) && origin && origin !== ctx.env.WEB_ORIGIN) {
+    if (!SAFE_METHODS.has(req.method) && origin && !isAllowedOrigin(origin, req.host, ctx.env.WEB_ORIGIN)) {
       throw new HttpError(403, "bad_origin", "Origine non autorisée.");
     }
     const session = await resolveSession(ctx.db, req.cookies[SESSION_COOKIE]);
@@ -73,9 +85,25 @@ export async function buildApp(ctx: AppContext, options: FastifyServerOptions = 
     return { ok: true };
   });
 
+  // Appelée par le cron de l'hébergeur (Vercel envoie `Authorization: Bearer <CRON_SECRET>`).
+  app.get("/internal/purge", async (req) => {
+    const secret = ctx.env.CRON_SECRET;
+    if (!secret || req.headers.authorization !== `Bearer ${secret}`) throw new HttpError(404, "not_found", "Introuvable.");
+    return purgeExpired(ctx.db);
+  });
+
   authRoutes(app, ctx);
   accountRoutes(app, ctx);
   runRoutes(app, ctx);
   leaderboardRoutes(app, ctx);
   return app;
+}
+
+function isAllowedOrigin(origin: string, host: string, extra: readonly string[]): boolean {
+  if (extra.includes(origin)) return true;
+  try {
+    return new URL(origin).host === host;
+  } catch {
+    return false;
+  }
 }

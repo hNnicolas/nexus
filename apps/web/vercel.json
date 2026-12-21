@@ -1,0 +1,7 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "regions": ["fra1"],
+  "buildCommand": "cd ../.. && if [ \"$VERCEL_ENV\" = production ]; then pnpm --filter @nexus/api db:deploy; fi && pnpm --filter @nexus/web build",
+  "crons": [{ "path": "/api/internal/purge", "schedule": "0 4 * * *" }]
+}
