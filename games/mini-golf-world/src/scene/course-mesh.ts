@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import {
   floorBox,
   rampBox,
@@ -52,11 +53,18 @@ function flagTexture(n: number): THREE.CanvasTexture {
   return t;
 }
 
-export function buildCourseVisual(course: CourseDef, green: THREE.Material, wood: PbrSet): CourseVisual {
+export interface CourseLook {
+  borders: { tint: string; trim: string };
+  neon?: readonly string[] | undefined;
+}
+
+export function buildCourseVisual(course: CourseDef, green: THREE.Material, wood: PbrSet, look: CourseLook): CourseVisual {
   const group = new THREE.Group();
   group.name = "course";
-  const woodMat = new THREE.MeshStandardMaterial({ ...wood, color: "#e8d2b0" });
-  const trimMat = new THREE.MeshStandardMaterial({ color: "#f4efe6", roughness: 0.55 });
+  const woodMat = new THREE.MeshStandardMaterial({ ...wood, color: look.borders.tint });
+  const trimMat = new THREE.MeshStandardMaterial({ color: look.borders.trim, roughness: 0.55 });
+  // Bandes néon : géométries regroupées par couleur puis fusionnées, un draw call par couleur.
+  const neonParts = new Map<string, THREE.BufferGeometry[]>();
   const cupMat = new THREE.MeshBasicMaterial({ color: "#05070a" });
   const poleMat = new THREE.MeshStandardMaterial({ color: "#f5f5f0", roughness: 0.3, metalness: 0.2 });
   const teeMat = new THREE.MeshStandardMaterial({ color: "#1f6b35", roughness: 0.95 });
@@ -81,6 +89,17 @@ export function buildCourseVisual(course: CourseDef, green: THREE.Material, wood
         const geo = boxWithWorldUVs(hx * 2, hy * 2, hz * 2, 0.9);
         disposables.push(geo);
         group.add(placeBox(new THREE.Mesh(geo, woodMat), box));
+        const color = look.neon?.[index % look.neon.length];
+        if (color) {
+          const strip = new THREE.BoxGeometry(hx * 2 + 0.01, 0.025, hz * 2 + 0.02);
+          const m = new THREE.Matrix4().compose(
+            new THREE.Vector3(box.center[0], box.center[1] + hy + 0.0125, box.center[2]),
+            new THREE.Quaternion(...box.rotation),
+            new THREE.Vector3(1, 1, 1),
+          );
+          strip.applyMatrix4(m);
+          neonParts.set(color, [...(neonParts.get(color) ?? []), strip]);
+        }
       } else if (piece.kind === "post") {
         const [x, z] = toWorld(hole, piece.at);
         const geo = new THREE.CylinderGeometry(piece.radius, piece.radius * 1.08, 0.3, 24);
@@ -109,6 +128,16 @@ export function buildCourseVisual(course: CourseDef, green: THREE.Material, wood
 
     holes.push(buildPin(group, hole, index + 1, cupMat, poleMat, teeMat, disposables));
   });
+
+  for (const [color, parts] of neonParts) {
+    const merged = mergeGeometries(parts)!;
+    parts.forEach((p) => p.dispose());
+    const mat = new THREE.MeshBasicMaterial({ color, toneMapped: false });
+    const mesh = new THREE.Mesh(merged, mat);
+    mesh.name = "neon";
+    group.add(mesh);
+    disposables.push(merged, mat);
+  }
 
   return {
     group,

@@ -9,16 +9,16 @@ export const GAMES: readonly GameManifest[] = [
   {
     slug: "mini-golf-world",
     title: "Mini Golf World",
-    tagline: "Trois parcours, du lagon tropical à la forêt enchantée, une vraie physique de balle.",
+    tagline: "Quatre parcours, du lagon tropical aux néons de la ville, une vraie physique de balle.",
     description:
-      "Trois parcours de mini-golf en 3D : Tropical Island et le Récif de Corail au milieu d'un lagon turquoise, puis la Forêt Enchantée, ses champignons lumineux et son pont sans bordures. Rampes, moulins, chicanes et rebonds sur bordures en bois. Chaque coup est simulé par un moteur physique : pentes, friction et rebonds décident de la trajectoire.",
+      "Trois parcours de mini-golf en 3D : Tropical Island et le Récif de Corail au milieu d'un lagon turquoise, la Forêt Enchantée, ses champignons lumineux et son pont sans bordures, puis Neon City, de nuit, face aux tours de la baie. Rampes, échangeur, épingle, moulins et rebonds sur les bordures. Chaque coup est simulé par un moteur physique : pentes, friction et rebonds décident de la trajectoire.",
     genre: "sports",
     availability: "playable",
     modes: ["solo"],
     players: { min: 1, max: 1 },
     controls: ["mouse", "touch", "keyboard", "gamepad"],
     palette: { from: "#0b5e86", via: "#2fa58f", to: "#f3e3c4", accent: "#69D9E8" },
-    features: ["3 parcours · 9 trous", "Physique Rapier", "Obstacles rotatifs", "Classement vérifié"],
+    features: ["4 parcours · 12 trous", "Physique Rapier", "Obstacles rotatifs", "Classement vérifié"],
     sdkVersion: "0.2.0",
   },
   {

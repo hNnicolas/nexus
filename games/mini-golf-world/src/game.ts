@@ -10,6 +10,7 @@ import { createSimulation, type MiniGolfSimulation, type SimEvent, type SimPhase
 import { buildCourseVisual } from "./scene/course-mesh";
 import { createGltfLoader, loadDecor } from "./scene/decor";
 import { createEnvironment } from "./scene/environment";
+import { createCityDecor } from "./scene/city";
 import { createForestDecor } from "./scene/forest";
 import { THEMES } from "./scene/themes";
 import { createGreenMaterial, loadPbr } from "./scene/materials";
@@ -136,11 +137,16 @@ export async function mountMiniGolf(container: HTMLElement, opts: MountOptions):
 
   const env = createEnvironment(scene, renderer, manager, base, theme, ground, lowPower ? 1024 : 2048);
   const green = createGreenMaterial(grassNormal, theme.green);
-  disposables.push(green, env.water.geometry, env.water.material);
-  const course = buildCourseVisual(COURSE, green, wood);
+  disposables.push(green, env.water.geometry, env.water.material, env);
+  const course = buildCourseVisual(COURSE, green, wood, theme);
   scene.add(course.group);
   loadDecor(createGltfLoader(manager), base, COURSE, theme, scene, (d) => disposables.push(d));
-  const extras = theme.procedural === "forest" ? createForestDecor(scene, COURSE, { pixelRatio, reducedMotion: opts.reducedMotion }) : null;
+  const extras =
+    theme.procedural === "forest"
+      ? createForestDecor(scene, COURSE, { pixelRatio, reducedMotion: opts.reducedMotion })
+      : theme.procedural === "city"
+        ? createCityDecor(scene, COURSE, { reducedMotion: opts.reducedMotion })
+        : null;
   if (extras) disposables.push(extras);
 
   const ballGeo = new THREE.SphereGeometry(BALL_RADIUS, 32, 16);
