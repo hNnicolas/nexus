@@ -48,6 +48,7 @@ export function KartPlayer() {
         if (disposed) return;
         handleRef.current = mountKart(stage, {
           sdk: createGuestSdk(window.localStorage),
+          assetBase: "/assets/kart-universe",
           reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches,
           trackId: track.id,
           onState: (s) => !disposed && setState(s),
@@ -131,26 +132,28 @@ export function KartPlayer() {
 
       {racing && (
         <>
-          <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-3 p-3 sm:p-5">
-            <div className="pointer-events-auto flex items-start gap-2">
-              <Link href="/games/kart-universe" className="rounded-full bg-void/70 px-4 py-2 text-sm backdrop-blur hover:bg-void">
-                ← Quitter
+          <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-2 sm:gap-3 sm:p-5">
+            <div className="pointer-events-auto flex items-start gap-1.5 sm:gap-2">
+              <Link href="/games/kart-universe" className="whitespace-nowrap rounded-full bg-void/70 px-3 py-2 text-sm backdrop-blur hover:bg-void sm:px-4">
+                <span aria-hidden="true">←</span>
+                <span className="sr-only sm:not-sr-only"> Quitter</span>
               </Link>
-              <div className="rounded-2xl bg-void/70 px-4 py-2 backdrop-blur">
+              <div className="whitespace-nowrap rounded-2xl bg-void/70 px-3 py-2 backdrop-blur sm:px-4">
                 <p className="text-xs text-silver">
-                  {state.trackName} · Course non classée
+                  {state.trackName}
+                  <span className="hidden sm:inline"> · Course non classée</span>
                 </p>
-                <p className="font-display text-2xl leading-tight">
+                <p className="font-display text-xl leading-tight sm:text-2xl">
                   {state.place}
                   <sup>{state.place === 1 ? "er" : "e"}</sup>
                   <span className="text-silver"> / {state.karts}</span>
-                  <span className="ml-3 text-lg">
+                  <span className="ml-2 text-base sm:ml-3 sm:text-lg">
                     Tour {state.lap}/{state.laps}
                   </span>
                 </p>
               </div>
             </div>
-            <div className="pointer-events-auto flex items-start gap-2">
+            <div className="pointer-events-auto flex items-start gap-1.5 sm:gap-2">
               <p className="hidden rounded-full bg-void/70 px-4 py-2 font-mono text-sm backdrop-blur sm:block">
                 {formatTime(state.raceMs)}
                 {state.bestLapMs !== null && <span className="text-silver"> · meilleur tour {formatTime(state.bestLapMs)}</span>}
@@ -159,11 +162,12 @@ export function KartPlayer() {
                 type="button"
                 onClick={() => setMuted((m) => !m)}
                 aria-pressed={muted}
-                className="rounded-full bg-void/70 px-4 py-2 text-sm backdrop-blur hover:bg-void"
+                className="whitespace-nowrap rounded-full bg-void/70 px-3 py-2 text-sm backdrop-blur hover:bg-void sm:px-4"
               >
-                {muted ? "Son coupé" : "Son actif"}
+                <span className="sm:hidden">{muted ? "Muet" : "Son"}</span>
+                <span className="hidden sm:inline">{muted ? "Son coupé" : "Son actif"}</span>
               </button>
-              <button type="button" onClick={openPause} className="rounded-full bg-void/70 px-4 py-2 text-sm backdrop-blur hover:bg-void">
+              <button type="button" onClick={openPause} className="whitespace-nowrap rounded-full bg-void/70 px-3 py-2 text-sm backdrop-blur hover:bg-void sm:px-4">
                 Pause
               </button>
             </div>
@@ -179,7 +183,7 @@ export function KartPlayer() {
             ))}
           </ol>
 
-          <div className="pointer-events-none absolute bottom-0 left-0 p-3 sm:p-5">
+          <div className={`pointer-events-none absolute left-0 p-3 sm:p-5 ${touchDevice ? "bottom-32" : "bottom-0"}`}>
             <div className="rounded-2xl bg-void/70 px-4 py-2 backdrop-blur">
               <p className="font-display text-4xl leading-none">
                 {state.speedKmh}
@@ -225,8 +229,8 @@ export function KartPlayer() {
       </p>
 
       {touchDevice && racing && state.phase !== "finished" && (
-        <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 p-4 pb-6">
-          <div className="flex gap-3">
+        <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-3 pb-5">
+          <div className="flex gap-2">
             {(
               [
                 ["left", "◀", "Gauche"],
@@ -241,18 +245,18 @@ export function KartPlayer() {
                 onPointerUp={press(key, false)}
                 onPointerCancel={press(key, false)}
                 onPointerLeave={press(key, false)}
-                className="size-20 touch-none rounded-full bg-void/60 text-3xl backdrop-blur active:bg-ivory/30"
+                className="size-16 touch-none rounded-full bg-void/60 text-2xl backdrop-blur active:bg-ivory/30 sm:size-20 sm:text-3xl"
               >
                 {glyph}
               </button>
             ))}
           </div>
-          <div className="flex items-end gap-3">
+          <div className="grid grid-flow-col grid-rows-2 items-end gap-2">
             {(
               [
-                ["drift", "Drift", "size-16 text-sm"],
-                ["brake", "Frein", "size-16 text-sm"],
-                ["gas", "Gaz", "size-24 text-lg font-semibold"],
+                ["drift", "Drift", "size-14 text-sm"],
+                ["brake", "Frein", "size-14 text-sm"],
+                ["gas", "Gaz", "row-span-2 size-20 self-center text-lg font-semibold sm:size-24"],
               ] as const
             ).map(([key, label, size]) => (
               <button
@@ -391,6 +395,8 @@ export function KartPlayer() {
           <dd className="text-ivory">{perf.triangles.toLocaleString("fr-FR")}</dd>
           <dt>Pixel ratio</dt>
           <dd className="text-ivory">{perf.pixelRatio}</dd>
+          <dt>Bloom</dt>
+          <dd className="text-ivory">{perf.bloom ? "actif" : "coupé"}</dd>
         </dl>
       )}
     </main>

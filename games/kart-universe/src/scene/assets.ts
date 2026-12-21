@@ -1,0 +1,86 @@
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+
+export interface PbrSet {
+  map: THREE.Texture;
+  normalMap?: THREE.Texture;
+  roughnessMap?: THREE.Texture;
+}
+
+export interface KartAssets {
+  /** Racines nommées d'après les fichiers du pack : kart-oobi, kart-oodi… */
+  karts: THREE.Object3D | null;
+  /** Modules KayKit : basemodule_A, landingpad_large… */
+  props: THREE.Object3D | null;
+  asphalt: PbrSet | null;
+  ground: PbrSet | null;
+  dispose(): void;
+}
+
+/** Charge les modèles et textures du kart ; un asset manquant vaut null et le rendu retombe sur la géométrie du code. */
+export async function loadKartAssets(base: string, opts: { anisotropy: number; lite: boolean }): Promise<KartAssets> {
+  const disposables: { dispose(): void }[] = [];
+  const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const textures = new THREE.TextureLoader();
+
+  const model = (path: string) =>
+    gltf.loadAsync(`${base}/${path}`).then(
+      (g) => {
+        g.scene.traverse((o) => {
+          if (o instanceof THREE.Mesh) {
+            disposables.push(o.geometry);
+            for (const m of [o.material].flat() as THREE.MeshStandardMaterial[]) {
+              disposables.push(m);
+              if (m.map) disposables.push(m.map);
+            }
+          }
+        });
+        return g.scene;
+      },
+      (err: unknown) => {
+        console.warn(`kart: ${path} indisponible`, err);
+        return null;
+      },
+    );
+
+  const texture = (path: string, srgb: boolean) =>
+    textures.loadAsync(`${base}/${path}`).then((t) => {
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.anisotropy = opts.anisotropy;
+      if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+      disposables.push(t);
+      return t;
+    });
+
+  const pbr = async (id: string): Promise<PbrSet | null> => {
+    try {
+      if (opts.lite) return { map: await texture(`textures/${id}_diff.webp`, true) };
+      const [map, normalMap, roughnessMap] = await Promise.all([
+        texture(`textures/${id}_diff.webp`, true),
+        texture(`textures/${id}_nor.webp`, false),
+        texture(`textures/${id}_rough.webp`, false),
+      ]);
+      return { map, normalMap, roughnessMap };
+    } catch (err) {
+      console.warn(`kart: texture ${id} indisponible`, err);
+      return null;
+    }
+  };
+
+  const [karts, props, asphalt, ground] = await Promise.all([
+    model("vehicles/kenney_car_kit.glb"),
+    model("props/kaykit_space_base_bits.glb"),
+    pbr("asphalt_track"),
+    pbr("cracked_red_ground"),
+  ]);
+  return {
+    karts,
+    props,
+    asphalt,
+    ground,
+    dispose() {
+      for (const d of disposables) d.dispose();
+    },
+  };
+}

@@ -1,10 +1,15 @@
 import * as THREE from "three";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import type { NexusGameSDK } from "@nexus/game-sdk";
 import { AI_PROFILES, aiInput } from "./ai";
 import { createAudio } from "./audio";
 import { createControls, type TouchControls } from "./input";
 import { COUNTDOWN_TICKS, SIM_HZ, STEER_STEPS, createRace, type KartInput, type Race } from "./race";
-import { buildKart, type KartVisual } from "./scene/kart-mesh";
+import { loadKartAssets, type KartAssets } from "./scene/assets";
+import { buildKart, buildModelKart, type KartVisual } from "./scene/kart-mesh";
 import { buildTrackVisual } from "./scene/track-mesh";
 import { buildWorld } from "./scene/world";
 import { TRACKS, getTrack } from "./tracks";
@@ -12,11 +17,11 @@ import { TRACKS, getTrack } from "./tracks";
 const STEP = 1 / SIM_HZ;
 export const PLAYER = 0;
 export const DRIVERS = [
-  { name: "Vous", color: "#2fc4d6" },
-  { name: "Nova", color: "#ff5a4e" },
-  { name: "Rivet", color: "#ffd166" },
-  { name: "Zéphyr", color: "#9a75ff" },
-  { name: "Kiwi", color: "#7bd389" },
+  { name: "Vous", color: "#2fc4d6", model: "kart-oopi" },
+  { name: "Nova", color: "#ff5a8a", model: "kart-oodi" },
+  { name: "Rivet", color: "#ffd166", model: "kart-ooli" },
+  { name: "Zéphyr", color: "#9a75ff", model: "kart-oobi" },
+  { name: "Kiwi", color: "#7bd389", model: "kart-oozi" },
 ] as const;
 
 export type KartPhase = "loading" | "countdown" | "racing" | "finished";
@@ -60,12 +65,15 @@ export interface KartPerf {
   drawCalls: number;
   triangles: number;
   pixelRatio: number;
+  bloom: boolean;
 }
 
 export type KartError = "webgl";
 
 export interface KartMountOptions {
   sdk: NexusGameSDK;
+  /** URL de base des assets, ex. "/assets/kart-universe". */
+  assetBase: string;
   reducedMotion: boolean;
   trackId?: string | null;
   onState(state: KartState): void;
@@ -114,7 +122,9 @@ export function mountKart(container: HTMLElement, opts: KartMountOptions): KartH
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.shadowMap.enabled = !lowPower;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  // Compteurs cumulés sur toute la frame, passes de post-traitement comprises.
+  renderer.info.autoReset = false;
   renderer.domElement.style.display = "block";
   renderer.domElement.style.touchAction = "none";
   container.appendChild(renderer.domElement);
@@ -125,14 +135,37 @@ export function mountKart(container: HTMLElement, opts: KartMountOptions): KartH
   const audio = createAudio();
 
   let race: Race = createRace(def, { karts: DRIVERS.length, finishWhen: [PLAYER] });
-  const trackVisual = buildTrackVisual(race.track);
-  scene.add(trackVisual.group);
-  const world = buildWorld(scene, race.track, { shadows: !lowPower });
-  const karts: KartVisual[] = DRIVERS.map((d) => {
-    const v = buildKart(d.color);
-    scene.add(v.group);
-    return v;
-  });
+  let assets: KartAssets | null = null;
+  let trackVisual: ReturnType<typeof buildTrackVisual> | null = null;
+  let world: ReturnType<typeof buildWorld> | null = null;
+  let karts: KartVisual[] = [];
+  let disposed = false;
+
+  // Bloom réservé aux appareils puissants ; coupé si le framerate ne tient pas.
+  let composer: EffectComposer | null = null;
+  if (!lowPower) {
+    composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.85, 0.45, 1.0));
+    composer.addPass(new OutputPass());
+  }
+
+  const start = (a: KartAssets) => {
+    assets = a;
+    trackVisual = buildTrackVisual(race.track, { asphalt: a.asphalt });
+    scene.add(trackVisual.group);
+    world = buildWorld(scene, race.track, { shadows: !lowPower, props: a.props, ground: a.ground, lite: lowPower });
+    karts = DRIVERS.map((d) => {
+      const model = a.karts?.getObjectByName(d.model);
+      const v = model ? buildModelKart(model, d.color) : buildKart(d.color);
+      scene.add(v.group);
+      return v;
+    });
+    renderer.compile(scene, camera);
+    last = performance.now();
+    raf = requestAnimationFrame(frame);
+    opts.sdk.analytics.track({ type: "game_started", game: "kart-universe", track: def.id });
+  };
 
   // Positions du tick précédent : le rendu interpole entre deux ticks de simulation.
   let prev = race.karts.map((k) => ({ x: k.x, z: k.z, fx: k.fx, fz: k.fz }));
@@ -225,8 +258,10 @@ export function mountKart(container: HTMLElement, opts: KartMountOptions): KartH
     const k = race.karts[PLAYER]!;
     const v = karts[PLAYER]!.group;
     const f = new THREE.Vector3(k.fx, 0, k.fz);
-    const pos = v.position.clone().addScaledVector(f, -6.2).add(new THREE.Vector3(0, 2.7, 0));
-    const look = v.position.clone().addScaledVector(f, 4).add(new THREE.Vector3(0, 0.9, 0));
+    // En portrait, recul et champ plus larges : le kart ne doit pas masquer la piste.
+    const portrait = camera.aspect < 1;
+    const pos = v.position.clone().addScaledVector(f, portrait ? -9.5 : -7.2).add(new THREE.Vector3(0, portrait ? 4.6 : 3.6, 0));
+    const look = v.position.clone().addScaledVector(f, 6).add(new THREE.Vector3(0, 1.3, 0));
     const t = snap ? 1 : 1 - Math.exp(-dt * 6);
     snap = false;
     camPos.lerp(pos, t);
@@ -234,7 +269,7 @@ export function mountKart(container: HTMLElement, opts: KartMountOptions): KartH
     camera.position.copy(camPos);
     camera.lookAt(camLook);
     if (!opts.reducedMotion) {
-      const fov = 62 + (k.boostTicks > 0 ? 8 : 0) + Math.min(6, Math.abs(k.speed) * 0.15);
+      const fov = (portrait ? 78 : 62) + (k.boostTicks > 0 ? 8 : 0) + Math.min(6, Math.abs(k.speed) * 0.15);
       camera.fov = THREE.MathUtils.lerp(camera.fov, fov, 1 - Math.exp(-dt * 4));
       camera.updateProjectionMatrix();
     }
@@ -244,9 +279,11 @@ export function mountKart(container: HTMLElement, opts: KartMountOptions): KartH
     const w = container.clientWidth || 1;
     const h = container.clientHeight || 1;
     renderer.setSize(w, h, false);
+    composer?.setSize(w, h);
     renderer.domElement.style.width = "100%";
     renderer.domElement.style.height = "100%";
     camera.aspect = w / h;
+    camera.fov = camera.aspect < 1 ? 78 : 62;
     camera.updateProjectionMatrix();
   };
   const ro = new ResizeObserver(resize);
@@ -258,7 +295,7 @@ export function mountKart(container: HTMLElement, opts: KartMountOptions): KartH
   let perfFrames = 0;
   let perfTime = 0;
   let slowWindows = 0;
-  let perfSample: KartPerf = { fps: 0, drawCalls: 0, triangles: 0, pixelRatio };
+  let perfSample: KartPerf = { fps: 0, drawCalls: 0, triangles: 0, pixelRatio, bloom: !!composer };
 
   const frame = (now: number) => {
     raf = requestAnimationFrame(frame);
@@ -302,22 +339,30 @@ export function mountKart(container: HTMLElement, opts: KartMountOptions): KartH
 
     const player = race.karts[PLAYER]!;
     audio.engine(player.speed, race.phase !== "finished");
-    trackVisual.update(opts.reducedMotion ? 0 : elapsed);
-    world.update(elapsed, karts[PLAYER]!.group.position);
+    trackVisual!.update(opts.reducedMotion ? 0 : elapsed);
+    world!.update(opts.reducedMotion ? 0 : elapsed, karts[PLAYER]!.group.position);
     updateCamera(dt);
-    renderer.render(scene, camera);
+    renderer.info.reset();
+    if (composer) composer.render(dt);
+    else renderer.render(scene, camera);
     emit();
 
     perfFrames++;
     perfTime += dt;
     if (perfTime >= 1) {
       const fps = perfFrames / perfTime;
-      perfSample = { fps: Math.round(fps), drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, pixelRatio };
+      perfSample = { fps: Math.round(fps), drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, pixelRatio, bloom: !!composer };
       slowWindows = fps < 45 ? slowWindows + 1 : 0;
-      if (slowWindows >= 2 && pixelRatio > 1) {
-        pixelRatio = Math.max(1, pixelRatio - 0.25);
-        renderer.setPixelRatio(pixelRatio);
-        resize();
+      if (slowWindows >= 2) {
+        // Dégradation progressive : bloom d'abord, puis résolution.
+        if (composer) {
+          composer.dispose();
+          composer = null;
+        } else if (pixelRatio > 1) {
+          pixelRatio = Math.max(1, pixelRatio - 0.25);
+          renderer.setPixelRatio(pixelRatio);
+          resize();
+        }
         slowWindows = 0;
       }
       perfFrames = 0;
@@ -325,8 +370,10 @@ export function mountKart(container: HTMLElement, opts: KartMountOptions): KartH
     }
   };
 
-  opts.sdk.analytics.track({ type: "game_started", game: "kart-universe", track: def.id });
-  raf = requestAnimationFrame(frame);
+  loadKartAssets(opts.assetBase, { anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()), lite: lowPower }).then((a) => {
+    if (disposed) a.dispose();
+    else start(a);
+  });
 
   return {
     restart() {
@@ -353,13 +400,16 @@ export function mountKart(container: HTMLElement, opts: KartMountOptions): KartH
     },
     perf: () => perfSample,
     dispose() {
+      disposed = true;
       cancelAnimationFrame(raf);
       ro.disconnect();
       controls.dispose();
       audio.dispose();
-      trackVisual.dispose();
-      world.dispose();
+      trackVisual?.dispose();
+      world?.dispose();
       for (const k of karts) k.dispose();
+      assets?.dispose();
+      composer?.dispose();
       renderer.dispose();
       renderer.domElement.remove();
     },

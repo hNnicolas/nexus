@@ -3,14 +3,14 @@ import { copyFile, mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
-import { dedup, meshopt, prune, simplify, textureCompress, weld } from "@gltf-transform/functions";
+import { dedup, mergeDocuments, meshopt, prune, simplify, textureCompress, unpartition, weld } from "@gltf-transform/functions";
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from "meshoptimizer";
 import sharp from "sharp";
 import { ASSETS, CACHE, exists, loadSources, outputDir } from "./lib.mjs";
 
 /** Budget triangles par modèle de décor : au-delà, simplification meshopt. */
 const TRIANGLE_BUDGET = 6000;
-const TEXTURE_SIZE = { model: 512, texture: 1024 };
+const TEXTURE_SIZE = { model: 512, texture: 1024, bundle: 512 };
 
 await MeshoptEncoder.ready;
 await MeshoptDecoder.ready;
@@ -70,6 +70,40 @@ async function optimizeModel(asset, src, out) {
   return { files: [file], triangles: { before, after: triangleCount(doc) } };
 }
 
+/** Réunit plusieurs modèles d'un même pack dans un seul GLB : chacun devient un nœud racine nommé d'après son fichier, la texture commune n'est stockée qu'une fois. */
+async function optimizeBundle(asset, src, out) {
+  const doc = await io.read(join(src, asset.files[0]));
+  doc.getRoot().listScenes().forEach((s, i) => i > 0 && s.dispose());
+  const scene = doc.getRoot().getDefaultScene() ?? doc.getRoot().listScenes()[0];
+  const wrap = (d, sc, file) => {
+    const node = d.createNode(file.replace(/\.(glb|gltf)$/, ""));
+    for (const child of sc.listChildren()) node.addChild(child);
+    sc.addChild(node);
+  };
+  wrap(doc, scene, asset.files[0]);
+  for (const file of asset.files.slice(1)) {
+    const part = await io.read(join(src, file));
+    const partScene = part.getRoot().getDefaultScene() ?? part.getRoot().listScenes()[0];
+    wrap(part, partScene, file);
+    const map = mergeDocuments(doc, part);
+    const merged = map.get(partScene);
+    for (const child of merged.listChildren()) scene.addChild(child);
+    merged.dispose();
+  }
+  const before = triangleCount(doc);
+  await doc.transform(
+    unpartition(),
+    dedup(),
+    weld(),
+    prune({ keepLeaves: true }),
+    textureCompress({ encoder: sharp, targetFormat: "webp", resize: [TEXTURE_SIZE.bundle, TEXTURE_SIZE.bundle] }),
+    meshopt({ encoder: MeshoptEncoder, level: "medium" }),
+  );
+  const file = join(out, `${asset.id}.glb`);
+  await io.write(file, doc);
+  return { files: [file], triangles: { before, after: triangleCount(doc) } };
+}
+
 async function optimizeTexture(asset, src, out) {
   const files = [];
   for (const suffix of ["diff", "nor", "rough"]) {
@@ -94,7 +128,7 @@ for (const asset of await loadSources()) {
   const src = join(CACHE, asset.source, asset.id);
   const out = outputDir(asset);
   await mkdir(out, { recursive: true });
-  const fn = { model: optimizeModel, texture: optimizeTexture, hdri: optimizeHdri }[asset.kind];
+  const fn = { model: optimizeModel, texture: optimizeTexture, hdri: optimizeHdri, bundle: optimizeBundle }[asset.kind];
   const result = await fn(asset, src, out);
   const bytes = (await Promise.all(result.files.map((f) => stat(f)))).reduce((s, st) => s + st.size, 0);
   report[asset.id] = { ...result, bytes, files: result.files.map((f) => relative(ASSETS, f)) };

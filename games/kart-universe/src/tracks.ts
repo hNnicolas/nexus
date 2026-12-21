@@ -28,11 +28,12 @@ export const AURORA_LOOP: TrackDef = {
     { s: 520, offset: 3 },
   ],
   theme: {
-    sky: { top: "#0d1b3d", horizon: "#f2a65a" },
-    ground: "#3f6b3a",
-    asphalt: "#3a3d46",
-    curbs: ["#f4f1ea", "#d8402f"],
-    accent: "#69d9e8",
+    sky: { top: "#02040d", horizon: "#3b1d5e" },
+    ground: "#c98a6a",
+    asphalt: "#2a2d38",
+    curbs: ["#e8ecf5", "#ff3fa4"],
+    accent: "#3ff0ff",
+    glow: "#ff3fa4",
   },
 };
 

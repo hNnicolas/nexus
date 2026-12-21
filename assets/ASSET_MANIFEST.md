@@ -24,13 +24,19 @@ Toutes les sources actuelles sont sous licence CC0 1.0 (domaine public, usage co
 | Dry Branches Medium 01 | mini-golf-world | props | Poly Haven | https://polyhaven.com/a/dry_branches_medium_01 | CC0 1.0 | Rico Cilliers | glb | 251 Ko | INTEGRATED | GLB meshopt, textures WebP 512 px | Branches mortes au sol |
 | Shrub 03 | mini-golf-world | vegetation | Poly Haven | https://polyhaven.com/a/shrub_03 | CC0 1.0 | Rico Cilliers | glb | 198 Ko | INTEGRATED | GLB meshopt, textures WebP 512 px | Buissons de sous-bois |
 | Clean Asphalt | mini-golf-world | textures | Poly Haven | https://polyhaven.com/a/clean_asphalt | CC0 1.0 | Dimitrios Savva | webp | 642 Ko | INTEGRATED | WebP 1024 px | Sol de Neon City |
+| Asphalt Track | kart-universe | textures | Poly Haven | https://polyhaven.com/a/asphalt_track | CC0 1.0 | Dimitrios Savva | webp | 562 Ko | TESTED | WebP 1024 px | Revêtement des circuits de kart |
+| Cracked Red Ground | kart-universe | textures | Poly Haven | https://polyhaven.com/a/cracked_red_ground | CC0 1.0 | Amal Kumar | webp | 650 Ko | TESTED | WebP 1024 px | Sol de la planète autour de la Boucle Aurora |
+| Car Kit 3.1 | kart-universe | vehicles | Kenney (miroir GitHub) | https://kenney.nl/assets/car-kit | CC0 1.0 | Kenney | glb | 162 Ko | TESTED | GLB unique meshopt (5 modèles), texture WebP 512 px | Les cinq karts et leurs pilotes |
+| Space Base Bits 1.0 | kart-universe | props | KayKit (GitHub officiel) | https://kaylousberg.itch.io/kaykit-space-base | CC0 1.0 | Kay Lousberg | glb | 301 Ko | TESTED | GLB unique meshopt (25 modèles), texture WebP 512 px | Colonie spatiale autour du circuit : modules, pads, éoliennes, falaises |
 
 ## Éléments générés par le code (pas des substituts)
 
 | Élément | Raison |
 |---|---|
 | Pistes, bordures, rampes, poteaux, moulin | Géométrie dérivée des données de parcours : elle doit coïncider exactement avec les colliders physiques. |
+| Circuits de kart, murs, lignes néon | Extrudés le long de la spline du circuit : ils doivent coïncider avec la piste et les murs de la simulation. |
 | Gazon (bandes de tonte) | Shader GLSL injecté dans un matériau PBR, relief par la normal map `leafy_grass`. |
 | Océan | Shader GLSL (vagues de Gerstner, Fresnel, écume côtière). |
+| Ciel étoilé et aurore du kart | Shader GLSL, aucun fichier. |
 | Drapeaux, trous, tapis de départ | Géométrie simple + texture canvas numérotée. |
 | Sons | Synthèse WebAudio, aucun fichier. |
