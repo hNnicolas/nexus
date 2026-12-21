@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { COURSES, getCourse, holeBounds } from "./course";
+import { COURSES, CORAL_REEF, getCourse, holeBounds, type CourseDef } from "./course";
 import { loadRapier } from "./physics";
-import { replayRound } from "./simulation";
+import { createSimulation, replayRound } from "./simulation";
 import { playBot } from "./testing";
 
 type Rapier = Awaited<ReturnType<typeof loadRapier>>;
@@ -35,6 +35,34 @@ describe("courses", () => {
     for (const seed of [2, 9]) {
       const verdict = replayRound(R, course, playBot(R, course, seed), { maxTicks: 120 * 60 * 20, maxShots: 60 });
       expect(verdict.ok).toBe(true);
+    }
+  });
+});
+
+/** Solutions trouvées par une recherche sur grille : elles garantissent que chaque trou se joue dans le par. */
+const CORAL_REEF_LINES: Record<string, [number, number][]> = {
+  passe: [[5.553473382038646, 4.261330003061045], [2.8701257427381734, 6.929096493834651]],
+  chicane: [[3.4999999999999996, 6.062177826491071], [-7.931558890990484, 1.0442095377604101], [0.32631548055012893, 2.478612153434526]],
+  moulins: [[-2.4874423103730825, -6.005216961323365], [0.7653668647301796, 1.8477590650225735]],
+};
+
+describe("Récif de Corail", () => {
+  it.each(CORAL_REEF.holes.map((h) => [h.id, h] as const))("%s can be holed within par", (id, hole) => {
+    const course: CourseDef = { id: "single", name: "single", holes: [hole] };
+    const sim = createSimulation(R, course, { reducedMotion: true });
+    // Lu via une fonction : la phase change à chaque pas, TypeScript ne doit pas la figer.
+    const phase = () => sim.phase;
+    try {
+      for (const [vx, vz] of CORAL_REEF_LINES[id]!) {
+        while (phase() !== "aiming" && phase() !== "finished") sim.step();
+        expect(sim.shoot(vx, vz)).toBe(true);
+        sim.step();
+        while (phase() === "rolling") sim.step();
+      }
+      expect(sim.scorecard[0]!.strokes).not.toBeNull();
+      expect(sim.scorecard[0]!.strokes!).toBeLessThanOrEqual(hole.par);
+    } finally {
+      sim.dispose();
     }
   });
 });
