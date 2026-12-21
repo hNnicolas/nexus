@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { createGuestSdk, createOnlineSdk } from "@nexus/game-sdk";
 import type { RunStatus } from "@nexus/shared-types";
 import type { MiniGolfError, MiniGolfHandle, MiniGolfResult, MiniGolfState, PerfSample } from "@nexus/mini-golf-world";
 import { formatToPar, totals } from "@nexus/mini-golf-world";
+import { COURSES, getCourse } from "@nexus/mini-golf-world/courses";
 import { useAuth } from "@/components/auth/auth-provider";
 import { API_BASE } from "@/lib/api";
 
@@ -26,6 +28,7 @@ export function MiniGolfPlayer() {
   const stageRef = useRef<HTMLDivElement>(null);
   const handleRef = useRef<MiniGolfHandle | null>(null);
   const pauseDialogRef = useRef<HTMLDialogElement>(null);
+  const resumeRef = useRef<HTMLButtonElement>(null);
   const [state, setState] = useState<MiniGolfState | null>(null);
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState<MiniGolfError | "crash" | null>(null);
@@ -35,6 +38,7 @@ export function MiniGolfPlayer() {
   const [perf, setPerf] = useState<PerfSample | null>(null);
   const [attempt, setAttempt] = useState(0);
   const helpId = useId();
+  const course = getCourse(useSearchParams().get("parcours")) ?? COURSES[0]!;
   const { state: auth, setProfile } = useAuth();
   const authReady = auth.status !== "loading";
   const profile = auth.status === "authenticated" ? auth.profile : null;
@@ -62,6 +66,7 @@ export function MiniGolfPlayer() {
           sdk,
           assetBase: "/assets/mini-golf-world",
           reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches,
+          courseId: course.id,
           onState: (s) => !disposed && setState(s),
           onProgress: (p) => !disposed && setProgress(p),
           onError: (e) => !disposed && setError(e),
@@ -83,11 +88,13 @@ export function MiniGolfPlayer() {
       handleRef.current?.dispose();
       handleRef.current = null;
     };
-  }, [attempt, authReady, online]);
+  }, [attempt, authReady, online, course.id]);
 
   const openPause = useCallback(() => {
     handleRef.current?.setPaused(true);
     pauseDialogRef.current?.showModal();
+    // showModal cible le premier élément focalisable : on place le focus sur l'action principale.
+    resumeRef.current?.focus();
   }, []);
   const closePause = useCallback(() => {
     pauseDialogRef.current?.close();
@@ -121,7 +128,7 @@ export function MiniGolfPlayer() {
 
   return (
     <main id="contenu" className="fixed inset-0 bg-void text-ivory">
-      <h1 className="sr-only">Mini Golf World : Tropical Island</h1>
+      <h1 className="sr-only">Mini Golf World : {course.name}</h1>
 
       <div
         ref={stageRef}
@@ -208,7 +215,7 @@ export function MiniGolfPlayer() {
 
       {loading && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-5 bg-void">
-          <p className="font-display text-4xl">Tropical Island</p>
+          <p className="font-display text-4xl">{course.name}</p>
           <div
             role="progressbar"
             aria-label="Chargement du parcours"
@@ -265,7 +272,7 @@ export function MiniGolfPlayer() {
             <p className={`mt-4 text-xs ${result.status === "rejected" || result.status === "unavailable" ? "text-[#ff8a7a]" : "text-silver"}`}>
               {STATUS_NOTES[result.status]}{" "}
               {result.status === "local" && (
-                <Link href="/register?next=/games/mini-golf-world/play" className="text-ivory underline underline-offset-4">
+                <Link href={`/register?next=${encodeURIComponent(`/games/mini-golf-world/play?parcours=${course.id}`)}`} className="text-ivory underline underline-offset-4">
                   Créer un compte
                 </Link>
               )}
@@ -300,7 +307,7 @@ export function MiniGolfPlayer() {
           Afficher les performances
         </label>
         <div className="mt-6 flex flex-wrap gap-3">
-          <button type="button" className="btn-primary" onClick={closePause} autoFocus>Reprendre</button>
+          <button ref={resumeRef} type="button" className="btn-primary" onClick={closePause}>Reprendre</button>
           <button
             type="button"
             className="btn-ghost"

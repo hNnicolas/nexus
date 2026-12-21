@@ -1,3 +1,4 @@
+import { COURSES, coursePar } from "@nexus/mini-golf-world/courses";
 import type { GameGenre, GameManifest, GameSlug } from "@nexus/shared-types";
 
 /**
@@ -107,5 +108,15 @@ export function getGame(slug: string): GameManifest | undefined {
 
 /** Parcours classés : leurs scores sont rejoués et validés par l'API avant d'entrer au classement. */
 export const RANKED_TRACKS: Partial<Record<GameSlug, readonly { track: string; label: string; unit: string }[]>> = {
-  "mini-golf-world": [{ track: "tropical-island", label: "Tropical Island", unit: "coups" }],
+  "mini-golf-world": COURSES.map((c) => ({ track: c.id, label: c.name, unit: "coups" })),
+};
+
+/** Parcours jouables d'un jeu, chacun avec son lien de lancement. */
+export const PLAY_TRACKS: Partial<Record<GameSlug, readonly { id: string; name: string; summary: string; href: string }[]>> = {
+  "mini-golf-world": COURSES.map((c) => ({
+    id: c.id,
+    name: c.name,
+    summary: `${c.holes.length} trous · par ${coursePar(c)}`,
+    href: `/games/mini-golf-world/play?parcours=${c.id}`,
+  })),
 };

@@ -35,3 +35,13 @@ test("every internal link resolves", async ({ page, request }) => {
   }
   for (const href of seen) expect((await request.get(href)).status(), href).toBe(200);
 });
+
+test("the game page lists every course with a play link", async ({ page }) => {
+  await page.goto("/games/mini-golf-world");
+  const tracks = page.getByRole("region", { name: "Parcours" });
+  await expect(tracks.getByRole("heading", { name: "Tropical Island" })).toBeVisible();
+  await expect(tracks.getByText("3 trous · par 8")).toBeVisible();
+  await tracks.getByRole("link", { name: "Jouer : Tropical Island" }).click();
+  await expect(page).toHaveURL(/\/play\?parcours=tropical-island$/);
+  await expect(page.locator("h1")).toHaveText("Mini Golf World : Tropical Island");
+});

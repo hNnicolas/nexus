@@ -1,4 +1,4 @@
-import { TROPICAL_ISLAND, loadRapier, replayRound, type ReplayVerdict, type RoundProof } from "@nexus/mini-golf-world/headless";
+import { getCourse, loadRapier, replayRound, type ReplayVerdict, type RoundProof } from "@nexus/mini-golf-world/headless";
 
 export interface ReplayJob {
   track: string;
@@ -7,10 +7,9 @@ export interface ReplayJob {
   maxShots: number;
 }
 
-const COURSES = new Map([[TROPICAL_ISLAND.id, TROPICAL_ISLAND]]);
 
 export async function runReplay(job: ReplayJob): Promise<ReplayVerdict> {
-  const course = COURSES.get(job.track);
+  const course = getCourse(job.track);
   if (!course) return { ok: false, reason: "course" };
   const R = await loadRapier();
   return replayRound(R, course, job.proof, { maxTicks: job.maxTicks, maxShots: job.maxShots });
