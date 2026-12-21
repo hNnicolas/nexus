@@ -29,7 +29,7 @@ test("games in development have no play link", async ({ page }) => {
 
 test("every internal link resolves", async ({ page, request }) => {
   const seen = new Set<string>();
-  for (const path of ["/", "/games", "/games/mini-golf-world", "/games/kart-universe"]) {
+  for (const path of ["/", "/games", "/games/mini-golf-world", "/games/kart-universe", "/credits"]) {
     await page.goto(path);
     for (const href of await page.locator("a[href^='/']").evaluateAll((as) => as.map((a) => a.getAttribute("href")!))) seen.add(href);
   }
@@ -47,4 +47,12 @@ test("the game page lists every course with a play link", async ({ page }) => {
   await tracks.getByRole("link", { name: "Jouer : Tropical Island" }).click();
   await expect(page).toHaveURL(/\/play\?parcours=tropical-island$/);
   await expect(page.locator("h1")).toHaveText("Mini Golf World : Tropical Island");
+});
+
+test("credits page names every asset author with its licence", async ({ page }) => {
+  await page.goto("/credits");
+  await expect(page.getByRole("heading", { level: 1, name: "Crédits" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Kart Universe" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Car Kit 3.1" })).toHaveAttribute("href", "https://kenney.nl/assets/car-kit");
+  await expect(page.getByRole("link", { name: "CC0 1.0" }).first()).toHaveAttribute("href", /creativecommons\.org/);
 });

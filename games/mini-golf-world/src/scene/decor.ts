@@ -67,6 +67,7 @@ export function loadDecor(
   theme: Theme,
   scene: THREE.Scene,
   onDispose: (d: { dispose(): void }) => void,
+  lowPower = false,
 ) {
   const isFree = freeArea(course);
 
@@ -79,7 +80,9 @@ export function loadDecor(
       const matrices: THREE.Matrix4[] = [];
       const dummy = new THREE.Object3D();
       let guard = 0;
-      while (matrices.length < spec.count && guard++ < spec.count * 40) {
+      // Sur mobile, 60 % des instances : les mêmes emplacements, tirés dans le même ordre.
+      const count = lowPower ? Math.ceil(spec.count * 0.6) : spec.count;
+      while (matrices.length < count && guard++ < spec.count * 40) {
         const angle = rand() * Math.PI * 2;
         const outer = SHORE_RADIUS + spec.ring[1];
         const r = spec.ring[0] + Math.sqrt(rand()) * (outer - spec.ring[0]);
@@ -98,7 +101,8 @@ export function loadDecor(
       for (const part of parts) {
         const inst = new THREE.InstancedMesh(part.geometry, part.material, matrices.length);
         matrices.forEach((m, i) => inst.setMatrixAt(i, m));
-        inst.castShadow = true;
+        // Les plantes basses ne portent pas d'ombre lisible : autant d'économisé sur la passe d'ombre.
+        inst.castShadow = !spec.file.startsWith("vegetation/") && !spec.file.includes("branches");
         inst.receiveShadow = true;
         inst.computeBoundingSphere();
         inst.name = spec.file;
