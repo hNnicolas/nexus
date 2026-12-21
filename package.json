@@ -2,7 +2,9 @@
   "name": "nexus",
   "private": true,
   "packageManager": "pnpm@10.2.0",
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "dev": "turbo run dev --filter=@nexus/web",
     "db:up": "docker compose up -d --wait",
@@ -27,6 +29,12 @@
     "typescript": "6.0.3"
   },
   "pnpm": {
-    "onlyBuiltDependencies": ["sharp", "esbuild", "@tailwindcss/oxide", "unrs-resolver"]
+    "onlyBuiltDependencies": [
+      "sharp",
+      "esbuild",
+      "@tailwindcss/oxide",
+      "unrs-resolver",
+      "workerd"
+    ]
   }
 }

@@ -75,6 +75,8 @@ export interface MiniGolfSimulation {
   cup(): Vec3Like;
   /** Refusé (false) hors phase de visée ou si la vitesse sort des bornes. */
   shoot(vx: number, vz: number): boolean;
+  /** Abandonne le trou en cours à la limite de coups ; refusé hors phase de visée. */
+  concede(): boolean;
   step(): void;
   takeEvents(): SimEvent[];
   proof(): RoundProof;
@@ -238,6 +240,16 @@ export function createSimulation(R: Rapier, course: CourseDef, options: SimOptio
       prevVel = { x: 0, y: 0, z: 0 };
       setPhase("rolling");
       events.push({ type: "shot" });
+      return true;
+    },
+    concede() {
+      if (phase !== "aiming") return false;
+      const cap = strokeCap(hole().par);
+      strokes = cap;
+      finishHole(cap);
+      setPhase("sunk");
+      ball.setEnabled(false);
+      events.push({ type: "cap", strokes: cap });
       return true;
     },
     step() {

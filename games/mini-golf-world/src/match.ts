@@ -27,6 +27,7 @@ export interface MiniGolfMatch {
   readonly sims: readonly MiniGolfSimulation[];
   /** Tir du joueur actif ; false si la simulation le refuse. */
   shoot(vx: number, vz: number): boolean;
+  concede(): boolean;
   step(): void;
   takeEvents(): MatchEvent[];
   standings(): MatchStanding[];
@@ -78,6 +79,13 @@ export function createMatch(R: typeof RAPIER_NS, course: CourseDef, playerCount:
       if (finished) return false;
       const sim = sims[active]!;
       const ok = sim.shoot(vx, vz);
+      if (ok) events.push(...sim.takeEvents());
+      return ok;
+    },
+    concede() {
+      if (finished) return false;
+      const sim = sims[active]!;
+      const ok = sim.concede();
       if (ok) events.push(...sim.takeEvents());
       return ok;
     },
