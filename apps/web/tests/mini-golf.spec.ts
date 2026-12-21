@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("mini golf loads its assets and plays real shots", async ({ page }) => {
+test("mini golf loads its assets and plays real shots @gpu", async ({ page }) => {
   const errors: string[] = [];
   const failed: string[] = [];
   const assets = new Set<string>();
