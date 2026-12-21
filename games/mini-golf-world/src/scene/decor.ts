@@ -3,23 +3,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { holeBounds, type CourseDef } from "../course";
 import { ISLAND_CENTER, SHORE_RADIUS, islandHeight } from "./environment";
-
-interface DecorSpec {
-  file: string;
-  count: number;
-  /** Les scans Poly Haven sont à l'échelle réelle : "scale" la module, "size" impose une dimension (m). */
-  scale?: [number, number];
-  size?: [number, number];
-  ring: [number, number];
-  sink?: number;
-}
-
-const SPECS: DecorSpec[] = [
-  { file: "props/rock_07.glb", count: 10, size: [0.8, 1.8], ring: [9, SHORE_RADIUS + 0.4], sink: 0.18 },
-  { file: "props/rock_09.glb", count: 8, size: [0.5, 1.2], ring: [6, SHORE_RADIUS - 1], sink: 0.12 },
-  { file: "vegetation/fern_02.glb", count: 14, scale: [0.8, 1.25], ring: [3, SHORE_RADIUS - 2] },
-  { file: "vegetation/flower_gazania.glb", count: 8, scale: [0.9, 1.2], ring: [2, SHORE_RADIUS - 2.5] },
-];
+import type { Theme } from "./themes";
 
 function mulberry32(seed: number) {
   return () => {
@@ -71,6 +55,7 @@ export function loadDecor(
   loader: GLTFLoader,
   base: string,
   course: CourseDef,
+  theme: Theme,
   scene: THREE.Scene,
   onDispose: (d: { dispose(): void }) => void,
 ) {
@@ -81,7 +66,7 @@ export function loadDecor(
   const isFree = (x: number, z: number) =>
     !blocked.some((b) => x > b.min[0]! && x < b.max[0]! && z > b.min[1]! && z < b.max[1]!);
 
-  SPECS.forEach((spec, specIndex) => {
+  theme.decor.forEach((spec, specIndex) => {
     loader.load(`${base}/${spec.file}`, (gltf) => {
       const { parts, box } = collectMeshes(gltf.scene);
       const size = box.getSize(new THREE.Vector3());
@@ -92,7 +77,8 @@ export function loadDecor(
       let guard = 0;
       while (matrices.length < spec.count && guard++ < spec.count * 40) {
         const angle = rand() * Math.PI * 2;
-        const r = spec.ring[0] + Math.sqrt(rand()) * (spec.ring[1] - spec.ring[0]);
+        const outer = SHORE_RADIUS + spec.ring[1];
+        const r = spec.ring[0] + Math.sqrt(rand()) * (outer - spec.ring[0]);
         const x = ISLAND_CENTER.x + Math.cos(angle) * r;
         const z = ISLAND_CENTER.y + Math.sin(angle) * r;
         if (!isFree(x, z)) continue;
@@ -118,6 +104,7 @@ export function loadDecor(
     });
   });
 
+  if (!theme.bench) return;
   loader.load(`${base}/props/painted_wooden_bench.glb`, (gltf) => {
     const bench = gltf.scene;
     const hole = course.holes[0]!;

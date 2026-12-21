@@ -23,15 +23,15 @@ export function loadPbr(loader: THREE.TextureLoader, base: string, id: string, a
 }
 
 /** Gazon PBR : la couleur vient du shader (bandes de tonte), le relief de la normal map Poly Haven. */
-export function createGreenMaterial(grassNormal: THREE.Texture): THREE.MeshStandardMaterial {
+export function createGreenMaterial(grassNormal: THREE.Texture, colors: { light: string; dark: string }): THREE.MeshStandardMaterial {
   const mat = new THREE.MeshStandardMaterial({
     normalMap: grassNormal,
     normalScale: new THREE.Vector2(0.45, 0.45),
     roughness: 0.92,
   });
   mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uGreenLight = { value: new THREE.Color("#4fa843") };
-    shader.uniforms.uGreenDark = { value: new THREE.Color("#2a7a36") };
+    shader.uniforms.uGreenLight = { value: new THREE.Color(colors.light) };
+    shader.uniforms.uGreenDark = { value: new THREE.Color(colors.dark) };
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", `#include <common>\n${greenVertPars}`)
       .replace("#include <begin_vertex>", `#include <begin_vertex>\n${greenVertMain}`);
@@ -39,6 +39,7 @@ export function createGreenMaterial(grassNormal: THREE.Texture): THREE.MeshStand
       .replace("#include <common>", `#include <common>\n${greenFragPars}\n${noise}`)
       .replace("#include <color_fragment>", `#include <color_fragment>\n${greenFragColor}`);
   };
+  // Les couleurs sont des uniforms : un seul programme suffit pour tous les thèmes.
   mat.customProgramCacheKey = () => "nexus-green";
   return mat;
 }

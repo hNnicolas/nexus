@@ -4,6 +4,7 @@ import noise from "../shaders/noise.glsl";
 import waterFrag from "../shaders/water.frag.glsl";
 import waterVert from "../shaders/water.vert.glsl";
 import type { PbrSet } from "./materials";
+import type { Theme } from "./themes";
 
 export const ISLAND_CENTER = new THREE.Vector2(-1, 4.5);
 export const ISLAND_RADIUS = 17;
@@ -46,22 +47,24 @@ export function createEnvironment(
   renderer: THREE.WebGLRenderer,
   manager: THREE.LoadingManager,
   base: string,
-  sand: PbrSet,
+  theme: Theme,
+  ground: PbrSet,
   shadowMapSize: number,
 ): Environment {
   const pmrem = new THREE.PMREMGenerator(renderer);
-  new HDRLoader(manager).load(`${base}/environment/kloofendal_43d_clear_puresky.hdr`, (hdr) => {
+  new HDRLoader(manager).load(`${base}/${theme.hdri}`, (hdr) => {
     hdr.mapping = THREE.EquirectangularReflectionMapping;
     scene.environment = pmrem.fromEquirectangular(hdr).texture;
     scene.background = hdr;
-    scene.backgroundIntensity = 0.9;
-    scene.environmentIntensity = 0.75;
+    scene.backgroundIntensity = theme.backgroundIntensity;
+    scene.backgroundBlurriness = theme.backgroundBlurriness;
+    scene.environmentIntensity = theme.environmentIntensity;
     pmrem.dispose();
   });
-  scene.fog = new THREE.Fog("#bfe3f2", 40, 140);
+  scene.fog = new THREE.Fog(theme.fog.color, theme.fog.near, theme.fog.far);
 
-  const sun = new THREE.DirectionalLight("#fff1d6", 2.6);
-  sun.position.set(14, 22, -10);
+  const sun = new THREE.DirectionalLight(theme.sun.color, theme.sun.intensity);
+  sun.position.set(...theme.sun.position);
   sun.target.position.set(ISLAND_CENTER.x, 0, ISLAND_CENTER.y);
   sun.castShadow = true;
   sun.shadow.mapSize.set(shadowMapSize, shadowMapSize);
@@ -74,23 +77,23 @@ export function createEnvironment(
   s.far = 60;
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.02;
-  scene.add(sun, sun.target, new THREE.HemisphereLight("#cdefff", "#e2c79a", 0.35));
+  scene.add(sun, sun.target, new THREE.HemisphereLight(theme.hemisphere.sky, theme.hemisphere.ground, theme.hemisphere.intensity));
 
   // Anneau subdivisé radialement : un CircleGeometry n'a pas de sommets intérieurs à déplacer.
-  const ground = new THREE.RingGeometry(0.01, ISLAND_RADIUS + 3, 128, 48);
-  ground.rotateX(-Math.PI / 2);
-  const pos = ground.getAttribute("position") as THREE.BufferAttribute;
+  const groundGeo = new THREE.RingGeometry(0.01, ISLAND_RADIUS + 3, 128, 48);
+  groundGeo.rotateX(-Math.PI / 2);
+  const pos = groundGeo.getAttribute("position") as THREE.BufferAttribute;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i) + ISLAND_CENTER.x;
     const z = pos.getZ(i) + ISLAND_CENTER.y;
     pos.setXYZ(i, x, islandHeight(x, z), z);
   }
-  const uv = ground.getAttribute("uv") as THREE.BufferAttribute;
+  const uv = groundGeo.getAttribute("uv") as THREE.BufferAttribute;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) / 3, pos.getZ(i) / 3);
-  ground.computeVertexNormals();
+  groundGeo.computeVertexNormals();
   const island = new THREE.Mesh(
-    ground,
-    new THREE.MeshStandardMaterial({ ...sand, color: "#f3e3c4", roughness: 1 }),
+    groundGeo,
+    new THREE.MeshStandardMaterial({ ...ground, color: theme.ground.color, roughness: 1 }),
   );
   island.receiveShadow = true;
   island.name = "island";
@@ -108,9 +111,9 @@ export function createEnvironment(
         THREE.UniformsLib.fog,
         {
           uTime: { value: 0 },
-          uDeep: { value: new THREE.Color("#0b5e86") },
-          uShallow: { value: new THREE.Color("#3fd0c9") },
-          uSky: { value: new THREE.Color("#8fc9e0") },
+          uDeep: { value: new THREE.Color(theme.water.deep) },
+          uShallow: { value: new THREE.Color(theme.water.shallow) },
+          uSky: { value: new THREE.Color(theme.water.sky) },
           uSunDir: { value: sun.position.clone().normalize() },
           uIslandCenter: { value: ISLAND_CENTER.clone() },
           uShoreRadius: { value: SHORE_RADIUS },

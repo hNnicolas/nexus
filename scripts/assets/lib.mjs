@@ -8,8 +8,11 @@ export const ASSETS = join(ROOT, "assets");
 export const CACHE = join(ASSETS, ".cache");
 export const UA = "nexus-asset-pipeline/0.1";
 
+/** Assets de sources.json ; des identifiants passés en argument restreignent la liste. */
 export async function loadSources() {
-  return JSON.parse(await readFile(join(ASSETS, "sources.json"), "utf8")).assets;
+  const all = JSON.parse(await readFile(join(ASSETS, "sources.json"), "utf8")).assets;
+  const only = process.argv.slice(2);
+  return only.length ? all.filter((a) => only.includes(a.id)) : all;
 }
 
 export async function exists(path) {

@@ -65,9 +65,13 @@ export interface HoleDef {
   pieces: readonly Piece[];
 }
 
+export type ThemeId = "tropical";
+
 export interface CourseDef {
   id: string;
   name: string;
+  /** Habillage visuel ; sans effet sur la simulation. Tropical par défaut. */
+  theme?: ThemeId;
   holes: readonly HoleDef[];
 }
 
