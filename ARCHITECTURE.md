@@ -10,6 +10,7 @@
 | Jeu | `games/<slug>` | Simulation, rendu, entrées. Exporte `mount(container, options)` et ne dépend pas de React. |
 | SDK | `packages/game-sdk` | Contrat entre un jeu et la plateforme. |
 | Types | `packages/shared-types` | Manifestes de jeux, profils, scores. |
+| Maths | `packages/dmath` | sin/cos polynomiaux et longueurs : seules fonctions autorisées dans une simulation rejouée. |
 
 Un jeu communique avec la page uniquement par callbacks (`onState`, `onProgress`, `onError`, `onResult`). L'état n'est émis que lorsqu'il change, donc React ne re-rend pas à chaque frame.
 
@@ -30,6 +31,14 @@ game.ts        Rendu, caméra, entrées, audio, annonces : consomme les événem
 ```
 
 Les colliders et les maillages viennent des mêmes fonctions (`floorBox`, `rampBox`, `wallBox`) : ce que le joueur voit est exactement ce sur quoi la balle roule.
+
+## Kart Universe
+
+- **Physique arcade maison**, pas Rapier : le kart est un point avec une direction unitaire, une vitesse longitudinale et une glisse latérale amortie. Réglable (adhérence, drift, mini-turbo), sans WASM, et déterministe par construction : uniquement `+ − × ÷ sqrt` et le `sinCos` de `@nexus/dmath`.
+- **Circuit** : spline Catmull-Rom fermée échantillonnée tous les mètres (tangente et courbure précalculées). La position d'un kart est projetée sur la ligne médiane en ne cherchant qu'autour de sa dernière position. Asphalte, bande d'herbe puis mur qui renvoie la composante normale de la vitesse.
+- **Tours** : deux points de passage aux tiers du tour ; repasser la ligne à reculons annule le tour.
+- **IA** : vise un point devant elle sur sa trajectoire et vise la vitesse √(adhérence / courbure max à venir). Profils différents par pilote, aucun hasard.
+- **Preuve** : seuls les changements d'entrée sont enregistrés `{tick, throttle, steer, drift}` ; `replayTimeTrial` rejoue un contre-la-montre et donne le temps qui fait foi. Le test de déterminisme multi-moteurs couvre le golf et le kart.
 
 ## Parties classées : validation par rejeu
 
