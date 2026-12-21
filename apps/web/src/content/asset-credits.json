@@ -286,5 +286,82 @@
     "source": "KayKit (GitHub officiel)",
     "game": "mini-golf-world",
     "use": "Voitures garées et mobilier urbain de Neon City"
+  },
+  {
+    "name": "Tropical plant",
+    "authors": [
+      "adam127"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/tropical-plant-7365d3fc0eb148028c751364dd172952",
+    "source": "Sketchfab",
+    "game": "mini-golf-world",
+    "use": "Bananiers nains en bordure des îles"
+  },
+  {
+    "name": "Boat lowpoly",
+    "authors": [
+      "mitia"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/boat-lowpoly-7d9569d4f7f74e6aa2674e6c53c8c618",
+    "source": "Sketchfab",
+    "game": "mini-golf-world",
+    "use": "Barques échouées sur la plage"
+  },
+  {
+    "name": "Low poly treasure chest",
+    "authors": [
+      "cattleya"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/low-poly-treasure-chest-ca63751326084866b8df9a6b4c196b3d",
+    "source": "Sketchfab",
+    "game": "mini-golf-world",
+    "use": "Coffres au trésor des îles"
+  },
+  {
+    "name": "Crystal",
+    "authors": [
+      "rudolfs"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/crystal-d85fe6b4d16a4703879f6924c0cfd227",
+    "source": "Sketchfab",
+    "game": "mini-golf-world",
+    "use": "Cristaux de la Forêt Enchantée"
+  },
+  {
+    "name": "Sci-Fi Tower",
+    "authors": [
+      "Jonathan"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/sci-fi-tower-c271103cd2f84ed3992baeda6416bbb0",
+    "source": "Sketchfab",
+    "game": "kart-universe",
+    "use": "Tours de la colonie autour du circuit"
+  },
+  {
+    "name": "Futuristic Sci-fi Laser Barrier",
+    "authors": [
+      "Charles Smith (Blitz Mobile Apps)"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/futuristic-sci-fi-laser-barrier-cc22080d871f4dd5b1c16d4228e25a37",
+    "source": "Sketchfab",
+    "game": "kart-universe",
+    "use": "Barrières laser en bord de piste"
+  },
+  {
+    "name": "Futuristic Free-Standing Terminal",
+    "authors": [
+      "Inditrion Dradnon"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/futuristic-free-standing-terminal-9a1a7f78cd4e4f709b59f070ac5bd48a",
+    "source": "Sketchfab",
+    "game": "kart-universe",
+    "use": "Terminaux holographiques près du départ"
   }
 ]

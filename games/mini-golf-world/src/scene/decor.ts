@@ -4,7 +4,7 @@ import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { holeBounds, type CourseDef } from "../course";
 import { ISLAND_CENTER, SHORE_RADIUS, islandHeight } from "./environment";
-import type { Theme } from "./themes";
+import type { DecorSpec, Theme } from "./themes";
 
 export function mulberry32(seed: number) {
   return () => {
@@ -66,6 +66,25 @@ function mergeByMaterial(parts: Part[]): Part[] {
     for (const g of geometries) g.dispose();
     return [{ geometry: merged, material }];
   });
+}
+
+/** Feuillages : découpe alpha plutôt que transparence (pas de tri par instance) ; cristaux : lueur émissive. */
+function decorMaterial(spec: DecorSpec, material: THREE.Material | THREE.Material[]) {
+  if (Array.isArray(material) || !(material instanceof THREE.MeshStandardMaterial)) return material;
+  if (spec.emissive) {
+    const glow = material.clone();
+    glow.emissive.set(spec.emissive);
+    glow.emissiveIntensity = 0.7;
+    return glow;
+  }
+  if (spec.file.startsWith("vegetation/") && material.transparent && material.map) {
+    const cut = material.clone();
+    cut.transparent = false;
+    cut.alphaTest = 0.5;
+    cut.depthWrite = true;
+    return cut;
+  }
+  return material;
 }
 
 /** Vrai hors des pistes (marge comprise) : le décor ne doit jamais gêner la balle ni la caméra. */
@@ -148,8 +167,8 @@ export function loadDecor(
       for (const part of parts) {
         // Ampoules des lampadaires : non éclairées, elles portent la lumière et passent dans le bloom.
         const lamp = spec.lampMaterial && !Array.isArray(part.material) && part.material.name === spec.lampMaterial;
-        const material = lamp ? new THREE.MeshBasicMaterial({ color: "#ffe2b8", toneMapped: false }) : part.material;
-        if (lamp) onDispose(material as THREE.Material);
+        const material = lamp ? new THREE.MeshBasicMaterial({ color: "#ffe2b8", toneMapped: false }) : decorMaterial(spec, part.material);
+        if (material !== part.material) onDispose(material as THREE.Material);
         const inst = new THREE.InstancedMesh(part.geometry, material, matrices.length);
         matrices.forEach((m, i) => inst.setMatrixAt(i, m));
         // Les plantes basses ne portent pas d'ombre lisible : autant d'économisé sur la passe d'ombre.

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { KART_RADIUS } from "../race";
-import { project, type TrackGeometry } from "../track";
+import { pointAt, project, type TrackGeometry } from "../track";
 import type { PbrSet } from "./assets";
 
 export interface World {
@@ -139,6 +139,18 @@ export function buildWorld(
     list.push(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rotY), new THREE.Vector3(scale, scale, scale)));
     placements.set(name, list);
   };
+  // Modèles Sketchfab à l'échelle d'origine arbitraire : posés au sol à une hauteur donnée (m).
+  const placeFit = (name: string, x: number, z: number, rotY: number, height: number) => {
+    const info = opts.props && partsOf(opts.props, name);
+    if (!info) return;
+    const scale = height / (info.box.max.y - info.box.min.y || 1);
+    // Certains modèles ont leur origine loin de leur géométrie : on recentre leur emprise sur (x, z).
+    const ox = ((info.box.min.x + info.box.max.x) / 2) * scale;
+    const oz = ((info.box.min.z + info.box.max.z) / 2) * scale;
+    const cos = Math.cos(rotY);
+    const sin = Math.sin(rotY);
+    place(name, x - (ox * cos + oz * sin), z - (oz * cos - ox * sin), rotY, scale, -info.box.min.y * scale);
+  };
 
   if (opts.props) {
     // Falaises en anneau au-delà du circuit.
@@ -193,6 +205,30 @@ export function buildWorld(
         if (clear(px, pz, 4)) place(name, px, pz, rot + (rand() - 0.5) * 0.6, MODULE_SCALE);
       }
     });
+
+    // Une tour par quartier, en retrait des modules.
+    for (const [x, z] of centers) {
+      const a = rand() * Math.PI * 2;
+      const tx = x + Math.cos(a) * cell * 2.2;
+      const tz = z + Math.sin(a) * cell * 2.2;
+      if (clear(tx, tz, 6)) placeFit("scifi_tower", tx, tz, rand() * Math.PI * 2, 26 + rand() * 10);
+    }
+
+    // Barrières laser alignées sur la piste, juste derrière les murs, côtés alternés.
+    const barriers = opts.lite ? 16 : 28;
+    for (let i = 0; i < barriers; i++) {
+      const p = pointAt(track, (i / barriers) * track.length);
+      const side = i % 2 === 0 ? 1 : -1;
+      const off = wallOffset + 1.4;
+      placeFit("scifi_laser_barrier", p.x - p.tz * off * side, p.z + p.tx * off * side, Math.atan2(-p.tz, p.tx), 1.8);
+    }
+
+    // Terminaux de part et d'autre de la ligne de départ.
+    const start = pointAt(track, 0);
+    for (const side of [1, -1]) {
+      const off = wallOffset + 5;
+      placeFit("scifi_terminal", start.x - start.tz * off * side, start.z + start.tx * off * side, Math.atan2(-start.tz, start.tx) + (side > 0 ? Math.PI : 0), 2.8);
+    }
 
     // Éoliennes et rochers épars.
     for (let i = 0, n = 0; n < 14 && i < 400; i++) {
