@@ -220,5 +220,60 @@
     "source": "KayKit (GitHub officiel)",
     "game": "kart-universe",
     "use": "Colonie spatiale autour du circuit : modules, pads, éoliennes, falaises"
+  },
+  {
+    "name": "Coconut Palm",
+    "authors": [
+      "evolveduk"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/coconut-palm-26e787f2ff2e4c0fb004c3b0210805a3",
+    "source": "Sketchfab",
+    "game": "mini-golf-world",
+    "use": "Cocotiers des îles"
+  },
+  {
+    "name": "Lighthouse, Low Poly",
+    "authors": [
+      "FLAREMEDIA"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/lighthouse-low-poly-8cbfa6920c8e45a9a9abf37adb74dbf8",
+    "source": "Sketchfab",
+    "game": "mini-golf-world",
+    "use": "Phare à la pointe des îles"
+  },
+  {
+    "name": "Pine Tree",
+    "authors": [
+      "evolveduk"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/pine-tree-d45218a3fab349e5b1de040f29e7b6f9",
+    "source": "Sketchfab",
+    "game": "mini-golf-world",
+    "use": "Sapins de la Forêt Enchantée"
+  },
+  {
+    "name": "Various Low-Poly Street Lights",
+    "authors": [
+      "KMB3D"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/various-low-poly-street-lights-1173b0c4d9b0400bbeaafbee0e94ca59",
+    "source": "Sketchfab",
+    "game": "mini-golf-world",
+    "use": "Lampadaires de Neon City"
+  },
+  {
+    "name": "Atomic Go-Kart",
+    "authors": [
+      "Emily"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/atomic-go-kart-c3e52f0e828a43c8a9acf88a60b330bc",
+    "source": "Sketchfab",
+    "game": "kart-universe",
+    "use": "Kart futuriste du joueur"
   }
 ]

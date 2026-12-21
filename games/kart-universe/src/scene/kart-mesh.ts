@@ -43,6 +43,15 @@ function effects(group: THREE.Group, flameZ: number, flameY: number, sparkX: num
   };
 }
 
+// GLTFLoader suffixe les noms en double (character_1…), d'où le préfixe.
+function findDriver(root: THREE.Object3D): THREE.Object3D | undefined {
+  let found: THREE.Object3D | undefined;
+  root.traverse((o) => {
+    if (!found && o.name.startsWith("character")) found = o;
+  });
+  return found;
+}
+
 /** Kart Kenney (glTF) : roues et pilote sont des nœuds nommés du modèle ; la carrosserie prend la couleur de l'écurie. */
 export function buildModelKart(source: THREE.Object3D, color: string): KartVisual {
   const group = new THREE.Group();
@@ -77,7 +86,7 @@ export function buildModelKart(source: THREE.Object3D, color: string): KartVisua
     wheels.push(o);
     if (o.name.startsWith("wheel-front")) front.push(o);
   });
-  const driver = model.getObjectByName("character");
+  const driver = findDriver(model);
   const wheelRadius = 0.21 * scale;
   const fx = effects(group, box.min.z * scale - 0.25, 0.45 * scale, 0.42 * scale, disposables);
   let spin = 0;
@@ -87,6 +96,67 @@ export function buildModelKart(source: THREE.Object3D, color: string): KartVisua
       spin += (speed / wheelRadius) * dt;
       for (const w of wheels) w.rotation.x = spin;
       for (const w of front) w.rotation.y = -steer * 0.45;
+      if (driver) driver.rotation.z = THREE.MathUtils.lerp(driver.rotation.z, steer * 0.18, 1 - Math.exp(-dt * 8));
+      body.rotation.z = THREE.MathUtils.lerp(body.rotation.z, drifting * 0.07, 1 - Math.exp(-dt * 10));
+      fx(boosting, drifting, driftLevel, dt);
+    },
+    dispose() {
+      for (const d of disposables) d.dispose();
+    },
+  };
+}
+
+/** Kart Atomic (une seule pièce, avant vers -Z) avec le pilote Kenney assis dedans. */
+export function buildAtomicKart(source: THREE.Object3D, kenney: THREE.Object3D, color: string): KartVisual {
+  const group = new THREE.Group();
+  const body = new THREE.Group();
+  const disposables: { dispose(): void }[] = [];
+  const kart = source.clone(true);
+  const box = new THREE.Box3().setFromObject(kart);
+  const scale = KART_LENGTH / (box.max.z - box.min.z);
+  kart.scale.setScalar(scale);
+  kart.rotation.y = Math.PI;
+  kart.position.y = -box.min.y * scale;
+  const accent = new THREE.Color(color);
+  kart.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    o.castShadow = true;
+    if (!o.name.includes("AccenntPurple") && !o.name.includes("BlueSeat")) return;
+    const paint = (o.material as THREE.MeshStandardMaterial).clone();
+    paint.color.copy(accent);
+    o.material = paint;
+    disposables.push(paint);
+  });
+  body.add(kart);
+
+  // Pilote Kenney réduit à la largeur du siège.
+  const driver = findDriver(kenney)?.clone(true);
+  if (driver) {
+    const pivot = new THREE.Group();
+    driver.position.set(0, 0, 0);
+    const tint = new THREE.Color("#ffffff").lerp(accent, 0.6).multiplyScalar(1.2);
+    driver.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      o.castShadow = true;
+      const paint = (o.material as THREE.MeshStandardMaterial).clone();
+      paint.color.copy(tint);
+      paint.metalness = 0.1;
+      paint.roughness = 0.5;
+      o.material = paint;
+      disposables.push(paint);
+    });
+    pivot.add(driver);
+    const raw = new THREE.Box3().setFromObject(pivot);
+    pivot.scale.setScalar((0.55 * (box.max.x - box.min.x) * scale) / (raw.max.x - raw.min.x));
+    const db = new THREE.Box3().setFromObject(pivot);
+    pivot.position.set(-(db.min.x + db.max.x) / 2, 0.42 * scale - db.min.y + 0.05, -0.44 * scale - (db.min.z + db.max.z) / 2);
+    body.add(pivot);
+  }
+  group.add(body);
+  const fx = effects(group, -KART_LENGTH / 2 - 0.25, 0.5, 0.6, disposables);
+  return {
+    group,
+    animate({ steer, drifting, driftLevel, boosting, dt }) {
       if (driver) driver.rotation.z = THREE.MathUtils.lerp(driver.rotation.z, steer * 0.18, 1 - Math.exp(-dt * 8));
       body.rotation.z = THREE.MathUtils.lerp(body.rotation.z, drifting * 0.07, 1 - Math.exp(-dt * 10));
       fx(boosting, drifting, driftLevel, dt);

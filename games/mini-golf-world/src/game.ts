@@ -194,7 +194,9 @@ export async function mountMiniGolf(container: HTMLElement, opts: MountOptions):
   }
   const glow = (root: THREE.Object3D) =>
     root.traverse((o) => {
-      if (composer && (o.name === "neon" || o.name === "lamp-head")) ((o as THREE.Mesh).material as THREE.MeshBasicMaterial).color.multiplyScalar(1.6);
+      if (!composer || (o.name !== "neon" && o.name !== "lamp-head") || o.userData.glow) return;
+      o.userData.glow = true;
+      ((o as THREE.Mesh).material as THREE.MeshBasicMaterial).color.multiplyScalar(1.6);
     });
   scene.add(course.group);
   loadDecor(createGltfLoader(manager), base, COURSE, theme, scene, (d) => disposables.push(d), lowPower);
@@ -606,6 +608,7 @@ export async function mountMiniGolf(container: HTMLElement, opts: MountOptions):
 
   emit();
   await loaded;
+  glow(scene);
   if (assetError) {
     opts.onError("assets");
   }

@@ -11,6 +11,8 @@ export interface PbrSet {
 export interface KartAssets {
   /** Racines nommées d'après les fichiers du pack : kart-oobi, kart-oodi… */
   karts: THREE.Object3D | null;
+  /** Kart futuriste du joueur (Sketchfab, CC BY), sans pilote. */
+  atomic: THREE.Object3D | null;
   /** Modules KayKit : basemodule_A, landingpad_large… */
   props: THREE.Object3D | null;
   asphalt: PbrSet | null;
@@ -68,14 +70,16 @@ export async function loadKartAssets(base: string, opts: { anisotropy: number; l
     }
   };
 
-  const [karts, props, asphalt, ground] = await Promise.all([
+  const [karts, atomic, props, asphalt, ground] = await Promise.all([
     model("vehicles/kenney_car_kit.glb"),
+    model("vehicles/atomic_go_kart.glb"),
     model("props/kaykit_space_base_bits.glb"),
     pbr("asphalt_track"),
     pbr("cracked_red_ground"),
   ]);
   return {
     karts,
+    atomic,
     props,
     asphalt,
     ground,

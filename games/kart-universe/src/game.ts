@@ -9,7 +9,7 @@ import { createAudio } from "./audio";
 import { createControls, type TouchControls } from "./input";
 import { COUNTDOWN_TICKS, SIM_HZ, STEER_STEPS, createRace, type KartInput, type Race } from "./race";
 import { loadKartAssets, type KartAssets } from "./scene/assets";
-import { buildKart, buildModelKart, type KartVisual } from "./scene/kart-mesh";
+import { buildAtomicKart, buildKart, buildModelKart, type KartVisual } from "./scene/kart-mesh";
 import { buildTrackVisual } from "./scene/track-mesh";
 import { buildWorld } from "./scene/world";
 import { TRACKS, getTrack } from "./tracks";
@@ -155,9 +155,14 @@ export function mountKart(container: HTMLElement, opts: KartMountOptions): KartH
     trackVisual = buildTrackVisual(race.track, { asphalt: a.asphalt });
     scene.add(trackVisual.group);
     world = buildWorld(scene, race.track, { shadows: !lowPower, props: a.props, ground: a.ground, lite: lowPower });
-    karts = DRIVERS.map((d) => {
+    karts = DRIVERS.map((d, i) => {
       const model = a.karts?.getObjectByName(d.model);
-      const v = model ? buildModelKart(model, d.color) : buildKart(d.color);
+      const v =
+        i === PLAYER && a.atomic && model
+          ? buildAtomicKart(a.atomic, model, d.color)
+          : model
+            ? buildModelKart(model, d.color)
+            : buildKart(d.color);
       scene.add(v.group);
       return v;
     });

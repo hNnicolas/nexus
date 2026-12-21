@@ -28,7 +28,7 @@ function dequantize(geometry: THREE.BufferGeometry) {
   return geometry;
 }
 
-/** Extrait les maillages d'un glTF avec leur transformation monde, pour les instancier. */
+/** Extrait les maillages d'un glTF avec leur transformation monde, recentrés sur l'axe vertical, pour les instancier. */
 function collectMeshes(root: THREE.Object3D) {
   root.updateMatrixWorld(true);
   const parts: { geometry: THREE.BufferGeometry; material: THREE.Material | THREE.Material[] }[] = [];
@@ -44,6 +44,11 @@ function collectMeshes(root: THREE.Object3D) {
     p.geometry.computeBoundingBox();
     box.union(p.geometry.boundingBox!);
   }
+  // Un nœud extrait d'un pack garde son décalage dans la scène d'origine : on le ramène à l'origine.
+  const cx = (box.min.x + box.max.x) / 2;
+  const cz = (box.min.z + box.max.z) / 2;
+  for (const p of parts) p.geometry.translate(-cx, 0, -cz);
+  box.translate(new THREE.Vector3(-cx, 0, -cz));
   return { parts, box };
 }
 
@@ -73,7 +78,10 @@ export function loadDecor(
 
   theme.decor.forEach((spec, specIndex) => {
     loader.load(`${base}/${spec.file}`, (gltf) => {
-      const { parts, box } = collectMeshes(gltf.scene);
+      const source = spec.node ? gltf.scene.getObjectByName(spec.node) : gltf.scene;
+      if (!source) return;
+      const { parts, box } = collectMeshes(source);
+      const free = spec.margin === undefined ? isFree : freeArea(course, spec.margin);
       const size = box.getSize(new THREE.Vector3());
       const maxDim = Math.max(size.x, size.y, size.z) || 1;
       const rand = mulberry32(1337 + specIndex * 97);
@@ -88,7 +96,7 @@ export function loadDecor(
         const r = spec.ring[0] + Math.sqrt(rand()) * (outer - spec.ring[0]);
         const x = ISLAND_CENTER.x + Math.cos(angle) * r;
         const z = ISLAND_CENTER.y + Math.sin(angle) * r;
-        if (!isFree(x, z)) continue;
+        if (!free(x, z)) continue;
         const [lo, hi] = spec.size ?? spec.scale ?? [1, 1];
         const pick = lo + rand() * (hi - lo);
         const s = spec.size ? pick / maxDim : pick;
@@ -99,13 +107,17 @@ export function loadDecor(
         matrices.push(dummy.matrix.clone());
       }
       for (const part of parts) {
-        const inst = new THREE.InstancedMesh(part.geometry, part.material, matrices.length);
+        // Ampoules des lampadaires : non éclairées, elles portent la lumière et passent dans le bloom.
+        const lamp = spec.lampMaterial && !Array.isArray(part.material) && part.material.name === spec.lampMaterial;
+        const material = lamp ? new THREE.MeshBasicMaterial({ color: "#ffe2b8", toneMapped: false }) : part.material;
+        if (lamp) onDispose(material as THREE.Material);
+        const inst = new THREE.InstancedMesh(part.geometry, material, matrices.length);
         matrices.forEach((m, i) => inst.setMatrixAt(i, m));
         // Les plantes basses ne portent pas d'ombre lisible : autant d'économisé sur la passe d'ombre.
-        inst.castShadow = !spec.file.startsWith("vegetation/") && !spec.file.includes("branches");
+        inst.castShadow = !lamp && (spec.shadow ? !lowPower : (!spec.file.startsWith("vegetation/") && !spec.file.includes("branches")));
         inst.receiveShadow = true;
         inst.computeBoundingSphere();
-        inst.name = spec.file;
+        inst.name = lamp ? "lamp-head" : spec.file;
         scene.add(inst);
         onDispose(part.geometry);
       }

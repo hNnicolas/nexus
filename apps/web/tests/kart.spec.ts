@@ -24,6 +24,7 @@ test("kart race loads, counts down and accepts keyboard driving", async ({ page 
   expect([...assets]).toEqual(
     expect.arrayContaining([
       "/assets/kart-universe/vehicles/kenney_car_kit.glb",
+      "/assets/kart-universe/vehicles/atomic_go_kart.glb",
       "/assets/kart-universe/props/kaykit_space_base_bits.glb",
       "/assets/kart-universe/textures/asphalt_track_diff.webp",
       "/assets/kart-universe/textures/cracked_red_ground_diff.webp",
