@@ -144,8 +144,68 @@ export const TROPICAL_ISLAND: CourseDef = {
   ],
 };
 
+export const CORAL_REEF: CourseDef = {
+  id: "coral-reef",
+  name: "Récif de Corail",
+  holes: [
+    {
+      id: "passe",
+      name: "La Passe",
+      par: 2,
+      origin: [-7, -2],
+      tee: [0, 0.8],
+      cup: [0, 8.1],
+      pieces: [
+        ...lane(-1, 1, 0, 4),
+        { kind: "wall", from: [-1, 0], to: [1, 0], base: 0 },
+        { kind: "ramp", min: [-1, 4], max: [1, 6], axis: "z", y0: 0, y1: 0.4 },
+        { kind: "wall", from: [-1, 4], to: [-1, 6], base: 0, height: 0.65 },
+        { kind: "wall", from: [1, 4], to: [1, 6], base: 0, height: 0.65 },
+        ...lane(-1, 1, 6, 9, 0.4),
+        { kind: "wall", from: [-1, 9], to: [1, 9], base: 0.4 },
+        { kind: "post", at: [-0.45, 7.2], radius: 0.1, base: 0.4 },
+      ],
+    },
+    {
+      id: "chicane",
+      name: "La Chicane des Coraux",
+      par: 3,
+      origin: [-2.5, -6],
+      tee: [0, 0.8],
+      cup: [0, 9],
+      pieces: [
+        ...lane(-1.2, 1.2, 0, 10),
+        { kind: "wall", from: [-1.2, 0], to: [1.2, 0], base: 0 },
+        { kind: "wall", from: [-1.2, 10], to: [1.2, 10], base: 0 },
+        { kind: "wall", from: [-1.2, 3.5], to: [0.35, 3.5], base: 0 },
+        { kind: "wall", from: [1.2, 6.5], to: [-0.35, 6.5], base: 0 },
+        { kind: "post", at: [0.75, 5], radius: 0.12, base: 0 },
+      ],
+    },
+    {
+      id: "moulins",
+      name: "Les Deux Moulins",
+      par: 3,
+      origin: [2, 0],
+      tee: [0, 0.8],
+      cup: [0, 11.2],
+      pieces: [
+        ...lane(-0.8, 0.8, 0, 3, 0.5),
+        { kind: "wall", from: [-0.8, 0], to: [0.8, 0], base: 0.5 },
+        { kind: "ramp", min: [-0.8, 3], max: [0.8, 5], axis: "z", y0: 0.5, y1: 0 },
+        { kind: "wall", from: [-0.8, 3], to: [-0.8, 5], base: 0, height: 0.75 },
+        { kind: "wall", from: [0.8, 3], to: [0.8, 5], base: 0, height: 0.75 },
+        ...lane(-0.8, 0.8, 5, 12),
+        { kind: "wall", from: [-0.8, 12], to: [0.8, 12], base: 0 },
+        { kind: "spinner", at: [0, 7], length: 1.3, speed: 1.1, base: 0 },
+        { kind: "spinner", at: [0, 9.6], length: 1.3, speed: -1.7, base: 0 },
+      ],
+    },
+  ],
+};
+
 /** Parcours jouables, dans l'ordre d'affichage. Le premier est celui par défaut. */
-export const COURSES: readonly CourseDef[] = [TROPICAL_ISLAND];
+export const COURSES: readonly CourseDef[] = [TROPICAL_ISLAND, CORAL_REEF];
 
 export function getCourse(id: string | null | undefined): CourseDef | undefined {
   return COURSES.find((c) => c.id === id);

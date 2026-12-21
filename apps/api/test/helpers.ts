@@ -1,4 +1,4 @@
-import { loadRapier, TROPICAL_ISLAND, replayRound, type RoundProof } from "@nexus/mini-golf-world/headless";
+import { loadRapier, TROPICAL_ISLAND, replayRound, type CourseDef, type RoundProof } from "@nexus/mini-golf-world/headless";
 import { playBot } from "@nexus/mini-golf-world/testing";
 import { buildApp } from "../src/app";
 import { createDb } from "../src/db";
@@ -27,10 +27,10 @@ export function sessionCookie(res: { cookies: { name: string; value: string }[] 
 }
 
 /** Partie de bot accompagnée du score que le serveur doit retrouver. */
-export async function botRound(seed: number): Promise<{ proof: RoundProof; score: number }> {
+export async function botRound(seed: number, course: CourseDef = TROPICAL_ISLAND): Promise<{ proof: RoundProof; score: number }> {
   const R = await loadRapier();
-  const proof = playBot(R, TROPICAL_ISLAND, seed);
-  const verdict = replayRound(R, TROPICAL_ISLAND, proof, { maxTicks: Infinity, maxShots: Infinity });
+  const proof = playBot(R, course, seed);
+  const verdict = replayRound(R, course, proof, { maxTicks: Infinity, maxShots: Infinity });
   if (!verdict.ok) throw new Error("bot round invalid");
   return { proof, score: verdict.strokes };
 }

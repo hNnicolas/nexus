@@ -1,3 +1,4 @@
+import { CORAL_REEF } from "@nexus/mini-golf-world/headless";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { botRound, createTestApp, CRON_SECRET, resetDb, sessionCookie, WEB_ORIGIN } from "./helpers";
@@ -27,12 +28,12 @@ async function register(name = "Ada", email = "ada@example.com") {
   return sessionCookie(res);
 }
 
-async function startRun(cookie: string, ageMs = 10 * 60_000) {
+async function startRun(cookie: string, ageMs = 10 * 60_000, track = "tropical-island") {
   const res = await app.inject({
     method: "POST",
     url: "/runs",
     headers: { ...json, cookie },
-    payload: { game: "mini-golf-world", track: "tropical-island" },
+    payload: { game: "mini-golf-world", track },
   });
   expect(res.statusCode).toBe(201);
   const { id } = res.json<{ id: string }>();
@@ -143,6 +144,20 @@ describe("ranked runs", () => {
 
     const board = await app.inject({ method: "GET", url: "/leaderboards/mini-golf-world/tropical-island" });
     expect(board.json().entries).toEqual([{ rank: 1, displayName: "Ada", score, achievedAt: expect.any(String) }]);
+  });
+
+  it("validates each course against its own layout", async () => {
+    const cookie = await register();
+    const { proof, score } = await botRound(4, CORAL_REEF);
+    const id = await startRun(cookie, undefined, "coral-reef");
+    const res = await finish(cookie, id, { score, proof });
+    expect(res.json()).toMatchObject({ status: "verified", bestScore: score });
+    const board = await app.inject({ method: "GET", url: "/leaderboards/mini-golf-world/coral-reef" });
+    expect(board.json().entries).toHaveLength(1);
+
+    // Une preuve d'un parcours ne vaut rien sur un autre.
+    const other = await startRun(cookie);
+    expect((await finish(cookie, other, { score, proof })).statusCode).toBe(422);
   });
 
   it("rejects a claimed score that the replay does not reproduce", async () => {
