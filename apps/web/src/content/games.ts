@@ -1,0 +1,111 @@
+import type { GameGenre, GameManifest, GameSlug } from "@nexus/shared-types";
+
+/**
+ * Catalogue statique en attendant l'API : un seul jeu est jouable aujourd'hui,
+ * les autres sont annoncés avec leur statut réel.
+ */
+export const GAMES: readonly GameManifest[] = [
+  {
+    slug: "mini-golf-world",
+    title: "Mini Golf World",
+    tagline: "Trois trous sur une île tropicale, une vraie physique de balle.",
+    description:
+      "Un parcours de mini-golf en 3D sur Tropical Island : rampes, obstacles mobiles, rebonds sur bordures en bois et lagon turquoise. Chaque coup est simulé par un moteur physique : pentes, friction et rebonds décident de la trajectoire.",
+    genre: "sports",
+    availability: "playable",
+    modes: ["solo"],
+    players: { min: 1, max: 1 },
+    controls: ["mouse", "touch", "keyboard", "gamepad"],
+    palette: { from: "#0b5e86", via: "#2fa58f", to: "#f3e3c4", accent: "#69D9E8" },
+    features: ["3 trous · par 8", "Physique Rapier", "Obstacle rotatif", "Classement vérifié"],
+    sdkVersion: "0.2.0",
+  },
+  {
+    slug: "kart-universe",
+    title: "Kart Universe",
+    tagline: "Course arcade, drift et boost sur des circuits futuristes.",
+    description:
+      "Des karts personnalisables, des circuits urbains, tropicaux et nocturnes, des courses contre l'IA puis en ligne. Le pilotage reposera sur une vraie simulation : adhérence, dérapage et sauts.",
+    genre: "racing",
+    availability: "in-development",
+    modes: ["solo", "multiplayer"],
+    players: { min: 1, max: 8 },
+    controls: ["keyboard", "gamepad"],
+    palette: { from: "#2a0f45", via: "#9A75FF", to: "#ff6a3d", accent: "#ffb347" },
+    features: ["Drift & boost", "Circuits multiples", "Multijoueur"],
+    sdkVersion: "0.1.0",
+  },
+  {
+    slug: "party-rush",
+    title: "Party Rush",
+    tagline: "Épreuves éclair, plateformes qui tombent et arènes de couleurs.",
+    description:
+      "Un party game en ligne de 2 à 12 joueurs : courses d'obstacles, plateformes qui s'effondrent et arènes de survie, avec une synchronisation autoritaire côté serveur.",
+    genre: "party",
+    availability: "in-development",
+    modes: ["multiplayer"],
+    players: { min: 2, max: 12 },
+    controls: ["keyboard", "gamepad", "touch"],
+    palette: { from: "#ff4f8b", via: "#ffd166", to: "#3ad1ff", accent: "#ffd166" },
+    features: ["5 mini-jeux", "Lobby & matchmaking", "Mode spectateur"],
+    sdkVersion: "0.1.0",
+  },
+  {
+    slug: "dungeon-zero",
+    title: "Dungeon Zero",
+    tagline: "Donjons assemblés procéduralement, combat nerveux, loot.",
+    description:
+      "Un dungeon crawler en fantasy sombre : quatre classes, des ennemis aux comportements distincts, des boss, de l'équipement et une progression, en solo ou en coopération.",
+    genre: "action-rpg",
+    availability: "in-development",
+    modes: ["solo", "coop"],
+    players: { min: 1, max: 4 },
+    controls: ["keyboard", "mouse", "gamepad"],
+    palette: { from: "#0d0a0a", via: "#5b1a1a", to: "#B58B5B", accent: "#e0a35a" },
+    features: ["4 classes", "Boss", "Coopération"],
+    sdkVersion: "0.1.0",
+  },
+  {
+    slug: "neocity",
+    title: "NeoCity",
+    tagline: "Bâtir une ville futuriste et équilibrer énergie, eau et transports.",
+    description:
+      "Une simulation urbaine : placement de bâtiments, réseaux d'électricité et d'eau, transports, population, économie et satisfaction, avec sauvegarde des villes.",
+    genre: "strategy",
+    availability: "in-development",
+    modes: ["solo"],
+    players: { min: 1, max: 1 },
+    controls: ["mouse", "keyboard"],
+    palette: { from: "#06141f", via: "#1C2330", to: "#69D9E8", accent: "#7cf0c4" },
+    features: ["Construction", "Ressources", "Sauvegardes"],
+    sdkVersion: "0.1.0",
+  },
+];
+
+export const GENRE_LABELS: Record<GameGenre, string> = {
+  sports: "Sport",
+  racing: "Course",
+  party: "Party game",
+  "action-rpg": "Action-RPG",
+  strategy: "Stratégie",
+};
+
+export const MODE_LABELS = { solo: "Solo", multiplayer: "Multijoueur", coop: "Coopération" } as const;
+export const CONTROL_LABELS = { keyboard: "Clavier", mouse: "Souris", touch: "Tactile", gamepad: "Manette" } as const;
+
+/** Captures réelles du jeu, uniquement pour les jeux jouables. */
+export const COVERS: Partial<Record<GameSlug, { src: string; alt: string }>> = {
+  "mini-golf-world": {
+    src: "/images/games/mini-golf-world.webp",
+    alt: "Capture de Mini Golf World : une piste de gazon bordée de bois sur une île de sable, au milieu d'un lagon turquoise.",
+  },
+};
+
+export function getGame(slug: string): GameManifest | undefined {
+  return GAMES.find((g) => g.slug === slug);
+}
+
+/** Parcours classés : leurs scores sont rejoués et validés par l'API avant d'entrer au classement. */
+export const RANKED_TRACKS: Partial<Record<GameSlug, readonly { track: string; label: string; unit: string }[]>> = {
+  "mini-golf-world": [{ track: "tropical-island", label: "Tropical Island", unit: "coups" }],
+};

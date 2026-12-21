@@ -1,0 +1,60 @@
+import { expect, test } from "@playwright/test";
+
+const password = "correct horse battery staple";
+
+test("register, play a full ranked round validated by the server, then log out", async ({ page }) => {
+  test.setTimeout(300_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  const name = `E2E${Date.now().toString(36)}`;
+
+  await page.goto("/register?next=/games/mini-golf-world/play");
+  await page.getByLabel("Pseudo").fill(name);
+  await page.getByLabel("Adresse e-mail").fill(`${name.toLowerCase()}@example.com`);
+  await page.getByLabel("Mot de passe").fill(password);
+  await page.getByRole("button", { name: "Créer mon compte" }).click();
+
+  await expect(page).toHaveURL(/\/games\/mini-golf-world\/play$/);
+  await expect(page.getByText("Partie classée")).toBeVisible({ timeout: 60_000 });
+
+  // Tirs à puissance fixe : chaque trou se termine au plus tard à la limite de coups.
+  const stage = page.getByRole("application", { name: "Parcours de mini-golf" });
+  const result = page.getByRole("dialog", { name: /coups/ });
+  const meter = page.getByRole("meter", { name: "Puissance du tir" });
+  while (!(await result.isVisible())) {
+    if (await meter.isVisible()) {
+      await stage.focus();
+      for (let i = 0; i < 9; i++) await page.keyboard.press("ArrowUp");
+      await page.keyboard.press("Enter");
+    }
+    await page.waitForTimeout(250);
+  }
+
+  await expect(result.getByText("Partie rejouée et validée par le serveur")).toBeVisible();
+  await expect(result.getByText(/Nouveau record personnel/)).toBeVisible();
+  const score = Number((await result.getByRole("heading").textContent())!.match(/(\d+) coups/)![1]);
+
+  await page.goto("/games/mini-golf-world");
+  const board = page.getByRole("region", { name: "Classement · Tropical Island" });
+  await expect(board.getByRole("row", { name: new RegExp(name) })).toContainText(`${score} coups`);
+
+  await page.getByRole("button", { name: "Se déconnecter" }).click();
+  await expect(page.getByRole("link", { name: "Se connecter" })).toBeVisible();
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
+test("login shows a single accessible error for bad credentials", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByLabel("Adresse e-mail").fill("nobody@example.com");
+  await page.getByLabel("Mot de passe").fill("wrong password");
+  await page.getByRole("button", { name: "Se connecter" }).click();
+  const alert = page.getByRole("alert").filter({ hasText: /\S/ });
+  await expect(alert).toHaveText("Adresse e-mail ou mot de passe incorrect.");
+  await expect(alert).toBeFocused();
+});
+
+test("guests see that their round is not ranked", async ({ page }) => {
+  await page.goto("/games/mini-golf-world/play");
+  await expect(page.getByText("Mode invité · non classé")).toBeVisible({ timeout: 60_000 });
+});

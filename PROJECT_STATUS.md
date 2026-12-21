@@ -1,0 +1,55 @@
+# PROJECT_STATUS — NEXUS
+
+Dernière mise à jour : 21 décembre 2026.
+
+## État initial
+
+- Le dossier ouvert dans l'éditeur (`~/Projets 3D/paris-2189`) est un autre jeu (Vite + Three.js) : on n'y a pas touché.
+- L'ancien projet de plateforme (Archipel) n'existe plus, ni en local ni sur GitHub. NEXUS repart de zéro dans `~/Projets 3D/nexus`, avec son propre dépôt git (le dépôt englobant a pour racine le dossier personnel).
+- Environnement : Apple M3, 16 Go ; Node 24.22 (nvm), pnpm 10.2, Docker 29.6 (daemon actif), Playwright Chromium.
+
+## Technologies
+
+Next.js 16.5 (App Router, Turbopack), React 19.3, TypeScript 6.0 strict, Tailwind CSS 4.3, Three.js 0.188, Rapier 0.21 (build déterministe), Fastify 5.12, Prisma 7.10, PostgreSQL 17 (Docker), Zod 4, Argon2id (@node-rs/argon2), Piscina 5, Vitest 5, Playwright 1.66, Turborepo 2.11, gltf-transform 4.5, sharp.
+
+## Fait
+
+- **Monorepo** : `apps/web`, `games/mini-golf-world`, `packages/game-sdk`, `packages/shared-types`.
+- **Design system** : tokens Tailwind (palette NEXUS), typographie Instrument Serif + Inter, boutons, focus visible, respect de `prefers-reduced-motion`.
+- **Site** : accueil (hero avec une vraie capture du jeu), catalogue (recherche, filtres, état vide, nombre de résultats annoncé), fiche par jeu, 404, sitemap, robots, Open Graph.
+- **Mini Golf World, jouable** : 3 trous (par 8) sur Tropical Island, physique Rapier (rebonds, rampe, moulin rotatif, poteaux), sortie de piste avec pénalité, limite de coups, carte de score, record personnel et XP en mode invité. Commandes souris, tactile, clavier (avec un mode sans maintien de touche) et manette. Pause, aide, son, panneau de performances. États de chargement et d'erreur (WebGL absent, assets indisponibles).
+- **Rendu** : HDRI, ombres douces, gazon et océan en GLSL, décor Poly Haven instancié, résolution adaptative.
+- **Assets** : 9 assets CC0 téléchargés (contrôle md5), optimisés et testés. Voir [assets/ASSET_MANIFEST.md](assets/ASSET_MANIFEST.md).
+- **Backend (`apps/api`)** : inscription, connexion et déconnexion, sessions en cookie HTTP-only (jeton haché en base), profil et XP côté serveur, parties classées validées par rejeu de la physique, classement par parcours (meilleure partie de chaque joueur, égalités au même rang). Limites de débit, garde d'origine, rejeu dans un pool de workers.
+- **Simulation déterministe** : la logique de Mini Golf World est sortie du rendu (`simulation.ts`). Elle est pilotée par ticks, sans trigonométrie de `Math` sur le chemin simulé, et chaque tir est journalisé pour le rejeu.
+- **SDK 0.2** : `runs.start` / `runs.finish` avec preuve ; SDK invité inchangé côté joueur, SDK en ligne.
+- **Site** : pages Connexion et Créer un compte (erreurs par champ, résumé focalisé, états d'envoi), menu de compte, mention « Partie classée » ou « Mode invité » dans le HUD, état « validation en cours », message par statut de résultat, classement sur la fiche du jeu (chargement, erreur avec réessai, vide). Relais `/api` vers l'API.
+- **Tests** : 33 tests unitaires et d'intégration (dont 11 sur l'API contre un vrai PostgreSQL : rejeu, score falsifié, budget de temps, partie d'un autre joueur, idempotence de l'XP, égalités, rate limit) et 10 tests E2E. L'un d'eux joue une partie complète dans Chromium avec un compte : la preuve produite par le navigateur est validée par le serveur, puis le score apparaît au classement.
+
+## Problèmes rencontrés
+
+- Kenney.nl refuse le téléchargement automatisé (`noai`, `tdm-reservation`). Ce refus est respecté : les kits Kenney peuvent être téléchargés à la main si besoin.
+- Les modèles Poly Haven glTF livrent la diffuse en JPG sans alpha : le pipeline réinjecte la carte `Alpha` dans la diffuse.
+- La simplification meshopt détruit les feuillages à découpe alpha : ces modèles sont exclus de la simplification.
+- Next 16.5 génère un `AGENTS.md` : désactivé dans `next.config.ts`.
+- NestJS (prévu) remplacé par Fastify : voir la décision dans [ARCHITECTURE.md](ARCHITECTURE.md). Redis reporté au moment où il y aura plusieurs instances d'API.
+- Les `rewrites` de Next sont figés au build : remplacés par un route handler qui lit `API_URL` à l'exécution.
+- Chrome journalise les réponses 4xx en erreur console : `/auth/me` renvoie `200 { profile: null }` pour un invité.
+
+## Points ouverts (backend)
+
+- **Déterminisme inter-navigateurs non vérifié** : le rejeu est validé avec Chromium (V8 des deux côtés). Rapier déterministe et `dmath` visent Firefox et Safari, mais Playwright n'a pas ces navigateurs ici. À faire : `npx playwright install firefox webkit`, puis lancer le test de partie classée sur les trois moteurs.
+- **Obligations RGPD** : suppression de compte, export des données et politique de confidentialité manquent encore. Ils sont nécessaires avant toute ouverture publique.
+- Pas de vérification d'e-mail ni de réinitialisation du mot de passe : il faut un fournisseur d'e-mails.
+- Les parties `OPEN` jamais terminées restent en base : prévoir une purge périodique.
+- Un bot qui calcule ses tirs passe la validation (le rejeu prouve qu'une partie est possible, pas qu'elle est humaine).
+
+## Restant à faire (ordre proposé)
+
+1. **Hébergement** : choisir où héberger le site (Vercel ?), l'API (Fly.io, Railway, Scaleway…) et PostgreSQL (Neon ? Docker en local reste compatible via `DATABASE_URL`). Configurer `TRUST_PROXY`/`trustProxy` selon le proxy de production.
+2. **Compte** : suppression, export, e-mails (vérification, mot de passe oublié), page profil avec historique des parties.
+3. **Hub 3D** : cité flottante, quartiers, portails, chargement à la demande.
+4. **Mini Golf World** : thèmes supplémentaires (Fantasy Forest, Neon City…), plus de trous, puis le multijoueur.
+5. **Kart Universe**, puis **Party Rush** (Colyseus, avec Redis), **Dungeon Zero** et **NeoCity**.
+6. **Stripe** (Premium), boutique, back-office, Web3 facultatif.
+7. Mesures sur appareils mobiles réels, KTX2, fusion des draw calls du décor.

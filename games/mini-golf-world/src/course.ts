@@ -1,0 +1,259 @@
+import { length2, quatFromCosSin } from "./dmath";
+
+export type Vec2 = readonly [number, number];
+export type Vec3 = [number, number, number];
+export type Quat = [number, number, number, number];
+
+export const FLOOR_THICKNESS = 0.3;
+export const WALL_THICKNESS = 0.12;
+export const WALL_HEIGHT = 0.22;
+export const RAMP_THICKNESS = 0.3;
+
+export interface FloorPiece {
+  kind: "floor";
+  min: Vec2;
+  max: Vec2;
+  y: number;
+}
+
+/** Rampe rectiligne : hauteur y0 du côté min de l'axe, y1 du côté max. */
+export interface RampPiece {
+  kind: "ramp";
+  min: Vec2;
+  max: Vec2;
+  axis: "x" | "z";
+  y0: number;
+  y1: number;
+}
+
+export interface WallPiece {
+  kind: "wall";
+  from: Vec2;
+  to: Vec2;
+  base: number;
+  height?: number;
+}
+
+export interface PostPiece {
+  kind: "post";
+  at: Vec2;
+  radius: number;
+  base: number;
+}
+
+export interface SpinnerPiece {
+  kind: "spinner";
+  at: Vec2;
+  length: number;
+  /** rad/s */
+  speed: number;
+  base: number;
+}
+
+export type Piece = FloorPiece | RampPiece | WallPiece | PostPiece | SpinnerPiece;
+
+export interface HoleDef {
+  id: string;
+  name: string;
+  par: number;
+  /** Décalage monde (x, z) appliqué à toutes les coordonnées locales. */
+  origin: Vec2;
+  tee: Vec2;
+  cup: Vec2;
+  /** Cap initial de visée (radians, 0 = +z). Par défaut : vers le trou. */
+  teeHeading?: number;
+  pieces: readonly Piece[];
+}
+
+export interface CourseDef {
+  id: string;
+  name: string;
+  holes: readonly HoleDef[];
+}
+
+function lane(x0: number, x1: number, z0: number, z1: number, y = 0): Piece[] {
+  return [
+    { kind: "floor", min: [x0, z0], max: [x1, z1], y },
+    { kind: "wall", from: [x0, z0], to: [x0, z1], base: y },
+    { kind: "wall", from: [x1, z0], to: [x1, z1], base: y },
+  ];
+}
+
+export const TROPICAL_ISLAND: CourseDef = {
+  id: "tropical-island",
+  name: "Tropical Island",
+  holes: [
+    {
+      id: "lagon",
+      name: "Le Lagon",
+      par: 2,
+      origin: [-6, -3],
+      tee: [0, 0.8],
+      cup: [0, 8.1],
+      pieces: [
+        ...lane(-0.8, 0.8, 0, 9),
+        { kind: "wall", from: [-0.8, 0], to: [0.8, 0], base: 0 },
+        { kind: "wall", from: [-0.8, 9], to: [0.8, 9], base: 0 },
+        { kind: "post", at: [0.32, 3.9], radius: 0.11, base: 0 },
+        { kind: "post", at: [-0.34, 5.6], radius: 0.11, base: 0 },
+      ],
+    },
+    {
+      id: "virage",
+      name: "Le Virage des Palmes",
+      par: 3,
+      origin: [-1, -4],
+      tee: [0, 0.8],
+      cup: [4.25, 5.6],
+      teeHeading: 0,
+      pieces: [
+        { kind: "floor", min: [-0.8, 0], max: [0.8, 6.4], y: 0 },
+        { kind: "floor", min: [0.8, 4.8], max: [5, 6.4], y: 0 },
+        { kind: "wall", from: [-0.8, 0], to: [0.8, 0], base: 0 },
+        { kind: "wall", from: [-0.8, 0], to: [-0.8, 6.4], base: 0 },
+        { kind: "wall", from: [0.8, 0], to: [0.8, 4.8], base: 0 },
+        { kind: "wall", from: [-0.8, 6.4], to: [5, 6.4], base: 0 },
+        { kind: "wall", from: [0.8, 4.8], to: [5, 4.8], base: 0 },
+        { kind: "wall", from: [5, 4.8], to: [5, 6.4], base: 0 },
+        { kind: "wall", from: [-0.8, 5.7], to: [-0.1, 6.4], base: 0 },
+        { kind: "post", at: [2.6, 5.25], radius: 0.13, base: 0 },
+      ],
+    },
+    {
+      id: "moulin",
+      name: "Le Moulin du Récif",
+      par: 3,
+      origin: [1.5, 4.5],
+      tee: [0, 0.7],
+      cup: [0.45, 9.1],
+      pieces: [
+        ...lane(-0.8, 0.8, 0, 5),
+        { kind: "wall", from: [-0.8, 0], to: [0.8, 0], base: 0 },
+        { kind: "spinner", at: [0, 2.8], length: 1.3, speed: 1.4, base: 0 },
+        { kind: "ramp", min: [-0.8, 5], max: [0.8, 7], axis: "z", y0: 0, y1: 0.5 },
+        { kind: "wall", from: [-0.8, 5], to: [-0.8, 7], base: 0, height: 0.75 },
+        { kind: "wall", from: [0.8, 5], to: [0.8, 7], base: 0, height: 0.75 },
+        { kind: "floor", min: [-1.1, 7], max: [1.1, 10], y: 0.5 },
+        { kind: "wall", from: [-1.1, 7], to: [-1.1, 10], base: 0.5 },
+        { kind: "wall", from: [1.1, 7], to: [1.1, 10], base: 0.5 },
+        { kind: "wall", from: [-1.1, 10], to: [1.1, 10], base: 0.5 },
+        { kind: "wall", from: [-1.1, 7], to: [-0.8, 7], base: 0.5 },
+        { kind: "wall", from: [0.8, 7], to: [1.1, 7], base: 0.5 },
+      ],
+    },
+  ],
+};
+
+export function toWorld(hole: HoleDef, [x, z]: Vec2): [number, number] {
+  return [x + hole.origin[0], z + hole.origin[1]];
+}
+
+function inside(p: Vec2, min: Vec2, max: Vec2): boolean {
+  return p[0] >= min[0] && p[0] <= max[0] && p[1] >= min[1] && p[1] <= max[1];
+}
+
+/** Hauteur de la surface jouable en un point local, null hors piste. */
+export function surfaceHeight(hole: HoleDef, p: Vec2): number | null {
+  let best: number | null = null;
+  for (const piece of hole.pieces) {
+    let h: number | null = null;
+    if (piece.kind === "floor" && inside(p, piece.min, piece.max)) h = piece.y;
+    if (piece.kind === "ramp" && inside(p, piece.min, piece.max)) {
+      const i = piece.axis === "x" ? 0 : 1;
+      const t = (p[i] - piece.min[i]) / (piece.max[i] - piece.min[i]);
+      h = piece.y0 + (piece.y1 - piece.y0) * t;
+    }
+    if (h !== null && (best === null || h > best)) best = h;
+  }
+  return best;
+}
+
+export interface BoxTransform {
+  center: Vec3;
+  /** Demi-dimensions locales (x, y, z). */
+  half: Vec3;
+  rotation: Quat;
+}
+
+const IDENTITY: Quat = [0, 0, 0, 1];
+
+/** Transformations partagées par la physique et le rendu : la géométrie visible est exactement la géométrie de collision. */
+export function floorBox(hole: HoleDef, f: FloorPiece): BoxTransform {
+  const [x0, z0] = toWorld(hole, f.min);
+  const [x1, z1] = toWorld(hole, f.max);
+  return {
+    center: [(x0 + x1) / 2, f.y - FLOOR_THICKNESS / 2, (z0 + z1) / 2],
+    half: [(x1 - x0) / 2, FLOOR_THICKNESS / 2, (z1 - z0) / 2],
+    rotation: IDENTITY,
+  };
+}
+
+export function rampBox(hole: HoleDef, r: RampPiece): BoxTransform {
+  const [x0, z0] = toWorld(hole, r.min);
+  const [x1, z1] = toWorld(hole, r.max);
+  const rise = r.y1 - r.y0;
+  const midY = (r.y0 + r.y1) / 2;
+  const t = RAMP_THICKNESS / 2;
+  if (r.axis === "z") {
+    const run = z1 - z0;
+    const len = length2(run, rise);
+    const cos = run / len;
+    const sin = -rise / len;
+    const n: Vec3 = [0, cos, sin];
+    return {
+      center: [(x0 + x1) / 2 - n[0] * t, midY - n[1] * t, (z0 + z1) / 2 - n[2] * t],
+      half: [(x1 - x0) / 2, t, len / 2],
+      rotation: quatFromCosSin([1, 0, 0], cos, sin),
+    };
+  }
+  const run = x1 - x0;
+  const len = length2(run, rise);
+  const cos = run / len;
+  const sin = rise / len;
+  const n: Vec3 = [-sin, cos, 0];
+  return {
+    center: [(x0 + x1) / 2 - n[0] * t, midY - n[1] * t, (z0 + z1) / 2 - n[2] * t],
+    half: [len / 2, t, (z1 - z0) / 2],
+    rotation: quatFromCosSin([0, 0, 1], cos, sin),
+  };
+}
+
+export function wallBox(hole: HoleDef, w: WallPiece): BoxTransform {
+  const [x0, z0] = toWorld(hole, w.from);
+  const [x1, z1] = toWorld(hole, w.to);
+  const dx = x1 - x0;
+  const dz = z1 - z0;
+  const height = w.height ?? WALL_HEIGHT;
+  const len = length2(dx, dz);
+  return {
+    center: [(x0 + x1) / 2, w.base + height / 2, (z0 + z1) / 2],
+    half: [(len + WALL_THICKNESS) / 2, height / 2, WALL_THICKNESS / 2],
+    rotation: quatFromCosSin([0, 1, 0], dx / len, -dz / len),
+  };
+}
+
+export interface Bounds {
+  min: [number, number];
+  max: [number, number];
+}
+
+export function holeBounds(hole: HoleDef): Bounds {
+  const min: [number, number] = [Infinity, Infinity];
+  const max: [number, number] = [-Infinity, -Infinity];
+  for (const piece of hole.pieces) {
+    const pts: Vec2[] =
+      piece.kind === "floor" || piece.kind === "ramp"
+        ? [piece.min, piece.max]
+        : piece.kind === "wall"
+          ? [piece.from, piece.to]
+          : [piece.at];
+    for (const p of pts) {
+      const [x, z] = toWorld(hole, p);
+      min[0] = Math.min(min[0], x);
+      min[1] = Math.min(min[1], z);
+      max[0] = Math.max(max[0], x);
+      max[1] = Math.max(max[1], z);
+    }
+  }
+  return { min, max };
+}

@@ -1,0 +1,77 @@
+# Architecture
+
+## Couches
+
+| Couche | Emplacement | Responsabilité |
+|---|---|---|
+| Site | `apps/web` | Pages, catalogue, lanceur, HUD accessible, comptes. Aucun calcul de jeu. Relaie `/api/*` vers l'API. |
+| API | `apps/api` | Comptes, sessions, ouverture et validation des parties classées, classements. |
+| Jeu | `games/<slug>` | Simulation, rendu, entrées. Exporte `mount(container, options)` et ne dépend pas de React. |
+| SDK | `packages/game-sdk` | Contrat entre un jeu et la plateforme. |
+| Types | `packages/shared-types` | Manifestes de jeux, profils, scores. |
+
+Un jeu communique avec la page uniquement par callbacks (`onState`, `onProgress`, `onError`, `onResult`). L'état n'est émis que lorsqu'il change, donc React ne re-rend pas à chaque frame.
+
+## Mini Golf World
+
+```
+course.ts      Données des trous + transformations partagées (physique = rendu)
+rules.ts       Règles pures (tests unitaires)
+dmath.ts       sin/cos polynomiaux et quaternions sans trigonométrie (déterminisme inter-moteurs)
+physics.ts     Monde Rapier déterministe, pas fixe 120 Hz, WASM chargé à la demande
+simulation.ts  Machine d'états par ticks (intro → visée → roulement → trou → fin), journal des tirs, rejeu
+headless.ts    Point d'entrée sans rendu, importé par l'API
+scene/*        Environnement, pistes, décor instancié, matériaux
+shaders/*.glsl Gazon (injecté dans un matériau PBR), océan
+input.ts       Souris, tactile, clavier, manette
+audio.ts       Effets synthétisés en WebAudio
+game.ts        Rendu, caméra, entrées, audio, annonces : consomme les événements de la simulation
+```
+
+Les colliders et les maillages viennent des mêmes fonctions (`floorBox`, `rampBox`, `wallBox`) : ce que le joueur voit est exactement ce sur quoi la balle roule.
+
+## Parties classées : validation par rejeu
+
+```
+Jeu (navigateur)                    Site /api/* (relais)          API                       Worker
+runs.start ───────────────────────────────────────────────────▶ Run OPEN, horodatée
+… partie : chaque tir est enregistré { tick, vx, vz }
+runs.finish(score, preuve) ───────────────────────────────────▶ OPEN → VALIDATING ──────▶ rejoue la partie
+                                                                VERIFIED + XP  ◀──────── carte de score
+                                                                ou REJECTED (raison conservée)
+```
+
+- Le serveur ne croit que son propre rejeu : le score déclaré doit être identique au score recalculé.
+- **Déterminisme** : Rapier en build `deterministic-compat` (version épinglée), simulation pilotée par ticks entiers, aucune fonction transcendante de `Math` sur le chemin simulé (leur précision varie selon le moteur JS). Le client enregistre le vecteur vitesse exact de chaque tir, jamais un angle à recalculer.
+- **Budget** : une preuve ne peut pas contenir plus de ticks que le temps réel écoulé depuis l'ouverture (+5 %, +2 s), ni plus de coups que la somme des limites par trou. Plafond absolu : 30 min.
+- Le rejeu (jusqu'à ~1 s de CPU) tourne dans un pool Piscina de 2 threads avec file bornée et délai maximal, jamais sur la boucle d'événements.
+- Toute évolution qui change une trajectoire incrémente `SIM_VERSION` : le serveur refuse alors les preuves de l'ancienne version.
+- Limite connue : le rejeu prouve qu'une partie est **physiquement possible**, pas qu'un humain l'a jouée. Un bot qui calcule ses tirs passe la validation.
+
+## API
+
+```
+src/app.ts               Fastify : cookie, rate limit, garde d'origine, erreurs JSON
+src/auth/*               Inscription, connexion, sessions (jeton aléatoire, SHA-256 en base), Argon2id
+src/runs/*               Parcours classés, ouverture/validation des parties, pool de rejeu
+src/leaderboards/*       Meilleure partie validée de chaque joueur
+prisma/schema.prisma     users, sessions, runs
+```
+
+- Session : cookie `nexus_session` HTTP-only, SameSite=Lax, Secure en production, 30 jours. La base ne stocke que le haché du jeton.
+- CSRF : SameSite=Lax, refus des requêtes modifiantes dont l'en-tête `Origin` n'est pas le site, et corps JSON obligatoire (un formulaire HTML intersite reçoit 415).
+- Limites : 5 inscriptions et 10 connexions par minute et par IP, 30 parties par minute. Mot de passe inconnu ou faux : même message, même coût Argon2.
+- Le site relaie `/api/*` par un route handler (`apps/web/src/app/api/[...path]/route.ts`) : même origine pour le cookie, adresse de l'API lue à l'exécution (`API_URL`).
+
+## Décisions
+
+- **Next.js 16 + Turbopack**, shaders importés comme texte par `raw-loader`.
+- **TypeScript 6.0**, la 7 n'étant pas encore supportée par typescript-eslint.
+- **Three.js direct plutôt que React Three Fiber** pour les jeux : la boucle de simulation reste hors de React. R3F reste envisageable pour le hub.
+- **Rapier** (`@dimforge/rapier3d-compat`), simulation déterministe à pas fixe.
+- **Mode invité** : profil et records en `localStorage`, explicitement non validés côté serveur. Ils ne doivent jamais alimenter un classement public.
+- Zustand, TanStack Query, React Hook Form et Motion ne sont pas installés côté site : aucun écran n'en a encore besoin. Zod valide les entrées de l'API.
+- **Fastify plutôt que NestJS** (prévu initialement) : l'injection de dépendances de Nest repose sur `emitDecoratorMetadata`, que ni tsx ni esbuild ne produisent, alors que les paquets du monorepo sont livrés en TypeScript source. Fastify se bundle avec esbuild et reste suffisant pour une API de cette taille. À réévaluer si l'API grossit fortement.
+- **Pas de Redis pour l'instant** : sessions en PostgreSQL, rate limit en mémoire. Ce choix suffit pour une instance d'API ; dès qu'il y en aura plusieurs (ou pour le multijoueur), Redis devient nécessaire pour le rate limit partagé et la présence.
+- **Prisma 7** (client TypeScript, adaptateur `pg`), pas la 8 encore en RC.
+- **Classement chargé côté client** : les pages restent statiques, et un joueur voit son score juste après sa partie (l'ISR aurait servi une version périmée).

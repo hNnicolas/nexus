@@ -1,0 +1,67 @@
+@import "tailwindcss";
+
+@theme {
+  --color-void: #08090d;
+  --color-coal: #11141b;
+  --color-slate: #1c2330;
+  --color-line: #2a3242;
+  --color-ivory: #f1f1f3;
+  --color-silver: #a9b0bd;
+  --color-cyan: #69d9e8;
+  --color-violet: #9a75ff;
+  --color-bronze: #b58b5b;
+  --font-display: var(--font-instrument), ui-serif, Georgia, serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --ease-cinematic: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    background: var(--color-void);
+    color: var(--color-ivory);
+  }
+  body {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-cyan);
+    outline-offset: 3px;
+    border-radius: 4px;
+  }
+  ::selection {
+    background: var(--color-violet);
+    color: var(--color-void);
+  }
+}
+
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-medium tracking-wide transition duration-300 ease-(--ease-cinematic);
+}
+
+@utility btn-primary {
+  @apply btn bg-ivory text-void hover:bg-cyan;
+}
+
+@utility btn-ghost {
+  @apply btn border border-line text-ivory hover:border-silver hover:bg-white/5;
+}
+
+@utility eyebrow {
+  @apply text-xs font-medium tracking-[0.28em] text-silver uppercase;
+}
+
+@utility grain {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E");
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

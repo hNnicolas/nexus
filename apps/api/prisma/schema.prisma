@@ -1,0 +1,71 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id           String    @id @default(uuid()) @db.Uuid
+  /// Stocké en minuscules : l'unicité ne dépend pas de la casse.
+  email        String    @unique
+  displayName  String    @unique @map("display_name")
+  /// Même valeur en minuscules : empêche « Ada » et « ada » de coexister au classement.
+  displayKey   String    @unique @map("display_key")
+  passwordHash String    @map("password_hash")
+  xp           Int       @default(0)
+  createdAt    DateTime  @default(now()) @map("created_at")
+  sessions     Session[]
+  runs         Run[]
+
+  @@map("users")
+}
+
+model Session {
+  id        String   @id @default(uuid()) @db.Uuid
+  /// SHA-256 du jeton : une fuite de la base ne donne accès à aucune session.
+  tokenHash String   @unique @map("token_hash")
+  userId    String   @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+enum RunStatus {
+  OPEN
+  VALIDATING
+  VERIFIED
+  REJECTED
+
+  @@map("run_status")
+}
+
+model Run {
+  id            String    @id @default(uuid()) @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  game          String
+  track         String
+  status        RunStatus @default(OPEN)
+  startedAt     DateTime  @default(now()) @map("started_at")
+  finishedAt    DateTime? @map("finished_at")
+  /// Score recalculé par le serveur ; null tant que la partie n'est pas validée.
+  score         Int?
+  claimedScore  Int?      @map("claimed_score")
+  ticks         Int?
+  rejectReason  String?   @map("reject_reason")
+  personalBest  Boolean?  @map("personal_best")
+  xpGained      Int?      @map("xp_gained")
+  /// Preuve conservée pour audit et pour rejouer après une évolution du moteur.
+  proof         Json?
+
+  @@index([game, track, status, score])
+  @@index([userId, game, track, status])
+  @@map("runs")
+}
