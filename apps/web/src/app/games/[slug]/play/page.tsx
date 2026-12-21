@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { MiniGolfPlayer } from "@/components/game/mini-golf-player";
 import { GAMES, getGame } from "@/content/games";
 
@@ -17,5 +18,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 export default async function PlayPage({ params }: { params: Promise<{ slug: string }> }) {
   const game = getGame((await params).slug);
   if (!game || game.availability !== "playable") notFound();
-  return <MiniGolfPlayer />;
+  return (
+    <Suspense>
+      <MiniGolfPlayer />
+    </Suspense>
+  );
 }

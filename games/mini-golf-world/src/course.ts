@@ -144,6 +144,17 @@ export const TROPICAL_ISLAND: CourseDef = {
   ],
 };
 
+/** Parcours jouables, dans l'ordre d'affichage. Le premier est celui par défaut. */
+export const COURSES: readonly CourseDef[] = [TROPICAL_ISLAND];
+
+export function getCourse(id: string | null | undefined): CourseDef | undefined {
+  return COURSES.find((c) => c.id === id);
+}
+
+export function coursePar(course: CourseDef): number {
+  return course.holes.reduce((n, h) => n + h.par, 0);
+}
+
 export function toWorld(hole: HoleDef, [x, z]: Vec2): [number, number] {
   return [x + hole.origin[0], z + hole.origin[1]];
 }

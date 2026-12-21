@@ -1,4 +1,4 @@
-import { SIM_HZ, TROPICAL_ISLAND, strokeCap, type CourseDef } from "@nexus/mini-golf-world/headless";
+import { COURSES, SIM_HZ, strokeCap, type CourseDef } from "@nexus/mini-golf-world/headless";
 import type { GameSlug } from "@nexus/shared-types";
 
 export interface RankedTrack {
@@ -18,7 +18,7 @@ const golf = (course: CourseDef): RankedTrack => ({
   maxShots: course.holes.reduce((n, h) => n + strokeCap(h.par), 0),
 });
 
-const TRACKS = [golf(TROPICAL_ISLAND)];
+const TRACKS = COURSES.map(golf);
 
 export function findTrack(game: string, track: string): RankedTrack | null {
   return TRACKS.find((t) => t.game === game && t.track === track) ?? null;

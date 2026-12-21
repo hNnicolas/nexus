@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { NexusGameSDK } from "@nexus/game-sdk";
 import type { RunStatus, RunTicket } from "@nexus/shared-types";
 import { createAudio } from "./audio";
-import { TROPICAL_ISLAND, holeBounds, type HoleDef } from "./course";
+import { COURSES, getCourse, holeBounds, type HoleDef } from "./course";
 import { createInput } from "./input";
 import { PHYSICS_STEP, SIM_HZ, loadRapier, spinnerAngle } from "./physics";
 import { BALL_RADIUS, PENALTY_STROKES, scoreLabel, shotSpeed, totals, type HoleScore } from "./rules";
@@ -62,6 +62,8 @@ export interface MountOptions {
   /** URL de base des assets, ex. "/assets/mini-golf-world". */
   assetBase: string;
   reducedMotion: boolean;
+  /** Identifiant du parcours ; parcours par défaut si absent ou inconnu. */
+  courseId?: string | null;
   onState(state: MiniGolfState): void;
   onProgress(fraction: number): void;
   onError(error: MiniGolfError): void;
@@ -77,8 +79,6 @@ export interface MiniGolfHandle {
   dispose(): void;
 }
 
-const COURSE = TROPICAL_ISLAND;
-
 function hasWebGL2(): boolean {
   try {
     return !!document.createElement("canvas").getContext("webgl2");
@@ -92,6 +92,7 @@ export async function mountMiniGolf(container: HTMLElement, opts: MountOptions):
     opts.onError("webgl");
     return null;
   }
+  const COURSE = getCourse(opts.courseId) ?? COURSES[0]!;
 
   const lowPower = matchMedia("(pointer: coarse)").matches || Math.min(screen.width, screen.height) < 700;
   const renderer = new THREE.WebGLRenderer({ antialias: !lowPower, powerPreference: "high-performance" });

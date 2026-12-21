@@ -6,7 +6,7 @@ import { GameArt } from "@/components/game/game-art";
 import { Leaderboard } from "@/components/game/leaderboard";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
-import { CONTROL_LABELS, COVERS, GAMES, GENRE_LABELS, MODE_LABELS, RANKED_TRACKS, getGame } from "@/content/games";
+import { CONTROL_LABELS, COVERS, GAMES, GENRE_LABELS, MODE_LABELS, PLAY_TRACKS, RANKED_TRACKS, getGame } from "@/content/games";
 
 export function generateStaticParams() {
   return GAMES.map((g) => ({ slug: g.slug }));
@@ -88,6 +88,25 @@ export default async function GamePage({ params }: { params: Promise<{ slug: str
             ))}
           </dl>
         </section>
+
+        {PLAY_TRACKS[game.slug] && (
+          <section aria-labelledby="tracks-title" className="mx-auto max-w-7xl px-5 pb-16 sm:px-8">
+            <h2 id="tracks-title" className="font-display text-4xl">Parcours</h2>
+            <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {PLAY_TRACKS[game.slug]!.map((t) => (
+                <li key={t.id} className="flex flex-col justify-between gap-4 rounded-2xl border border-line bg-coal p-6">
+                  <div>
+                    <h3 className="text-lg font-medium">{t.name}</h3>
+                    <p className="mt-1 text-sm text-silver">{t.summary}</p>
+                  </div>
+                  <Link href={t.href} className="btn-ghost self-start">
+                    Jouer<span className="sr-only"> : {t.name}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         {RANKED_TRACKS[game.slug] && (
           <section aria-labelledby="ranking-title" className="mx-auto max-w-7xl px-5 pb-20 sm:px-8">
