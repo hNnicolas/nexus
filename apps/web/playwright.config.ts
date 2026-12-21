@@ -9,14 +9,21 @@ export default defineConfig({
   timeout: 90_000,
   // Les scénarios avec compte partagent la base de test.
   workers: 1,
+  retries: process.env.CI ? 1 : 0,
+  reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   globalSetup: "./tests/global-setup.ts",
   use: {
     baseURL: process.env.E2E_BASE_URL ?? WEB,
-    launchOptions: { args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"] },
+    // Metal sur macOS ; SwiftShader (WebGL logiciel) sur les runners Linux sans GPU.
+    launchOptions: { args: ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist", "--enable-unsafe-swiftshader"] },
   },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1600, height: 900 } } },
     { name: "mobile", use: { ...devices["Pixel 7"] }, grep: /@responsive/ },
+    // Le classement suppose une physique identique partout : chaque moteur rejoue les mêmes parties que Node.
+    { name: "firefox", use: { ...devices["Desktop Firefox"], launchOptions: {} }, grep: /@engines/ },
+    // Le WebKit de Playwright ne démarre plus sur macOS 14 : il est vérifié en CI (Linux).
+    ...(process.env.CI ? [{ name: "webkit", use: { ...devices["Desktop Safari"], launchOptions: {} }, grep: /@engines/ }] : []),
   ],
   ...(process.env.E2E_BASE_URL
     ? {}
