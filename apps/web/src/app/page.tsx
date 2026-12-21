@@ -5,9 +5,9 @@ import { SiteHeader } from "@/components/site-header";
 import { GameCard } from "@/components/game/game-card";
 import { COVERS, GAMES, getGame } from "@/content/games";
 
-const ROADMAP = [
-  { title: "Hub 3D", text: "Une cité flottante à explorer, avec un portail vers chaque univers." },
-  { title: "Compte NEXUS", text: "Un profil, une progression et des records communs à tous les jeux." },
+const ROADMAP: readonly { title: string; text: string; href?: string }[] = [
+  { title: "Hub 3D", text: "Une cité flottante à explorer, avec un portail vers chaque univers.", href: "/hub" },
+  { title: "Compte NEXUS", text: "Un profil, une progression et des records communs à tous les jeux.", href: "/account" },
   { title: "Multijoueur", text: "Des salons et un matchmaking sur serveurs autoritaires, sans triche côté client." },
   { title: "Premium", text: "Un abonnement 100 % cosmétique, sans avantage en jeu." },
 ];
@@ -41,8 +41,8 @@ export default function HomePage() {
               <Link href={`/games/${featured.slug}/play`} className="btn-primary">
                 Jouer à {featured.title}
               </Link>
-              <Link href="/games" className="btn-ghost">
-                Voir le catalogue
+              <Link href="/hub" className="btn-ghost">
+                Explorer la cité
               </Link>
             </div>
           </div>
@@ -95,7 +95,13 @@ export default function HomePage() {
                   <p className="font-display text-4xl text-bronze" aria-hidden="true">{String(i + 1).padStart(2, "0")}</p>
                   <h3 className="mt-4 text-lg font-medium">{item.title}</h3>
                   <p className="mt-2 text-sm text-silver">{item.text}</p>
-                  <p className="mt-4 text-xs tracking-wide text-silver uppercase">À venir</p>
+                  {item.href ? (
+                    <Link href={item.href} className="mt-4 inline-block text-xs tracking-wide text-cyan uppercase underline underline-offset-4">
+                      Disponible<span className="sr-only"> : {item.title}</span>
+                    </Link>
+                  ) : (
+                    <p className="mt-4 text-xs tracking-wide text-silver uppercase">À venir</p>
+                  )}
                 </li>
               ))}
             </ol>

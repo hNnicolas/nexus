@@ -119,7 +119,7 @@ test("account settings rename the player and change the password", async ({ page
   await page.getByRole("button", { name: "Changer de mot de passe" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Mot de passe changé." })).toBeVisible();
 
-  await page.getByRole("button", { name: "Se déconnecter" }).click();
+  await page.getByRole("main").getByRole("button", { name: "Se déconnecter" }).click();
   await page.goto("/login");
   await page.getByLabel("Adresse e-mail").fill(email);
   await page.getByLabel("Mot de passe").fill("another strong passphrase");
