@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { botRound, createTestApp, resetDb, sessionCookie, WEB_ORIGIN } from "./helpers";
+import { botRound, createTestApp, CRON_SECRET, resetDb, sessionCookie, WEB_ORIGIN } from "./helpers";
 
 let app: FastifyInstance;
 let db: Awaited<ReturnType<typeof createTestApp>>["db"];
@@ -102,6 +102,24 @@ describe("auth", () => {
       payload: { email: "a@b.c", password: "x" },
     });
     expect(res.statusCode).toBe(403);
+  });
+});
+
+describe("deployment", () => {
+  it("accepts same-origin requests from any host it is served on", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/auth/login",
+      headers: { "content-type": "application/json", host: "nexus-git-x.vercel.app", origin: "https://nexus-git-x.vercel.app" },
+      payload: { email: "a@b.co", password: "whatever" },
+    });
+    expect(res.statusCode).toBe(401);
+  });
+
+  it("only runs the purge with the cron secret", async () => {
+    expect((await app.inject({ method: "GET", url: "/internal/purge" })).statusCode).toBe(404);
+    const res = await app.inject({ method: "GET", url: "/internal/purge", headers: { authorization: `Bearer ${CRON_SECRET}` } });
+    expect(res.json()).toEqual({ runs: 0, sessions: 0, rateLimits: 0 });
   });
 });
 

@@ -25,7 +25,15 @@ Next.js 16.5 (App Router, Turbopack), React 19.3, TypeScript 6.0 strict, Tailwin
 - **SDK 0.2** : `runs.start` / `runs.finish` avec preuve ; SDK invité inchangé côté joueur, SDK en ligne.
 - **Site** : pages Connexion et Créer un compte (erreurs par champ, résumé focalisé, états d'envoi), menu de compte, mention « Partie classée » ou « Mode invité » dans le HUD, état « validation en cours », message par statut de résultat, classement sur la fiche du jeu (chargement, erreur avec réessai, vide). Relais `/api` vers l'API.
 - **Compte et RGPD** : page Mon compte (niveau et progression, historique des parties classées, export JSON de toutes les données, suppression définitive confirmée par mot de passe), politique de confidentialité, purge horaire des parties abandonnées depuis plus de 24 h, aucune adresse IP dans les journaux de l'API.
-- **Tests** : 37 tests unitaires et d'intégration (dont 11 sur l'API contre un vrai PostgreSQL : rejeu, score falsifié, budget de temps, partie d'un autre joueur, idempotence de l'XP, égalités, rate limit) et 12 tests E2E. L'un d'eux joue une partie complète dans Chromium avec un compte : la preuve produite par le navigateur est validée par le serveur, puis le score apparaît au classement.
+- **En ligne** : https://nexus-woad-sigma.vercel.app (21/12/2026). Les tests E2E de compte et du site passent contre la production, partie classée complète comprise ; le compte de test a été supprimé ensuite.
+- **Vercel + Neon** :
+  - base Neon `nexus` créée (Postgres 18, Francfort) ;
+  - projet Vercel `nexus` (racine `apps/web`, Node 24, Fluid compute, région `fra1`) avec ses variables de production chiffrées ;
+  - API embarquée dans Next ;
+  - rate limit partagé en PostgreSQL (clés HMAC) ;
+  - cron de purge quotidien ;
+  - migrations appliquées au build de production.
+- **Tests** : 39 tests unitaires et d'intégration (dont 11 sur l'API contre un vrai PostgreSQL : rejeu, score falsifié, budget de temps, partie d'un autre joueur, idempotence de l'XP, égalités, rate limit) et 12 tests E2E. L'un d'eux joue une partie complète dans Chromium avec un compte : la preuve produite par le navigateur est validée par le serveur, puis le score apparaît au classement.
 
 ## Problèmes rencontrés
 
@@ -46,7 +54,7 @@ Next.js 16.5 (App Router, Turbopack), React 19.3, TypeScript 6.0 strict, Tailwin
 
 ## Restant à faire (ordre proposé)
 
-1. **Hébergement** : choisir où héberger le site (Vercel ?), l'API (Fly.io, Railway, Scaleway…) et PostgreSQL (Neon ? Docker en local reste compatible via `DATABASE_URL`). Configurer `TRUST_PROXY`/`trustProxy` selon le proxy de production.
+1. **Après la mise en ligne** : connecter le dépôt GitHub à Vercel pour déployer à chaque merge sur `main`, et vérifier le premier passage du cron dans les logs Vercel.
 2. **Compte** : e-mails (vérification, mot de passe oublié), modification de l'e-mail et du pseudo, mentions légales.
 3. **Hub 3D** : cité flottante, quartiers, portails, chargement à la demande.
 4. **Mini Golf World** : thèmes supplémentaires (Fantasy Forest, Neon City…), plus de trous, puis le multijoueur.

@@ -7,15 +7,17 @@ import { inlineReplay } from "../src/runs/replay";
 
 export const WEB_ORIGIN = "http://localhost:3400";
 
+export const CRON_SECRET = "test-cron-secret-0123456789";
+
 export async function createTestApp({ rateLimit = false } = {}) {
-  const env = loadEnv({ ...process.env, NODE_ENV: "test", DATABASE_URL: process.env.TEST_DATABASE_URL, WEB_ORIGIN });
+  const env = loadEnv({ ...process.env, NODE_ENV: "test", DATABASE_URL: process.env.TEST_DATABASE_URL, WEB_ORIGIN, CRON_SECRET });
   const db = createDb(env.DATABASE_URL);
   const app = await buildApp({ db, env, replay: inlineReplay, rateLimit });
   return { app, db };
 }
 
 export async function resetDb(db: ReturnType<typeof createDb>) {
-  await db.$executeRawUnsafe("TRUNCATE runs, sessions, users CASCADE");
+  await db.$executeRawUnsafe("TRUNCATE runs, sessions, users, rate_limits CASCADE");
 }
 
 export function sessionCookie(res: { cookies: { name: string; value: string }[] }): string {

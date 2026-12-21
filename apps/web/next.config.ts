@@ -4,7 +4,9 @@ const config: NextConfig = {
   reactStrictMode: true,
   agentRules: false,
   experimental: { agentUpgrade: false },
-  transpilePackages: ["@nexus/mini-golf-world", "@nexus/game-sdk", "@nexus/shared-types"],
+  transpilePackages: ["@nexus/api", "@nexus/mini-golf-world", "@nexus/game-sdk", "@nexus/shared-types"],
+  // Binaire natif (Argon2) : chargé depuis node_modules, pas bundlé.
+  serverExternalPackages: ["@node-rs/argon2"],
   turbopack: {
     rules: { "*.glsl": { loaders: ["raw-loader"], as: "*.js" } },
   },

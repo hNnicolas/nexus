@@ -1,23 +1,17 @@
 import { buildApp } from "./app";
 import { createDb } from "./db";
 import { loadEnv } from "./env";
-import { purgeStaleRuns } from "./runs/purge";
+import { purgeExpired } from "./runs/purge";
 import { createReplayPool } from "./runs/replay-pool";
 
 const env = loadEnv();
 const db = createDb(env.DATABASE_URL);
 const replay = createReplayPool();
-const app = await buildApp({ db, env, replay }, {
-  logger: {
-    level: env.NODE_ENV === "production" ? "info" : "debug",
-    // Aucune adresse IP dans les journaux : le rate limit ne la garde qu'en mémoire, une minute.
-    serializers: { req: (req: { method: string; url: string }) => ({ method: req.method, url: req.url }) },
-  },
-});
+const app = await buildApp({ db, env, replay });
 
 const purge = () =>
-  purgeStaleRuns(db)
-    .then((count) => count && app.log.info({ count }, "stale runs purged"))
+  purgeExpired(db)
+    .then((counts) => app.log.info(counts, "purge done"))
     .catch((err: unknown) => app.log.error({ err }, "stale run purge failed"));
 const purgeTimer = setInterval(purge, 3_600_000);
 purgeTimer.unref();

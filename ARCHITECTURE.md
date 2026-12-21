@@ -62,7 +62,9 @@ prisma/schema.prisma     users, sessions, runs
 - Session : cookie `nexus_session` HTTP-only, SameSite=Lax, Secure en production, 30 jours. La base ne stocke que le haché du jeton.
 - CSRF : SameSite=Lax, refus des requêtes modifiantes dont l'en-tête `Origin` n'est pas le site, et corps JSON obligatoire (un formulaire HTML intersite reçoit 415).
 - Limites : 5 inscriptions et 10 connexions par minute et par IP, 30 parties par minute. Mot de passe inconnu ou faux : même message, même coût Argon2.
-- Le site relaie `/api/*` par un route handler (`apps/web/src/app/api/[...path]/route.ts`) : même origine pour le cookie, adresse de l'API lue à l'exécution (`API_URL`).
+- **Deux modes d'exécution** : sur Vercel, l'API tourne dans le processus Next (`apps/web/src/app/api/[...path]/route.ts` → `getEmbeddedApi()` → `fastify.inject`), avec le rejeu dans le thread courant. Ailleurs, `apps/api/src/server.ts` la sert en autonome avec un pool de workers. Dans les deux cas, le cookie reste sur la même origine que le site.
+- Rate limit partagé entre instances : compteurs en PostgreSQL (`rate_limits`), clés HMAC (`RATE_LIMIT_SECRET`), jamais d'IP en clair. Sur Vercel, l'IP vient de `X-Forwarded-For`, que la plateforme réécrit.
+- Contrôle d'origine : l'en-tête `Origin` doit correspondre à l'hôte servi, ce qui couvre les URL de preview, ou à `WEB_ORIGIN`.
 
 ## Décisions
 
@@ -73,6 +75,7 @@ prisma/schema.prisma     users, sessions, runs
 - **Mode invité** : profil et records en `localStorage`, explicitement non validés côté serveur. Ils ne doivent jamais alimenter un classement public.
 - Zustand, TanStack Query, React Hook Form et Motion ne sont pas installés côté site : aucun écran n'en a encore besoin. Zod valide les entrées de l'API.
 - **Fastify plutôt que NestJS** (prévu initialement) : l'injection de dépendances de Nest repose sur `emitDecoratorMetadata`, que ni tsx ni esbuild ne produisent, alors que les paquets du monorepo sont livrés en TypeScript source. Fastify se bundle avec esbuild et reste suffisant pour une API de cette taille. À réévaluer si l'API grossit fortement.
-- **Pas de Redis pour l'instant** : sessions en PostgreSQL, rate limit en mémoire. Ce choix suffit pour une instance d'API ; dès qu'il y en aura plusieurs (ou pour le multijoueur), Redis devient nécessaire pour le rate limit partagé et la présence.
+- **Pas de Redis pour l'instant** : sessions et compteurs de rate limit sont dans PostgreSQL, avec une requête par appel limité. Redis deviendra utile pour le multijoueur (présence, salons) ou si la charge le justifie.
+- **API embarquée dans Next sur Vercel** plutôt qu'un second projet : un seul déploiement, pas de saut réseau, et l'IP réelle du joueur (Vercel réécrit `X-Forwarded-For` entre deux projets). Contrepartie : un rejeu bloque son instance de 100 ms à ~1 s, ce qu'atténue Fluid compute (plusieurs instances). Si cela devient un goulot, il faudra extraire l'API vers un hébergeur à processus longs, comme `server.ts` le permet.
 - **Prisma 7** (client TypeScript, adaptateur `pg`), pas la 8 encore en RC.
 - **Classement chargé côté client** : les pages restent statiques, et un joueur voit son score juste après sa partie (l'ISR aurait servi une version périmée).

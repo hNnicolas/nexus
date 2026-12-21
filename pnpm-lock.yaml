@@ -87,6 +87,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@nexus/api':
+        specifier: workspace:*
+        version: link:../api
       '@nexus/game-sdk':
         specifier: workspace:*
         version: link:../../packages/game-sdk

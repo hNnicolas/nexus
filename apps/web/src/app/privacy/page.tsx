@@ -15,6 +15,7 @@ const ROWS = [
   ["Sessions", "Vous garder connecté ; seul un haché du jeton est stocké", "30 jours, ou jusqu'à la déconnexion"],
   ["Parties classées (score, dates, tirs joués)", "Valider le score en rejouant la partie, établir le classement, détecter la triche", "Jusqu'à la suppression du compte"],
   ["Parties commencées puis abandonnées", "Aucun usage", "Supprimées après 24 heures"],
+  ["Empreinte chiffrée de l'adresse IP", "Limiter les tentatives (connexion, inscription, parties)", "Une minute d'usage, effacée sous 24 heures"],
 ] as const;
 
 export default function PrivacyPage() {
@@ -62,7 +63,8 @@ export default function PrivacyPage() {
           </div>
           <p className="mt-5 leading-relaxed text-silver">
             Ces traitements sont nécessaires au service que vous demandez en créant un compte. Votre adresse IP sert uniquement à limiter
-            les tentatives de connexion : elle est gardée en mémoire une minute et n&apos;est ni enregistrée ni journalisée.
+            les tentatives de connexion : elle n&apos;est jamais enregistrée en clair ni journalisée. Seule une empreinte chiffrée
+            (HMAC), impossible à relier à votre IP sans la clé du serveur, est conservée le temps du compteur, puis effacée sous 24 heures.
           </p>
         </section>
 
