@@ -8,7 +8,7 @@ import { COVERS, GAMES, getGame } from "@/content/games";
 const ROADMAP: readonly { title: string; text: string; href?: string }[] = [
   { title: "Hub 3D", text: "Une cité flottante à explorer, avec un portail vers chaque univers.", href: "/hub" },
   { title: "Compte NEXUS", text: "Un profil, une progression et des records communs à tous les jeux.", href: "/account" },
-  { title: "Multijoueur", text: "Des salons et un matchmaking sur serveurs autoritaires, sans triche côté client." },
+  { title: "Multijoueur", text: "Mini Golf se joue déjà en ligne, avec des salles à code ; les autres univers suivront.", href: "/games/mini-golf-world/en-ligne" },
   { title: "Premium", text: "Un abonnement 100 % cosmétique, sans avantage en jeu." },
 ];
 
@@ -34,8 +34,12 @@ export default function HomePage() {
             </h1>
             <p className="font-display mt-5 max-w-xl text-2xl text-ivory/90 italic sm:text-3xl">One Platform. Infinite Ways to Play.</p>
             <p className="mt-5 max-w-lg text-silver">
-              Plusieurs univers, un seul studio. Le premier est ouvert : <strong className="font-medium text-ivory">{featured.title}</strong>,
-              quatre parcours de mini-golf en 3D, du lagon tropical aux néons de la ville.
+              Plusieurs univers, un seul studio. Deux sont ouverts : <strong className="font-medium text-ivory">{featured.title}</strong>, quatre
+              parcours de mini-golf en 3D, seul ou en ligne, et{" "}
+              <Link href="/games/kart-universe" className="font-medium text-ivory underline underline-offset-4">
+                Kart Universe
+              </Link>
+              , une course arcade contre quatre pilotes.
             </p>
             <div className="mt-9 flex flex-wrap gap-3">
               <Link href={`/games/${featured.slug}/play`} className="btn-primary">
