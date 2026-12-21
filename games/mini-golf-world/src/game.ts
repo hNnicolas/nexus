@@ -10,6 +10,7 @@ import { createSimulation, type MiniGolfSimulation, type SimEvent, type SimPhase
 import { buildCourseVisual } from "./scene/course-mesh";
 import { createGltfLoader, loadDecor } from "./scene/decor";
 import { createEnvironment } from "./scene/environment";
+import { THEMES } from "./scene/themes";
 import { createGreenMaterial, loadPbr } from "./scene/materials";
 
 export type GamePhase = "loading" | SimPhase;
@@ -93,6 +94,7 @@ export async function mountMiniGolf(container: HTMLElement, opts: MountOptions):
     return null;
   }
   const COURSE = getCourse(opts.courseId) ?? COURSES[0]!;
+  const theme = THEMES[COURSE.theme ?? "tropical"];
 
   const lowPower = matchMedia("(pointer: coarse)").matches || Math.min(screen.width, screen.height) < 700;
   const renderer = new THREE.WebGLRenderer({ antialias: !lowPower, powerPreference: "high-performance" });
@@ -100,7 +102,7 @@ export async function mountMiniGolf(container: HTMLElement, opts: MountOptions):
   renderer.setPixelRatio(pixelRatio);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = theme.exposure;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.domElement.style.display = "block";
@@ -124,19 +126,19 @@ export async function mountMiniGolf(container: HTMLElement, opts: MountOptions):
   const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const textures = new THREE.TextureLoader(manager);
   const base = opts.assetBase;
-  const sand = loadPbr(textures, `${base}/textures`, "coast_sand_01", anisotropy);
+  const ground = loadPbr(textures, `${base}/textures`, theme.ground.texture, anisotropy);
   const wood = loadPbr(textures, `${base}/textures`, "oak_wood_planks", anisotropy);
   const grassNormal = textures.load(`${base}/textures/leafy_grass_nor.webp`);
   grassNormal.wrapS = grassNormal.wrapT = THREE.RepeatWrapping;
-  for (const set of [sand, wood]) disposables.push(set.map, set.normalMap, set.roughnessMap);
+  for (const set of [ground, wood]) disposables.push(set.map, set.normalMap, set.roughnessMap);
   disposables.push(grassNormal);
 
-  const env = createEnvironment(scene, renderer, manager, base, sand, lowPower ? 1024 : 2048);
-  const green = createGreenMaterial(grassNormal);
+  const env = createEnvironment(scene, renderer, manager, base, theme, ground, lowPower ? 1024 : 2048);
+  const green = createGreenMaterial(grassNormal, theme.green);
   disposables.push(green, env.water.geometry, env.water.material);
   const course = buildCourseVisual(COURSE, green, wood);
   scene.add(course.group);
-  loadDecor(createGltfLoader(manager), base, COURSE, scene, (d) => disposables.push(d));
+  loadDecor(createGltfLoader(manager), base, COURSE, theme, scene, (d) => disposables.push(d));
 
   const ballGeo = new THREE.SphereGeometry(BALL_RADIUS, 32, 16);
   const ballMat = new THREE.MeshPhysicalMaterial({ color: "#ffffff", roughness: 0.35, clearcoat: 0.6 });
