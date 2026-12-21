@@ -11,14 +11,14 @@ export const GAMES: readonly GameManifest[] = [
     title: "Mini Golf World",
     tagline: "Quatre parcours, du lagon tropical aux néons de la ville, une vraie physique de balle.",
     description:
-      "Trois parcours de mini-golf en 3D : Tropical Island et le Récif de Corail au milieu d'un lagon turquoise, la Forêt Enchantée, ses champignons lumineux et son pont sans bordures, puis Neon City, de nuit, face aux tours de la baie. Rampes, échangeur, épingle, moulins et rebonds sur les bordures. Chaque coup est simulé par un moteur physique : pentes, friction et rebonds décident de la trajectoire.",
+      "Quatre parcours de mini-golf en 3D : Tropical Island et le Récif de Corail au milieu d'un lagon turquoise, la Forêt Enchantée, ses champignons lumineux et son pont sans bordures, puis Neon City, de nuit, face aux tours de la baie. Rampes, échangeur, épingle, moulins et rebonds sur les bordures. Chaque coup est simulé par un moteur physique : pentes, friction et rebonds décident de la trajectoire. Seul pour le classement, ou jusqu'à quatre sur le même écran, chacun son tour.",
     genre: "sports",
     availability: "playable",
-    modes: ["solo"],
-    players: { min: 1, max: 1 },
+    modes: ["solo", "multiplayer"],
+    players: { min: 1, max: 4 },
     controls: ["mouse", "touch", "keyboard", "gamepad"],
     palette: { from: "#0b5e86", via: "#2fa58f", to: "#f3e3c4", accent: "#69D9E8" },
-    features: ["4 parcours · 12 trous", "Physique Rapier", "Obstacles rotatifs", "Classement vérifié"],
+    features: ["4 parcours · 12 trous", "Physique Rapier", "Obstacles rotatifs", "Classement vérifié", "Jusqu'à 4 joueurs en local"],
     sdkVersion: "0.2.0",
   },
   {

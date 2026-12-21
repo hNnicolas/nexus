@@ -6,7 +6,8 @@ import { COURSES, getCourse, holeBounds, type HoleDef } from "./course";
 import { createInput } from "./input";
 import { PHYSICS_STEP, SIM_HZ, loadRapier, spinnerAngle } from "./physics";
 import { BALL_RADIUS, PENALTY_STROKES, scoreLabel, shotSpeed, totals, type HoleScore } from "./rules";
-import { createSimulation, type MiniGolfSimulation, type SimEvent, type SimPhase } from "./simulation";
+import { createMatch, type MatchEvent, type MiniGolfMatch } from "./match";
+import type { MiniGolfSimulation, SimPhase } from "./simulation";
 import { buildCourseVisual } from "./scene/course-mesh";
 import { createGltfLoader, loadDecor } from "./scene/decor";
 import { createEnvironment } from "./scene/environment";
@@ -19,15 +20,24 @@ export type GamePhase = "loading" | SimPhase;
 
 export interface GameEvent {
   id: number;
-  kind: "sunk" | "out" | "cap" | "stopped";
+  kind: "sunk" | "out" | "cap" | "stopped" | "turn";
   /** Titre court affiché à l'écran. */
   title: string;
   /** Phrase complète annoncée aux lecteurs d'écran. */
   message: string;
 }
 
+export interface PlayerState {
+  name: string;
+  color: string;
+  scorecard: HoleScore[];
+}
+
 export interface MiniGolfState {
   phase: GamePhase;
+  /** Index du joueur dont c'est le tour ; toujours 0 en solo. */
+  currentPlayer: number;
+  players: PlayerState[];
   courseName: string;
   holeIndex: number;
   holeCount: number;
@@ -50,6 +60,14 @@ export interface MiniGolfResult {
   level: number;
 }
 
+export interface PlayerStanding {
+  name: string;
+  color: string;
+  strokes: number;
+  toPar: number;
+  rank: number;
+}
+
 export interface PerfSample {
   fps: number;
   frameMs: number;
@@ -67,11 +85,17 @@ export interface MountOptions {
   reducedMotion: boolean;
   /** Identifiant du parcours ; parcours par défaut si absent ou inconnu. */
   courseId?: string | null;
+  /** Noms des joueurs d'une partie locale à tour de rôle (2 à 4) ; absent ou un seul nom : partie solo classée. */
+  players?: readonly string[];
   onState(state: MiniGolfState): void;
   onProgress(fraction: number): void;
   onError(error: MiniGolfError): void;
   onResult(result: MiniGolfResult): void;
+  /** Fin d'une partie à plusieurs : jamais envoyée au classement. */
+  onMatchResult?(standings: PlayerStanding[]): void;
 }
+
+export const PLAYER_COLORS = ["#ffffff", "#ff6fb1", "#52dcff", "#ffd166"] as const;
 
 export interface MiniGolfHandle {
   restart(): void;
@@ -190,8 +214,11 @@ export async function mountMiniGolf(container: HTMLElement, opts: MountOptions):
   const R = await loadRapier();
   const input = createInput(container);
   const audio = createAudio();
-  const newSimulation = () => createSimulation(R, COURSE, { reducedMotion: opts.reducedMotion });
-  let sim: MiniGolfSimulation = newSimulation();
+  const names = opts.players && opts.players.length > 1 ? opts.players.slice(0, 4) : ["Vous"];
+  const multiplayer = names.length > 1;
+  const newMatch = () => createMatch(R, COURSE, names.length, { reducedMotion: opts.reducedMotion });
+  let match: MiniGolfMatch = newMatch();
+  let sim: MiniGolfSimulation = match.sim;
   let ticket: Promise<RunTicket> = Promise.resolve({ id: null });
 
   // --- État de présentation ---
@@ -212,8 +239,15 @@ export async function mountMiniGolf(container: HTMLElement, opts: MountOptions):
   let lastEmitted = "";
   const emit = () => {
     const h = ready ? hole() : COURSE.holes[0]!;
+    const emptyCard = () => COURSE.holes.map((x) => ({ par: x.par, strokes: null }));
     const state: MiniGolfState = {
       phase: ready ? sim.phase : "loading",
+      currentPlayer: ready ? match.active : 0,
+      players: names.map((name, i) => ({
+        name,
+        color: PLAYER_COLORS[i]!,
+        scorecard: ready ? [...match.sims[i]!.scorecard] : emptyCard(),
+      })),
       courseName: COURSE.name,
       holeIndex: ready ? sim.holeIndex : 0,
       holeCount: COURSE.holes.length,
@@ -222,7 +256,7 @@ export async function mountMiniGolf(container: HTMLElement, opts: MountOptions):
       strokes: ready ? sim.strokes : 0,
       power: Math.round(input.power * 100) / 100,
       overview,
-      scorecard: ready ? (sim.scorecard as HoleScore[]) : COURSE.holes.map((x) => ({ par: x.par, strokes: null })),
+      scorecard: ready ? [...sim.scorecard] : emptyCard(),
       event,
     };
     const key = JSON.stringify(state);
@@ -236,12 +270,19 @@ export async function mountMiniGolf(container: HTMLElement, opts: MountOptions):
   };
 
   const startRound = () => {
-    ticket = opts.sdk.runs.start("mini-golf-world", COURSE.id);
+    if (!multiplayer) ticket = opts.sdk.runs.start("mini-golf-world", COURSE.id);
     startedAt = performance.now();
     opts.sdk.analytics.track({ type: "game_started", game: "mini-golf-world", track: COURSE.id });
   };
 
   const finishCourse = async () => {
+    if (multiplayer) {
+      opts.sdk.analytics.track({ type: "game_finished", game: "mini-golf-world", track: COURSE.id, durationMs: performance.now() - startedAt });
+      opts.onMatchResult?.(
+        match.standings().map((s) => ({ name: names[s.player]!, color: PLAYER_COLORS[s.player]!, strokes: s.strokes, toPar: s.toPar, rank: s.rank })),
+      );
+      return;
+    }
     const t = totals(sim.scorecard);
     const proof = sim.proof();
     const submission = { game: "mini-golf-world" as const, track: COURSE.id, score: t.strokes, order: "asc" as const, details: { toPar: t.toPar } };
@@ -258,9 +299,12 @@ export async function mountMiniGolf(container: HTMLElement, opts: MountOptions):
     });
   };
 
-  const handleEvent = (e: SimEvent) => {
+  const handleEvent = (e: MatchEvent) => {
     const h = hole();
     switch (e.type) {
+      case "turn":
+        ballMat.color.set(PLAYER_COLORS[e.player]!);
+        break;
       case "hole": {
         const tee = sim.tee();
         const cup = sim.cup();
@@ -270,7 +314,10 @@ export async function mountMiniGolf(container: HTMLElement, opts: MountOptions):
         confetti.visible = false;
         input.reset();
         snapCamera = opts.reducedMotion;
-        announce("stopped", h.name, `Trou ${e.hole + 1}, ${h.name}. Par ${h.par}.`);
+        if (multiplayer) {
+          const name = names[match.active]!;
+          announce("turn", `À ${name}`, `Au tour de ${name}. Trou ${e.hole + 1}, ${h.name}. Par ${h.par}.`);
+        } else announce("stopped", h.name, `Trou ${e.hole + 1}, ${h.name}. Par ${h.par}.`);
         break;
       }
       case "shot":
@@ -303,14 +350,17 @@ export async function mountMiniGolf(container: HTMLElement, opts: MountOptions):
         ballMesh.visible = false;
         announce("cap", "Trou suivant", `Limite de ${e.strokes} coups atteinte, trou suivant.`);
         break;
-      case "finished":
+      case "matchFinished":
         confetti.visible = false;
         void finishCourse();
         break;
     }
   };
   const drainEvents = () => {
-    for (const e of sim.takeEvents()) handleEvent(e);
+    for (const e of match.takeEvents()) {
+      sim = match.sim;
+      handleEvent(e);
+    }
   };
 
   // --- Caméra ---
@@ -371,7 +421,7 @@ export async function mountMiniGolf(container: HTMLElement, opts: MountOptions):
 
   const shoot = () => {
     const s = shotSpeed(input.power);
-    if (sim.shoot(Math.sin(aim) * s, Math.cos(aim) * s)) drainEvents();
+    if (match.shoot(Math.sin(aim) * s, Math.cos(aim) * s)) drainEvents();
   };
 
   // --- Boucle ---
@@ -415,7 +465,7 @@ export async function mountMiniGolf(container: HTMLElement, opts: MountOptions):
 
     acc += dt;
     while (acc >= PHYSICS_STEP) {
-      sim.step();
+      match.step();
       drainEvents();
       acc -= PHYSICS_STEP;
     }
@@ -490,8 +540,10 @@ export async function mountMiniGolf(container: HTMLElement, opts: MountOptions):
 
   return {
     restart() {
-      sim.dispose();
-      sim = newSimulation();
+      match.dispose();
+      match = newMatch();
+      sim = match.sim;
+      ballMat.color.set(PLAYER_COLORS[0]);
       acc = 0;
       overview = false;
       startRound();
@@ -513,7 +565,7 @@ export async function mountMiniGolf(container: HTMLElement, opts: MountOptions):
       ro.disconnect();
       input.dispose();
       audio.dispose();
-      sim.dispose();
+      match.dispose();
       course.dispose();
       for (const d of disposables) d.dispose();
       scene.environment?.dispose();
