@@ -14,7 +14,7 @@
     "lint": "turbo run lint",
     "test": "turbo run test",
     "test:e2e": "pnpm --filter @nexus/web test:e2e",
-    "assets:fetch": "node scripts/assets/fetch-polyhaven.mjs",
+    "assets:fetch": "node scripts/assets/fetch-polyhaven.mjs && node scripts/assets/fetch-github.mjs",
     "assets:optimize": "node scripts/assets/optimize.mjs",
     "assets:manifest": "node scripts/assets/manifest.mjs",
     "assets:check": "node scripts/assets/check.mjs"

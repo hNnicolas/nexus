@@ -35,9 +35,9 @@ for (const a of await loadSources()) {
   const integrated = code.includes(a.id);
   const tested = files.some((f) => e2e.includes(`${a.category}/${f}`));
   const status = tested ? "TESTED" : integrated ? "INTEGRATED" : files.length ? "OPTIMIZED" : meta.id ? "DOWNLOADED" : "LICENSE_VERIFIED";
-  const optim = { model: "GLB meshopt, textures WebP 512 px", texture: "WebP 1024 px", hdri: "aucune (HDR 1k d'origine)" }[a.kind];
+  const optim = { model: "GLB meshopt, textures WebP 512 px", texture: "WebP 1024 px", hdri: "aucune (HDR 1k d'origine)", bundle: `GLB unique meshopt (${a.files?.length} modèles), texture WebP 512 px` }[a.kind];
   rows.push(
-    `| ${meta.name ?? a.id} | ${a.game} | ${a.category} | Poly Haven | ${meta.url ?? ""} | ${meta.license ?? "CC0 1.0"} | ${(meta.authors ?? []).join(", ")} | ${files.map((f) => f.split(".").pop()).filter((v, i, x) => x.indexOf(v) === i).join(", ")} | ${(bytes / 1024).toFixed(0)} Ko | ${status} | ${optim} | ${a.use} |`,
+    `| ${meta.name ?? a.id} | ${a.game} | ${a.category} | ${meta.source ?? "Poly Haven"} | ${meta.url ?? ""} | ${meta.license ?? "CC0 1.0"} | ${(meta.authors ?? []).join(", ")} | ${files.map((f) => f.split(".").pop()).filter((v, i, x) => x.indexOf(v) === i).join(", ")} | ${(bytes / 1024).toFixed(0)} Ko | ${status} | ${optim} | ${a.use} |`,
   );
 }
 
@@ -58,8 +58,10 @@ ${rows.join("\n")}
 | Élément | Raison |
 |---|---|
 | Pistes, bordures, rampes, poteaux, moulin | Géométrie dérivée des données de parcours : elle doit coïncider exactement avec les colliders physiques. |
+| Circuits de kart, murs, lignes néon | Extrudés le long de la spline du circuit : ils doivent coïncider avec la piste et les murs de la simulation. |
 | Gazon (bandes de tonte) | Shader GLSL injecté dans un matériau PBR, relief par la normal map \`leafy_grass\`. |
 | Océan | Shader GLSL (vagues de Gerstner, Fresnel, écume côtière). |
+| Ciel étoilé et aurore du kart | Shader GLSL, aucun fichier. |
 | Drapeaux, trous, tapis de départ | Géométrie simple + texture canvas numérotée. |
 | Sons | Synthèse WebAudio, aucun fichier. |
 `;

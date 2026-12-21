@@ -4,6 +4,11 @@ test("kart race loads, counts down and accepts keyboard driving", async ({ page 
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  const assets = new Set<string>();
+  page.on("response", (r) => {
+    const path = new URL(r.url()).pathname;
+    if (path.startsWith("/assets/kart-universe/") && r.ok()) assets.add(path);
+  });
   await page.goto("/games/kart-universe/play");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Kart Universe : Boucle Aurora");
   await expect(page.getByText("Tour 1/3")).toBeVisible({ timeout: 60_000 });
@@ -16,6 +21,14 @@ test("kart race loads, counts down and accepts keyboard driving", async ({ page 
   await page.keyboard.press("Escape");
   await expect(page.getByRole("application", { name: "Course de karts" })).toBeFocused();
   expect(errors).toEqual([]);
+  expect([...assets]).toEqual(
+    expect.arrayContaining([
+      "/assets/kart-universe/vehicles/kenney_car_kit.glb",
+      "/assets/kart-universe/props/kaykit_space_base_bits.glb",
+      "/assets/kart-universe/textures/asphalt_track_diff.webp",
+      "/assets/kart-universe/textures/cracked_red_ground_diff.webp",
+    ]),
+  );
 });
 
 test("kart accelerates once the countdown is over @gpu", async ({ page }) => {

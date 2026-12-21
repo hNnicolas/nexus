@@ -19,6 +19,14 @@ export function SiteFooter() {
           Modèles et textures 3D :{" "}
           <a href="https://polyhaven.com" className="underline underline-offset-4 hover:text-ivory" rel="noopener">
             Poly Haven
+          </a>
+          ,{" "}
+          <a href="https://kenney.nl" className="underline underline-offset-4 hover:text-ivory" rel="noopener">
+            Kenney
+          </a>{" "}
+          et{" "}
+          <a href="https://kaylousberg.com" className="underline underline-offset-4 hover:text-ivory" rel="noopener">
+            KayKit
           </a>{" "}
           (CC0).
         </p>

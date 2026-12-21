@@ -61,6 +61,6 @@ Next.js 16.5 (App Router, Turbopack), React 19.3, TypeScript 6.0 strict, Tailwin
 1. **Après la mise en ligne** : vérifier le premier passage du cron dans les logs Vercel ; envisager une branche Neon par preview.
 2. **Compte** : e-mails (vérification, mot de passe oublié, changement d'adresse) une fois un fournisseur choisi (Resend, Brevo…), puis mentions légales.
 3. **Jeu en ligne** : déployer `apps/realtime` (compte Cloudflare gratuit) et renseigner `NEXT_PUBLIC_REALTIME_URL` sur Vercel.
-4. **Kart Universe** : jouable en solo contre quatre pilotes IA (Boucle Aurora, clavier, tactile, manette) ; reste les contre-la-montre classés, validés par rejeu côté API. Ensuite **Party Rush** (sur le même service temps réel), **Dungeon Zero** et **NeoCity**.
+4. **Kart Universe** : jouable en solo contre quatre pilotes IA sur la Boucle Aurora, circuit futuriste de nuit sur une colonie martienne (modèles glTF CC0 Kenney et KayKit, textures Poly Haven, néons avec bloom) ; reste les contre-la-montre classés, validés par rejeu côté API. Ensuite **Party Rush** (sur le même service temps réel), **Dungeon Zero** et **NeoCity**.
 5. **Stripe** (Premium), boutique, back-office, Web3 facultatif.
 6. Mesures sur appareils mobiles réels, KTX2, fusion des draw calls du décor.

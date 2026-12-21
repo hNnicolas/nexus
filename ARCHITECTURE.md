@@ -39,7 +39,9 @@ Les colliders et les maillages viennent des mêmes fonctions (`floorBox`, `rampB
 - **Tours** : deux points de passage aux tiers du tour ; repasser la ligne à reculons annule le tour.
 - **IA** : vise un point devant elle sur sa trajectoire et vise la vitesse √(adhérence / courbure max à venir). Profils différents par pilote, aucun hasard.
 - **Preuve** : seuls les changements d'entrée sont enregistrés `{tick, throttle, steer, drift}` ; `replayTimeTrial` rejoue un contre-la-montre et donne le temps qui fait foi. Le test de déterminisme multi-moteurs couvre le golf et le kart.
-- **Rendu** : `mountKart` monte une scène Three.js (piste extrudée, bordures, murs, karts procéduraux, décor instancié) qui interpole l'état entre deux pas de simulation. L'interface React (HUD, pause, résultats) ne reçoit qu’un état résumé, publié seulement quand il change.
+- **Rendu** : `mountKart` charge d'abord les assets (karts Kenney Car Kit, colonie KayKit Space Base Bits, textures Poly Haven, tous CC0, via `pnpm assets:fetch`), puis monte la scène Three.js. Piste, murs et néons sont extrudés le long de la spline : ils coïncident avec la simulation. Le décor est placé de façon déterministe hors des murs et instancié (une `InstancedMesh` par pièce de modèle). Chaque kart garde le modèle d'origine ; seule la carrosserie et le pilote sont teintés aux couleurs de l'écurie. Si un asset manque, le kart et le décor retombent sur la géométrie du code.
+- **Budget GPU** : bloom (`UnrealBloomPass`, seuil 1, seuls les néons le dépassent) et ombres réservés aux écrans non tactiles ; si le framerate passe sous 45 i/s deux secondes de suite, le bloom est coupé, puis la résolution baisse. Mesuré en local : 196 draw calls et 228 k triangles par frame sur desktop (ombres et bloom compris), 97 draw calls et 109 k triangles sur mobile.
+- L'interface React (HUD, pause, résultats) ne reçoit qu’un état résumé, publié seulement quand il change.
 
 ## Parties classées : validation par rejeu
 

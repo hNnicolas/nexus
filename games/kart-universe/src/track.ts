@@ -12,7 +12,9 @@ export interface TrackTheme {
   ground: string;
   asphalt: string;
   curbs: [string, string];
+  /** Néon principal (bords de piste, barrières) et secondaire (vibreurs, portique). */
   accent: string;
+  glow: string;
 }
 
 export interface TrackDef {

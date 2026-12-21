@@ -1,10 +1,12 @@
 import * as THREE from "three";
 import { KART_RADIUS } from "../race";
 import type { TrackGeometry } from "../track";
+import type { PbrSet } from "./assets";
 import { asphaltTexture, checkerTexture, chevronTexture } from "./textures";
 
 const CURB_CURVATURE = 0.014;
 const WALL_HEIGHT = 0.9;
+const NEON_WIDTH = 0.22;
 
 export interface TrackVisual {
   group: THREE.Group;
@@ -12,7 +14,7 @@ export interface TrackVisual {
   dispose(): void;
 }
 
-/** Bande le long de la ligne médiane entre deux décalages latéraux, à hauteur y. */
+/** Bande le long de la ligne médiane entre deux décalages latéraux, à hauteur y ; v = abscisse curviligne / vScale. */
 function strip(track: TrackGeometry, from: number, to: number, y: number, color?: (i: number) => THREE.Color, vScale = 8): THREE.BufferGeometry {
   const n = track.count;
   const pos = new Float32Array((n + 1) * 2 * 3);
@@ -48,30 +50,48 @@ function strip(track: TrackGeometry, from: number, to: number, y: number, color?
   return g;
 }
 
-/** Barrière verticale à un décalage donné, panneaux alternés. */
-function wall(track: TrackGeometry, offset: number, colors: [THREE.Color, THREE.Color]): THREE.BufferGeometry {
+/** Paroi verticale à un décalage donné, entre deux hauteurs ; v = abscisse curviligne en mètres. */
+function wall(track: TrackGeometry, offset: number, y0: number, y1: number): THREE.BufferGeometry {
   const n = track.count;
   const pos: number[] = [];
-  const col: number[] = [];
+  const uv: number[] = [];
   for (let k = 0; k < n; k++) {
-    const i = k;
     const j = (k + 1) % n;
-    const c = colors[Math.floor(track.s[i]! / 4) % 2]!;
-    const ax = track.x[i]! + -track.tz[i]! * offset;
-    const az = track.z[i]! + track.tx[i]! * offset;
-    const bx = track.x[j]! + -track.tz[j]! * offset;
+    const ax = track.x[k]! - track.tz[k]! * offset;
+    const az = track.z[k]! + track.tx[k]! * offset;
+    const bx = track.x[j]! - track.tz[j]! * offset;
     const bz = track.z[j]! + track.tx[j]! * offset;
-    pos.push(ax, 0, az, bx, 0, bz, ax, WALL_HEIGHT, az, bx, 0, bz, bx, WALL_HEIGHT, bz, ax, WALL_HEIGHT, az);
-    for (let v = 0; v < 6; v++) col.push(c.r, c.g, c.b);
+    const sa = track.s[k]!;
+    const sb = j === 0 ? track.length : track.s[j]!;
+    pos.push(ax, y0, az, bx, y0, bz, ax, y1, az, bx, y0, bz, bx, y1, bz, ax, y1, az);
+    uv.push(0, sa, 0, sb, 1, sa, 0, sb, 1, sb, 1, sa);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
   g.computeVertexNormals();
   return g;
 }
 
-export function buildTrackVisual(track: TrackGeometry): TrackVisual {
+/** Néon : couleur au-delà de 1 pour le bloom, impulsions qui défilent dans le sens de la course. */
+function neonMaterial(color: string, uv: "u" | "v", period: number): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    side: THREE.DoubleSide,
+    uniforms: { uTime: { value: 0 }, uColor: { value: new THREE.Color(color) } },
+    vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
+    fragmentShader: `uniform float uTime; uniform vec3 uColor; varying vec2 vUv;
+      void main(){
+        float s = ${uv === "v" ? "vUv.y" : "vUv.x"};
+        float p = fract(s / ${period.toFixed(1)} - uTime * 0.6);
+        float pulse = smoothstep(0.82, 1.0, p);
+        gl_FragColor = vec4(uColor * (1.1 + 2.2 * pulse), 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
+export function buildTrackVisual(track: TrackGeometry, assets: { asphalt: PbrSet | null }): TrackVisual {
   const { theme } = track.def;
   const group = new THREE.Group();
   const disposables: { dispose(): void }[] = [];
@@ -83,56 +103,103 @@ export function buildTrackVisual(track: TrackGeometry): TrackVisual {
     return m;
   };
 
-  const asphalt = asphaltTexture(theme.asphalt);
-  disposables.push(asphalt);
-  add(strip(track, -track.halfWidth, track.halfWidth, 0.01), new THREE.MeshStandardMaterial({ map: asphalt, roughness: 0.92 }));
+  // Asphalte : texture Poly Haven si disponible (un carreau de 6,5 m), sinon texture canvas.
+  const width = track.halfWidth * 2;
+  let asphaltMat: THREE.MeshStandardMaterial;
+  if (assets.asphalt) {
+    const { map, normalMap, roughnessMap } = assets.asphalt;
+    for (const t of [map, normalMap, roughnessMap]) t?.repeat.set(width / 6.5, 1);
+    asphaltMat = new THREE.MeshStandardMaterial({ map, color: "#9aa0b4", roughness: 1, ...(normalMap && { normalMap }), ...(roughnessMap && { roughnessMap }) });
+  } else {
+    const t = asphaltTexture(theme.asphalt);
+    disposables.push(t);
+    asphaltMat = new THREE.MeshStandardMaterial({ map: t, roughness: 0.92 });
+  }
+  add(strip(track, -track.halfWidth, track.halfWidth, 0.01, undefined, 6.5), asphaltMat);
 
-  // Vibreurs côté intérieur et extérieur des virages marqués, bandes de 2 m.
+  // Vibreurs dans les virages marqués, bandes de 2 m.
   const [c1, c2] = theme.curbs.map((c) => new THREE.Color(c)) as [THREE.Color, THREE.Color];
-  const transparent = new THREE.Color(theme.ground);
-  const curbColor = (i: number) => (track.curvature[i]! > CURB_CURVATURE ? (Math.floor(track.s[i]! / 2) % 2 ? c1 : c2) : transparent);
-  const curbMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
-  add(strip(track, track.halfWidth, track.halfWidth + 1, 0.02, curbColor), curbMat);
-  add(strip(track, -track.halfWidth - 1, -track.halfWidth, 0.02, curbColor), curbMat.clone());
+  const ground = new THREE.Color(theme.ground).multiplyScalar(0.35);
+  const curbColor = (i: number) => (track.curvature[i]! > CURB_CURVATURE ? (Math.floor(track.s[i]! / 2) % 2 ? c1 : c2) : ground);
+  const curbMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.2 });
+  add(strip(track, track.halfWidth + NEON_WIDTH, track.halfWidth + 1.2, 0.02, curbColor), curbMat);
+  add(strip(track, -track.halfWidth - 1.2, -track.halfWidth - NEON_WIDTH, 0.02, curbColor), curbMat.clone());
 
-  const accent = new THREE.Color(theme.accent);
-  const white = new THREE.Color("#e9edf2");
+  // Liserés néon au bord de l'asphalte.
+  const edge = neonMaterial(theme.accent, "v", 3);
+  add(strip(track, track.halfWidth, track.halfWidth + NEON_WIDTH, 0.025, undefined, 1), edge, false);
+  add(strip(track, -track.halfWidth - NEON_WIDTH, -track.halfWidth, 0.025, undefined, 1), edge, false);
+
+  // Barrières : panneau métallique sombre, bandeau lumineux en haut.
   const wallOffset = track.halfWidth + track.shoulder + KART_RADIUS;
-  const wallMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: THREE.DoubleSide });
+  const panelMat = new THREE.MeshStandardMaterial({ color: "#1b2030", roughness: 0.35, metalness: 0.7, side: THREE.DoubleSide });
+  const topMat = neonMaterial(theme.glow, "v", 24);
   for (const side of [-1, 1]) {
-    const m = add(wall(track, side * wallOffset, [accent, white]), side < 0 ? wallMat : wallMat.clone(), false);
-    m.castShadow = true;
+    const panel = add(wall(track, side * wallOffset, 0, WALL_HEIGHT - 0.12), panelMat, false);
+    panel.castShadow = true;
+    add(wall(track, side * wallOffset, WALL_HEIGHT - 0.12, WALL_HEIGHT), topMat, false);
   }
 
+  const tx0 = track.tx[0]!;
+  const tz0 = track.tz[0]!;
+  const heading = Math.atan2(tx0, tz0);
   const checker = checkerTexture();
-  checker.repeat.set(1, 1);
   disposables.push(checker);
-  const line = add(new THREE.PlaneGeometry(track.def.width, 1.6), new THREE.MeshStandardMaterial({ map: checker, roughness: 0.8 }));
-  line.rotation.x = -Math.PI / 2;
-  line.rotation.z = -Math.atan2(track.tx[0]!, track.tz[0]!) + Math.PI / 2;
-  line.position.set(track.x[0]!, 0.025, track.z[0]!);
+  const line = add(new THREE.PlaneGeometry(width, 1.6), new THREE.MeshStandardMaterial({ map: checker, roughness: 0.8 }));
+  line.rotation.set(-Math.PI / 2, 0, -heading + Math.PI / 2);
+  line.position.set(track.x[0]!, 0.03, track.z[0]!);
+
+  // Portique de départ : deux pylônes et une poutre, liserés néon.
+  const span = wallOffset + 0.8;
+  const towerHeight = 8;
+  const pylonMat = new THREE.MeshStandardMaterial({ color: "#151a28", metalness: 0.8, roughness: 0.3 });
+  const pylonGeo = new THREE.BoxGeometry(0.7, towerHeight, 0.7).translate(0, towerHeight / 2, 0);
+  const stripeGeo = new THREE.BoxGeometry(0.12, towerHeight - 0.6, 0.74).translate(0, towerHeight / 2, 0);
+  const stripeMat = neonMaterial(theme.glow, "u", 1);
+  disposables.push(pylonMat, pylonGeo, stripeGeo, stripeMat);
+  for (const side of [-1, 1]) {
+    const pylon = new THREE.Mesh(pylonGeo, pylonMat);
+    pylon.castShadow = true;
+    const stripe = new THREE.Mesh(stripeGeo, stripeMat);
+    for (const m of [pylon, stripe]) {
+      m.position.set(track.x[0]! - tz0 * side * span, 0, track.z[0]! + tx0 * side * span);
+      m.rotation.y = heading;
+      group.add(m);
+    }
+    stripe.position.y = 0;
+    stripe.translateX(side * 0.36);
+  }
+  const beamGeo = new THREE.BoxGeometry(span * 2, 0.8, 0.8);
+  const beam = add(beamGeo, new THREE.MeshStandardMaterial({ color: "#151a28", metalness: 0.8, roughness: 0.3 }), false);
+  beam.rotation.y = heading;
+  beam.position.set(track.x[0]!, towerHeight - 0.4, track.z[0]!);
+  const beamNeon = add(new THREE.BoxGeometry(span * 2, 0.14, 0.84), neonMaterial(theme.accent, "u", 0.25), false);
+  beamNeon.rotation.copy(beam.rotation);
+  beamNeon.position.copy(beam.position).setY(towerHeight - 0.85);
 
   const chevrons = chevronTexture(theme.accent);
   chevrons.repeat.set(1, 2);
   disposables.push(chevrons);
-  const padMat = new THREE.MeshBasicMaterial({ map: chevrons, toneMapped: false });
+  const padMat = new THREE.MeshBasicMaterial({ map: chevrons, toneMapped: false, color: new THREE.Color(1.6, 1.6, 1.6) });
   disposables.push(padMat);
+  const padGeo = new THREE.PlaneGeometry(4, 5).rotateX(-Math.PI / 2);
+  disposables.push(padGeo);
   for (const pad of track.def.boostPads) {
     const i = Math.floor(pad.s);
-    const geo = new THREE.PlaneGeometry(4, 5).rotateX(-Math.PI / 2);
-    disposables.push(geo);
-    const m = new THREE.Mesh(geo, padMat);
+    const m = new THREE.Mesh(padGeo, padMat);
     const tx = track.tx[i]!;
     const tz = track.tz[i]!;
     m.rotation.y = Math.atan2(tx, tz) + Math.PI;
-    m.position.set(track.x[i]! + -tz * pad.offset + tx * 2.5, 0.03, track.z[i]! + tx * pad.offset + tz * 2.5);
+    m.position.set(track.x[i]! - tz * pad.offset + tx * 2.5, 0.03, track.z[i]! + tx * pad.offset + tz * 2.5);
     group.add(m);
   }
 
+  const neons = [edge, topMat, beamNeon.material as THREE.ShaderMaterial];
   return {
     group,
     update(time) {
       chevrons.offset.y = -time * 1.5;
+      for (const n of neons) n.uniforms.uTime!.value = time;
     },
     dispose() {
       for (const d of disposables) d.dispose();

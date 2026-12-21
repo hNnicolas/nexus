@@ -10,7 +10,94 @@ export interface KartVisual {
 const WHEEL_RADIUS = 0.3;
 const SPARK_COLORS = [new THREE.Color("#8fd3ff"), new THREE.Color("#ffb347"), new THREE.Color("#ff5fd2")];
 
-/** Kart low-poly construit en code : châssis, nez, aileron, pilote, quatre roues. */
+/** Longueur visée d'un kart, en mètres (le rayon de collision est de 0,9 m). */
+const KART_LENGTH = 2.2;
+
+/** Flamme du turbo et étincelles de drift, communes aux deux karts. */
+function effects(group: THREE.Group, flameZ: number, flameY: number, sparkX: number, disposables: { dispose(): void }[]) {
+  const flameMat = new THREE.MeshBasicMaterial({ color: "#7fe6ff", transparent: true, opacity: 0.85, toneMapped: false });
+  const flameGeo = new THREE.ConeGeometry(0.16, 0.7, 10).rotateX(-Math.PI / 2);
+  const flame = new THREE.Mesh(flameGeo, flameMat);
+  flame.position.set(0, flameY, flameZ);
+  group.add(flame);
+  const sparkMat = new THREE.MeshBasicMaterial({ color: SPARK_COLORS[0]!, toneMapped: false });
+  const sparkGeo = new THREE.OctahedronGeometry(0.12);
+  const sparks = [sparkX, -sparkX].map((x) => {
+    const m = new THREE.Mesh(sparkGeo, sparkMat);
+    m.position.set(x, 0.12, flameZ + 0.3);
+    group.add(m);
+    return m;
+  });
+  disposables.push(flameMat, flameGeo, sparkMat, sparkGeo);
+  let flicker = 0;
+  return (boosting: boolean, drifting: number, driftLevel: number, dt: number) => {
+    flicker += dt * 30;
+    flame.visible = boosting;
+    flame.scale.setScalar(0.85 + 0.25 * Math.abs(Math.sin(flicker)));
+    const show = drifting !== 0 && driftLevel > 0;
+    sparkMat.color.copy(SPARK_COLORS[Math.min(driftLevel, 2)]!);
+    for (const sp of sparks) {
+      sp.visible = show;
+      sp.rotation.y += dt * 12;
+    }
+  };
+}
+
+/** Kart Kenney (glTF) : roues et pilote sont des nœuds nommés du modèle ; la carrosserie prend la couleur de l'écurie. */
+export function buildModelKart(source: THREE.Object3D, color: string): KartVisual {
+  const group = new THREE.Group();
+  const body = new THREE.Group();
+  const model = source.clone(true);
+  model.position.set(0, 0, 0);
+  const box = new THREE.Box3().setFromObject(model);
+  const scale = KART_LENGTH / (box.max.z - box.min.z);
+  model.scale.setScalar(scale);
+  const disposables: { dispose(): void }[] = [];
+  const bodyTint = new THREE.Color("#ffffff").lerp(new THREE.Color(color), 0.75).multiplyScalar(1.35);
+  const driverTint = new THREE.Color("#ffffff").lerp(new THREE.Color(color), 0.6).multiplyScalar(1.2);
+  model.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    o.castShadow = true;
+    if (o.name.startsWith("wheel-")) return;
+    const driver = o.name.startsWith("character");
+    const paint = (o.material as THREE.MeshStandardMaterial).clone();
+    paint.color.copy(driver ? driverTint : bodyTint);
+    paint.metalness = driver ? 0.1 : 0.35;
+    paint.roughness = driver ? 0.5 : 0.4;
+    o.material = paint;
+    disposables.push(paint);
+  });
+  body.add(model);
+  group.add(body);
+  const wheels: THREE.Object3D[] = [];
+  const front: THREE.Object3D[] = [];
+  model.traverse((o) => {
+    if (!o.name.startsWith("wheel-")) return;
+    o.rotation.order = "YXZ";
+    wheels.push(o);
+    if (o.name.startsWith("wheel-front")) front.push(o);
+  });
+  const driver = model.getObjectByName("character");
+  const wheelRadius = 0.21 * scale;
+  const fx = effects(group, box.min.z * scale - 0.25, 0.45 * scale, 0.42 * scale, disposables);
+  let spin = 0;
+  return {
+    group,
+    animate({ speed, steer, drifting, driftLevel, boosting, dt }) {
+      spin += (speed / wheelRadius) * dt;
+      for (const w of wheels) w.rotation.x = spin;
+      for (const w of front) w.rotation.y = -steer * 0.45;
+      if (driver) driver.rotation.z = THREE.MathUtils.lerp(driver.rotation.z, steer * 0.18, 1 - Math.exp(-dt * 8));
+      body.rotation.z = THREE.MathUtils.lerp(body.rotation.z, drifting * 0.07, 1 - Math.exp(-dt * 10));
+      fx(boosting, drifting, driftLevel, dt);
+    },
+    dispose() {
+      for (const d of disposables) d.dispose();
+    },
+  };
+}
+
+/** Kart de repli construit en code, si le modèle glTF n'a pas pu être chargé. */
 export function buildKart(color: string): KartVisual {
   const group = new THREE.Group();
   const body = new THREE.Group();
@@ -60,21 +147,9 @@ export function buildKart(color: string): KartVisual {
     if (front) steerPivots.push(pivot);
   }
 
-  const flameMat = new THREE.MeshBasicMaterial({ color: "#7fe6ff", transparent: true, opacity: 0.85, toneMapped: false });
-  const flame = part(new THREE.ConeGeometry(0.16, 0.7, 10).rotateX(-Math.PI / 2), flameMat, 0, 0.42, -1.35);
-  flame.castShadow = false;
-  disposables.push(flameMat);
-
-  const sparkMat = new THREE.MeshBasicMaterial({ color: SPARK_COLORS[0]!, toneMapped: false });
-  disposables.push(sparkMat);
-  const sparks = [0.72, -0.72].map((x) => {
-    const s = part(new THREE.OctahedronGeometry(0.12), sparkMat, x, 0.12, -1.0, group);
-    s.castShadow = false;
-    return s;
-  });
+  const fx = effects(group, -1.35, 0.42, 0.72, disposables);
 
   let spin = 0;
-  let flicker = 0;
   return {
     group,
     animate({ speed, steer, drifting, driftLevel, boosting, dt }) {
@@ -82,15 +157,7 @@ export function buildKart(color: string): KartVisual {
       for (const w of wheels) w.rotation.x = spin;
       for (const p of steerPivots) p.rotation.y = -steer * 0.45;
       body.rotation.z = THREE.MathUtils.lerp(body.rotation.z, drifting * 0.09, 1 - Math.exp(-dt * 10));
-      flicker += dt * 30;
-      flame.visible = boosting;
-      flame.scale.setScalar(0.85 + 0.25 * Math.abs(Math.sin(flicker)));
-      const showSparks = drifting !== 0 && driftLevel > 0;
-      sparkMat.color.copy(SPARK_COLORS[Math.min(driftLevel, 2)]!);
-      for (const s of sparks) {
-        s.visible = showSparks;
-        s.rotation.y += dt * 12;
-      }
+      fx(boosting, drifting, driftLevel, dt);
     },
     dispose() {
       for (const d of disposables) d.dispose();
