@@ -33,6 +33,52 @@ export interface Environment {
   sun: THREE.DirectionalLight;
   water: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   update(time: number): void;
+  dispose(): void;
+}
+
+const SKY_VERTEX = /* glsl */ `
+varying vec3 vDir;
+void main() {
+  vDir = normalize(position);
+  vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  gl_Position = p.xyww;
+}`;
+
+const SKY_FRAGMENT = /* glsl */ `
+uniform vec3 uTop;
+uniform vec3 uHorizon;
+uniform float uStars;
+varying vec3 vDir;
+float hash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 45.164))) * 43758.5453); }
+void main() {
+  float h = clamp(vDir.y, 0.0, 1.0);
+  vec3 color = mix(uHorizon, uTop, pow(h, 0.45));
+  vec3 cell = floor(vDir * 220.0);
+  float star = step(1.0 - 0.0035 * uStars, hash(cell)) * smoothstep(0.05, 0.4, h);
+  gl_FragColor = vec4(color + star * vec3(0.9, 0.92, 1.0), 1.0);
+}`;
+
+/** Ciel de nuit sans texture : dégradé et étoiles calculés au pixel, toujours derrière la scène. */
+function createSkyDome(sky: { top: string; horizon: string; stars: number }) {
+  const mesh = new THREE.Mesh(
+    new THREE.SphereGeometry(200, 32, 16),
+    new THREE.ShaderMaterial({
+      vertexShader: SKY_VERTEX,
+      fragmentShader: SKY_FRAGMENT,
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false,
+      uniforms: {
+        uTop: { value: new THREE.Color(sky.top) },
+        uHorizon: { value: new THREE.Color(sky.horizon) },
+        uStars: { value: sky.stars },
+      },
+    }),
+  );
+  mesh.renderOrder = -1;
+  mesh.frustumCulled = false;
+  mesh.name = "sky";
+  return mesh;
 }
 
 export function islandHeight(x: number, z: number): number {
@@ -51,16 +97,22 @@ export function createEnvironment(
   ground: PbrSet,
   shadowMapSize: number,
 ): Environment {
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  new HDRLoader(manager).load(`${base}/${theme.hdri}`, (hdr) => {
-    hdr.mapping = THREE.EquirectangularReflectionMapping;
-    scene.environment = pmrem.fromEquirectangular(hdr).texture;
-    scene.background = hdr;
-    scene.backgroundIntensity = theme.backgroundIntensity;
-    scene.backgroundBlurriness = theme.backgroundBlurriness;
-    scene.environmentIntensity = theme.environmentIntensity;
-    pmrem.dispose();
-  });
+  let sky: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial> | null = null;
+  if (theme.hdri) {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    new HDRLoader(manager).load(`${base}/${theme.hdri}`, (hdr) => {
+      hdr.mapping = THREE.EquirectangularReflectionMapping;
+      scene.environment = pmrem.fromEquirectangular(hdr).texture;
+      scene.background = hdr;
+      scene.backgroundIntensity = theme.backgroundIntensity;
+      scene.backgroundBlurriness = theme.backgroundBlurriness;
+      scene.environmentIntensity = theme.environmentIntensity;
+      pmrem.dispose();
+    });
+  } else if (theme.sky) {
+    sky = createSkyDome(theme.sky);
+    scene.add(sky);
+  }
   scene.fog = new THREE.Fog(theme.fog.color, theme.fog.near, theme.fog.far);
 
   const sun = new THREE.DirectionalLight(theme.sun.color, theme.sun.intensity);
@@ -117,6 +169,7 @@ export function createEnvironment(
           uSunDir: { value: sun.position.clone().normalize() },
           uIslandCenter: { value: ISLAND_CENTER.clone() },
           uShoreRadius: { value: SHORE_RADIUS },
+          uFoam: { value: theme.water.foam },
         },
       ]),
     }),
@@ -130,6 +183,10 @@ export function createEnvironment(
     water,
     update(time) {
       water.material.uniforms.uTime!.value = time;
+    },
+    dispose() {
+      sky?.geometry.dispose();
+      sky?.material.dispose();
     },
   };
 }

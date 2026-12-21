@@ -65,7 +65,7 @@ export interface HoleDef {
   pieces: readonly Piece[];
 }
 
-export type ThemeId = "tropical" | "forest";
+export type ThemeId = "tropical" | "forest" | "neon";
 
 export interface CourseDef {
   id: string;
@@ -282,8 +282,77 @@ export const ENCHANTED_FOREST: CourseDef = {
   ],
 };
 
+export const NEON_CITY: CourseDef = {
+  id: "neon-city",
+  name: "Neon City",
+  theme: "neon",
+  holes: [
+    {
+      id: "boulevard",
+      name: "Le Boulevard",
+      par: 2,
+      origin: [-7.5, -1],
+      tee: [0, 0.8],
+      cup: [0, 9.1],
+      pieces: [
+        ...lane(-1.2, 1.2, 0, 10),
+        { kind: "wall", from: [-1.2, 0], to: [1.2, 0], base: 0 },
+        { kind: "wall", from: [-1.2, 10], to: [1.2, 10], base: 0 },
+        { kind: "post", at: [0, 3.6], radius: 0.13, base: 0 },
+        { kind: "post", at: [-0.6, 5.1], radius: 0.13, base: 0 },
+        { kind: "post", at: [0.6, 5.1], radius: 0.13, base: 0 },
+        { kind: "post", at: [0, 6.6], radius: 0.13, base: 0 },
+      ],
+    },
+    {
+      id: "echangeur",
+      name: "L'Échangeur",
+      par: 3,
+      origin: [-3, -6.5],
+      tee: [0, 0.8],
+      cup: [0, 10.2],
+      pieces: [
+        ...lane(-0.8, 0.8, 0, 2.5),
+        { kind: "wall", from: [-0.8, 0], to: [0.8, 0], base: 0 },
+        { kind: "ramp", min: [-0.8, 2.5], max: [0.8, 4.5], axis: "z", y0: 0, y1: 0.6 },
+        { kind: "wall", from: [-0.8, 2.5], to: [-0.8, 4.5], base: 0, height: 0.85 },
+        { kind: "wall", from: [0.8, 2.5], to: [0.8, 4.5], base: 0, height: 0.85 },
+        ...lane(-0.8, 0.8, 4.5, 6.5, 0.6),
+        { kind: "ramp", min: [-0.8, 6.5], max: [0.8, 8.5], axis: "z", y0: 0.6, y1: 0 },
+        { kind: "wall", from: [-0.8, 6.5], to: [-0.8, 8.5], base: 0, height: 0.85 },
+        { kind: "wall", from: [0.8, 6.5], to: [0.8, 8.5], base: 0, height: 0.85 },
+        ...lane(-0.8, 0.8, 8.5, 11),
+        { kind: "wall", from: [-0.8, 11], to: [0.8, 11], base: 0 },
+      ],
+    },
+    {
+      id: "epingle",
+      name: "L'Épingle",
+      par: 3,
+      origin: [2.5, 1],
+      tee: [-1, 0.8],
+      cup: [1, 2.7],
+      teeHeading: 0,
+      pieces: [
+        { kind: "floor", min: [-1.8, 0], max: [-0.2, 7], y: 0 },
+        { kind: "floor", min: [-1.8, 7], max: [1.8, 8.6], y: 0 },
+        { kind: "floor", min: [0.2, 2], max: [1.8, 7], y: 0 },
+        { kind: "wall", from: [-1.8, 0], to: [-1.8, 8.6], base: 0 },
+        { kind: "wall", from: [-1.8, 0], to: [-0.2, 0], base: 0 },
+        { kind: "wall", from: [-0.2, 0], to: [-0.2, 7], base: 0 },
+        { kind: "wall", from: [-0.2, 7], to: [0.2, 7], base: 0 },
+        { kind: "wall", from: [0.2, 2], to: [0.2, 7], base: 0 },
+        { kind: "wall", from: [0.2, 2], to: [1.8, 2], base: 0 },
+        { kind: "wall", from: [1.8, 2], to: [1.8, 8.6], base: 0 },
+        { kind: "wall", from: [-1.8, 8.6], to: [1.8, 8.6], base: 0 },
+        { kind: "spinner", at: [0, 7.8], length: 1.3, speed: 1.3, base: 0 },
+      ],
+    },
+  ],
+};
+
 /** Parcours jouables, dans l'ordre d'affichage. Le premier est celui par défaut. */
-export const COURSES: readonly CourseDef[] = [TROPICAL_ISLAND, CORAL_REEF, ENCHANTED_FOREST];
+export const COURSES: readonly CourseDef[] = [TROPICAL_ISLAND, CORAL_REEF, ENCHANTED_FOREST, NEON_CITY];
 
 export function getCourse(id: string | null | undefined): CourseDef | undefined {
   return COURSES.find((c) => c.id === id);

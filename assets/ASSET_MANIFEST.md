@@ -23,6 +23,7 @@ Toutes les sources actuelles sont sous licence CC0 1.0 (domaine public, usage co
 | Tree Stump 01 | mini-golf-world | props | Poly Haven | https://polyhaven.com/a/tree_stump_01 | CC0 1.0 | Rob Tuytel | glb | 261 Ko | INTEGRATED | GLB meshopt, textures WebP 512 px | Souches d'arbres |
 | Dry Branches Medium 01 | mini-golf-world | props | Poly Haven | https://polyhaven.com/a/dry_branches_medium_01 | CC0 1.0 | Rico Cilliers | glb | 251 Ko | INTEGRATED | GLB meshopt, textures WebP 512 px | Branches mortes au sol |
 | Shrub 03 | mini-golf-world | vegetation | Poly Haven | https://polyhaven.com/a/shrub_03 | CC0 1.0 | Rico Cilliers | glb | 198 Ko | INTEGRATED | GLB meshopt, textures WebP 512 px | Buissons de sous-bois |
+| Clean Asphalt | mini-golf-world | textures | Poly Haven | https://polyhaven.com/a/clean_asphalt | CC0 1.0 | Dimitrios Savva | webp | 642 Ko | INTEGRATED | WebP 1024 px | Sol de Neon City |
 
 ## Éléments générés par le code (pas des substituts)
 

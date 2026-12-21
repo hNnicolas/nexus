@@ -14,7 +14,9 @@ export interface DecorSpec {
 /** Tout ce qui distingue visuellement un parcours d'un autre ; la simulation n'en dépend jamais. */
 export interface Theme {
   id: ThemeId;
-  hdri: string;
+  /** Ciel HDRI ; sans HDRI, un dôme dégradé généré en shader (aucun téléchargement). */
+  hdri?: string;
+  sky?: { top: string; horizon: string; stars: number };
   backgroundIntensity: number;
   environmentIntensity: number;
   /** Flou du ciel en fond (0 = net). */
@@ -23,13 +25,17 @@ export interface Theme {
   sun: { color: string; intensity: number; position: [number, number, number] };
   hemisphere: { sky: string; ground: string; intensity: number };
   ground: { texture: string; color: string };
-  water: { deep: string; shallow: string; sky: string };
+  water: { deep: string; shallow: string; sky: string; foam: number };
   green: { light: string; dark: string };
+  /** Teinte appliquée au bois des bordures, et couleur des poteaux et moyeux. */
+  borders: { tint: string; trim: string };
+  /** Bandes lumineuses au sommet des bordures, une couleur par trou. */
+  neon?: readonly string[];
   decor: readonly DecorSpec[];
   bench: boolean;
   exposure: number;
   /** Décor généré en code, en plus des modèles. */
-  procedural?: "forest";
+  procedural?: "forest" | "city";
 }
 
 export const THEMES: Record<ThemeId, Theme> = {
@@ -43,8 +49,9 @@ export const THEMES: Record<ThemeId, Theme> = {
     sun: { color: "#fff1d6", intensity: 2.6, position: [14, 22, -10] },
     hemisphere: { sky: "#cdefff", ground: "#e2c79a", intensity: 0.35 },
     ground: { texture: "coast_sand_01", color: "#f3e3c4" },
-    water: { deep: "#0b5e86", shallow: "#3fd0c9", sky: "#8fc9e0" },
+    water: { deep: "#0b5e86", shallow: "#3fd0c9", sky: "#8fc9e0", foam: 0.8 },
     green: { light: "#4fa843", dark: "#2a7a36" },
+    borders: { tint: "#e8d2b0", trim: "#f4efe6" },
     decor: [
       { file: "props/rock_07.glb", count: 10, size: [0.8, 1.8], ring: [9, 0.4], sink: 0.18 },
       { file: "props/rock_09.glb", count: 8, size: [0.5, 1.2], ring: [6, -1], sink: 0.12 },
@@ -64,8 +71,9 @@ export const THEMES: Record<ThemeId, Theme> = {
     sun: { color: "#ffd9a8", intensity: 1.5, position: [-16, 18, 8] },
     hemisphere: { sky: "#7f9cc9", ground: "#2e3a24", intensity: 0.3 },
     ground: { texture: "forest_leaves_02", color: "#c9c2b0" },
-    water: { deep: "#0b2a33", shallow: "#2f6b62", sky: "#4d6a86" },
+    water: { deep: "#0b2a33", shallow: "#2f6b62", sky: "#4d6a86", foam: 0.5 },
     green: { light: "#3f8f5a", dark: "#22603f" },
+    borders: { tint: "#e8d2b0", trim: "#f4efe6" },
     decor: [
       { file: "props/rock_moss_set_01.glb", count: 9, size: [0.8, 1.6], ring: [9, 0.4], sink: 0.15 },
       { file: "props/tree_stump_01.glb", count: 6, size: [0.6, 1], ring: [4, -2] },
@@ -76,5 +84,24 @@ export const THEMES: Record<ThemeId, Theme> = {
     bench: false,
     exposure: 0.8,
     procedural: "forest",
+  },
+  neon: {
+    id: "neon",
+    sky: { top: "#05030f", horizon: "#3a1850", stars: 0.85 },
+    backgroundIntensity: 1,
+    environmentIntensity: 0,
+    backgroundBlurriness: 0,
+    fog: { color: "#1a1030", near: 30, far: 130 },
+    sun: { color: "#b9c8ff", intensity: 1.5, position: [10, 24, 14] },
+    hemisphere: { sky: "#8a72ff", ground: "#2a3150", intensity: 1.7 },
+    ground: { texture: "clean_asphalt", color: "#b8b8cc" },
+    water: { deep: "#05060f", shallow: "#1d1840", sky: "#6a3a9a", foam: 0.15 },
+    green: { light: "#2a6fd6", dark: "#1d4fa3" },
+    borders: { tint: "#3b3f52", trim: "#d9e1ff" },
+    neon: ["#ff3ea5", "#36f1ff", "#c6ff3d"],
+    decor: [],
+    bench: false,
+    exposure: 1.1,
+    procedural: "city",
   },
 };

@@ -7,6 +7,7 @@ uniform vec3 uSky;
 uniform vec3 uSunDir;
 uniform vec2 uIslandCenter;
 uniform float uShoreRadius;
+uniform float uFoam;
 varying vec3 vWorld;
 varying vec3 vNormalW;
 
@@ -31,7 +32,7 @@ void main() {
   float swash = sin(uTime * 1.1 + atan(vWorld.z - uIslandCenter.y, vWorld.x - uIslandCenter.x) * 7.0) * 0.25;
   float foamBand = 1.0 - smoothstep(0.0, 0.9, abs(shoreDist - swash));
   float foam = foamBand * smoothstep(0.3, 0.7, nexusNoise(vWorld.xz * 3.5 + uTime * 0.5));
-  col = mix(col, vec3(0.95, 0.98, 1.0), foam * 0.8);
+  col = mix(col, vec3(0.95, 0.98, 1.0), foam * uFoam);
 
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>

@@ -15,6 +15,7 @@
     { "id": "rock_moss_set_01", "source": "polyhaven", "kind": "model", "game": "mini-golf-world", "category": "props", "resolution": "1k", "use": "Rochers moussus en bordure de forêt" },
     { "id": "tree_stump_01", "source": "polyhaven", "kind": "model", "game": "mini-golf-world", "category": "props", "resolution": "1k", "use": "Souches d'arbres" },
     { "id": "dry_branches_medium_01", "source": "polyhaven", "kind": "model", "game": "mini-golf-world", "category": "props", "resolution": "1k", "use": "Branches mortes au sol" },
-    { "id": "shrub_03", "source": "polyhaven", "kind": "model", "game": "mini-golf-world", "category": "vegetation", "resolution": "1k", "use": "Buissons de sous-bois" }
+    { "id": "shrub_03", "source": "polyhaven", "kind": "model", "game": "mini-golf-world", "category": "vegetation", "resolution": "1k", "use": "Buissons de sous-bois" },
+    { "id": "clean_asphalt", "source": "polyhaven", "kind": "texture", "game": "mini-golf-world", "category": "textures", "resolution": "1k", "use": "Sol de Neon City" }
   ]
 }
