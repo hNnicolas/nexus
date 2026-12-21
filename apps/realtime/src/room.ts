@@ -39,7 +39,9 @@ export type Effect =
   | { kind: "reply"; message: ServerMessage }
   | { kind: "broadcast"; message: ServerMessage }
   /** Associe la connexion au jeton du joueur (les sièges sont renumérotés en salle d'attente). */
-  | { kind: "bind"; token: string };
+  | { kind: "bind"; token: string }
+  /** Renvoie à chaque connexion son siège, renuméroté. */
+  | { kind: "reseat" };
 
 export function createRoom(code: string, course: string, now: number): RoomData {
   return { code, course: getCourse(course)?.id ?? "tropical-island", phase: "lobby", createdAt: now, players: [], log: [] };
@@ -173,6 +175,7 @@ export function disconnect(room: RoomData, token: string, now: number): Effect[]
     // En salle d'attente, partir libère la place : les sièges restent contigus.
     room.players.splice(seat, 1);
     room.players.forEach((p, i) => (p.seat = i));
+    return [{ kind: "reseat" }, roomUpdate(room)];
   }
   return [roomUpdate(room)];
 }

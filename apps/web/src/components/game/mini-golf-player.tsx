@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { createGuestSdk, createOnlineSdk } from "@nexus/game-sdk";
 import type { RunStatus } from "@nexus/shared-types";
-import type { MiniGolfError, MiniGolfHandle, MiniGolfResult, MiniGolfState, PerfSample, PlayerStanding } from "@nexus/mini-golf-world";
+import type { MiniGolfError, MiniGolfHandle, MiniGolfResult, MiniGolfState, OnlineOptions, PerfSample, PlayerStanding } from "@nexus/mini-golf-world";
 import { formatToPar, totals } from "@nexus/mini-golf-world";
 import { COURSES, getCourse } from "@nexus/mini-golf-world/courses";
 import { useAuth } from "@/components/auth/auth-provider";
@@ -35,7 +35,13 @@ function readLocalPlayers(): string[] {
   return ["Joueur 1", "Joueur 2"];
 }
 
-export function MiniGolfPlayer() {
+/** Partie en ligne : fournie par la salle, stable pendant toute la partie. */
+export interface RoomSession extends OnlineOptions {
+  courseId: string;
+  players: string[];
+}
+
+export function MiniGolfPlayer({ room }: { room?: RoomSession } = {}) {
   const stageRef = useRef<HTMLDivElement>(null);
   const handleRef = useRef<MiniGolfHandle | null>(null);
   const pauseDialogRef = useRef<HTMLDialogElement>(null);
@@ -51,8 +57,8 @@ export function MiniGolfPlayer() {
   const [attempt, setAttempt] = useState(0);
   const helpId = useId();
   const params = useSearchParams();
-  const course = getCourse(params.get("parcours")) ?? COURSES[0]!;
-  const local = params.get("mode") === "local";
+  const course = getCourse(room?.courseId ?? params.get("parcours")) ?? COURSES[0]!;
+  const local = !room && params.get("mode") === "local";
   const { state: auth, setProfile } = useAuth();
   const authReady = auth.status !== "loading";
   const profile = auth.status === "authenticated" ? auth.profile : null;
@@ -83,6 +89,7 @@ export function MiniGolfPlayer() {
           reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches,
           courseId: course.id,
           ...(local ? { players: readLocalPlayers() } : {}),
+          ...(room ? { players: room.players, online: { seat: room.seat, onEntry: room.onEntry, send: room.send } } : {}),
           onState: (s) => !disposed && setState(s),
           onProgress: (p) => !disposed && setProgress(p),
           onError: (e) => !disposed && setError(e),
@@ -105,7 +112,7 @@ export function MiniGolfPlayer() {
       handleRef.current?.dispose();
       handleRef.current = null;
     };
-  }, [attempt, authReady, online, course.id, local]);
+  }, [attempt, authReady, online, course.id, local, room]);
 
   const openPause = useCallback(() => {
     handleRef.current?.setPaused(true);
@@ -176,8 +183,8 @@ export function MiniGolfPlayer() {
                 Trou {state.holeIndex + 1}/{state.holeCount} · Par {state.par}
               </p>
               <p className="font-display text-xl leading-tight">{state.holeName}</p>
-              <p className={`text-xs ${online && !local ? "text-cyan" : "text-silver"}`}>
-                {local ? "Partie locale · non classée" : online ? "Partie classée" : "Mode invité · non classé"}
+              <p className={`text-xs ${online && !local && !room ? "text-cyan" : "text-silver"}`}>
+                {room ? "Partie en ligne · non classée" : local ? "Partie locale · non classée" : online ? "Partie classée" : "Mode invité · non classé"}
               </p>
             </div>
           )}
@@ -188,7 +195,11 @@ export function MiniGolfPlayer() {
               {player && (
                 <>
                   <span aria-hidden="true" className="mr-1.5 inline-block size-2.5 rounded-full align-middle" style={{ background: player.color }} />
-                  <strong className="font-semibold">{player.name}</strong> ·{" "}
+                  <strong className="font-semibold">
+                    {player.name}
+                    {state.localSeat === state.currentPlayer && " (vous)"}
+                  </strong>{" "}
+                  ·{" "}
                 </>
               )}
               Coups : <strong className="font-semibold">{state.strokes}</strong>
@@ -209,7 +220,13 @@ export function MiniGolfPlayer() {
         </div>
       </div>
 
-      {state?.phase === "aiming" && (
+      {state?.phase === "aiming" && state.localSeat !== null && state.localSeat !== state.currentPlayer && (
+        <p className="pointer-events-none absolute inset-x-0 bottom-0 mx-auto mb-5 w-fit rounded-full bg-void/70 px-4 py-2 text-sm backdrop-blur">
+          {player?.name} vise…
+        </p>
+      )}
+
+      {state?.phase === "aiming" && (state.localSeat === null || state.localSeat === state.currentPlayer) && (
         <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-3 p-5">
           <div
             role="meter"
@@ -332,10 +349,20 @@ export function MiniGolfPlayer() {
               ))}
             </ol>
             <Scorecard state={state} />
-            <p className="mt-4 text-xs text-silver">Partie locale : elle ne compte pas pour le classement.</p>
+            <p className="mt-4 text-xs text-silver">
+              {room ? "Partie en ligne" : "Partie locale"} : elle ne compte pas pour le classement.
+            </p>
             <div className="mt-6 flex flex-wrap gap-3">
-              <button type="button" className="btn-primary" onClick={restart} autoFocus>Rejouer</button>
-              <Link href="/games/mini-golf-world#a-plusieurs" className="btn-ghost">Changer les joueurs</Link>
+              {room ? (
+                <Link href="/games/mini-golf-world/en-ligne" className="btn-primary" autoFocus>
+                  Nouvelle salle
+                </Link>
+              ) : (
+                <>
+                  <button type="button" className="btn-primary" onClick={restart} autoFocus>Rejouer</button>
+                  <Link href="/games/mini-golf-world#a-plusieurs" className="btn-ghost">Changer les joueurs</Link>
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -351,6 +378,7 @@ export function MiniGolfPlayer() {
         className="m-auto w-[min(32rem,calc(100%-2rem))] rounded-3xl border border-line bg-coal p-7 text-ivory backdrop:bg-void/70 backdrop:backdrop-blur-sm"
       >
         <h2 id="pause-title" className="font-display text-4xl">Pause</h2>
+        {room && <p className="mt-3 text-sm text-silver">Partie en ligne : les coups des autres joueurs continuent d&apos;arriver, et ils vous attendent quand c&apos;est votre tour.</p>}
         <div id={helpId} className="mt-5 space-y-2 text-sm text-silver">
           <p><strong className="text-ivory">Souris ou tactile</strong> : glissez horizontalement pour viser, tirez vers le bas pour doser la puissance, relâchez pour tirer.</p>
           <p><strong className="text-ivory">Clavier</strong> : ← → pour viser (Maj pour affiner), maintenez Espace pour charger puis relâchez. Ou ↑ ↓ pour régler la puissance et Entrée pour tirer.</p>
@@ -364,16 +392,18 @@ export function MiniGolfPlayer() {
         </label>
         <div className="mt-6 flex flex-wrap gap-3">
           <button ref={resumeRef} type="button" className="btn-primary" onClick={closePause}>Reprendre</button>
-          <button
-            type="button"
-            className="btn-ghost"
-            onClick={() => {
-              closePause();
-              restart();
-            }}
-          >
-            Recommencer le parcours
-          </button>
+          {!room && (
+            <button
+              type="button"
+              className="btn-ghost"
+              onClick={() => {
+                closePause();
+                restart();
+              }}
+            >
+              Recommencer le parcours
+            </button>
+          )}
           <Link href="/games/mini-golf-world" className="btn-ghost">Quitter</Link>
         </div>
       </dialog>

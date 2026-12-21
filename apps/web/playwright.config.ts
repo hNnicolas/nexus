@@ -2,6 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 // Port dédié : les E2E ne réutilisent jamais un serveur de développement (3400).
 const WEB = "http://localhost:3410";
+const REALTIME = process.env.E2E_REALTIME_URL;
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL ?? "postgresql://nexus:nexus@127.0.0.1:5441/nexus_test";
 
 export default defineConfig({
@@ -30,11 +31,24 @@ export default defineConfig({
   ...(process.env.E2E_BASE_URL
     ? {}
     : {
-        webServer: {
-          command: "pnpm exec next start --port 3410",
-          url: WEB,
-          env: { DATABASE_URL: TEST_DATABASE_URL, RATE_LIMIT_SECRET: "e2e-rate-limit-secret-0123456789abcdef" },
-          timeout: 120_000,
-        },
+        webServer: [
+          {
+            command: "pnpm exec next start --port 3410",
+            url: WEB,
+            env: { DATABASE_URL: TEST_DATABASE_URL, RATE_LIMIT_SECRET: "e2e-rate-limit-secret-0123456789abcdef" },
+            timeout: 120_000,
+          },
+          // Salles en ligne : le site doit avoir été construit avec NEXT_PUBLIC_REALTIME_URL égal à cette URL.
+          ...(REALTIME
+            ? [
+                {
+                  command: `pnpm --filter @nexus/realtime exec wrangler dev --port ${new URL(REALTIME).port} --var ALLOWED_ORIGINS:${WEB}`,
+                  url: `${REALTIME}/health`,
+                  env: { WRANGLER_SEND_METRICS: "false", WRANGLER_HIDE_BANNER: "true" },
+                  timeout: 120_000,
+                },
+              ]
+            : []),
+        ],
       }),
 });
