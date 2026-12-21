@@ -1,0 +1,27 @@
+# @nexus/realtime
+
+Salles de jeu en ligne sur Cloudflare Workers + Durable Objects (offre gratuite : stockage SQLite, WebSocket en hibernation).
+
+Le serveur ne simule rien : il attribue les sièges, fixe l'ordre des coups et les diffuse. Chaque client rejoue la même physique déterministe (`games/mini-golf-world/src/lockstep.ts`).
+
+- `src/room.ts` : logique pure de la salle (testée sous Node).
+- `src/index.ts` : Worker (création de salle, origines autorisées) et Durable Object `GolfRoom`.
+
+## Développement
+
+```sh
+pnpm --filter @nexus/realtime dev   # http://localhost:8787
+```
+
+Côté site : `NEXT_PUBLIC_REALTIME_URL=http://localhost:8787` dans `apps/web/.env.local`.
+
+## Mise en ligne
+
+Nécessite un compte Cloudflare (gratuit, sans carte bancaire).
+
+```sh
+pnpm --filter @nexus/realtime exec wrangler login
+pnpm --filter @nexus/realtime deploy
+```
+
+Puis renseigner l'URL du Worker (`https://nexus-realtime.<sous-domaine>.workers.dev`) dans la variable Vercel `NEXT_PUBLIC_REALTIME_URL` et redéployer. Les origines autorisées sont dans `wrangler.jsonc` (`ALLOWED_ORIGINS`).
