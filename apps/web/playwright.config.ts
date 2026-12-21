@@ -10,6 +10,8 @@ export default defineConfig({
   // Les scénarios avec compte partagent la base de test.
   workers: 1,
   retries: process.env.CI ? 1 : 0,
+  // Les parties jouées dans le jeu rendu demandent un vrai GPU : le WebGL logiciel des runners les ralentit ~20×.
+  ...(process.env.CI ? { grepInvert: /@gpu/ } : {}),
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   globalSetup: "./tests/global-setup.ts",
   use: {

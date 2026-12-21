@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 const password = "correct horse battery staple";
 
-test("register, play a full ranked round validated by the server, then log out", async ({ page }) => {
+test("register, play a full ranked round validated by the server, then log out @gpu", async ({ page }) => {
   test.setTimeout(300_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
