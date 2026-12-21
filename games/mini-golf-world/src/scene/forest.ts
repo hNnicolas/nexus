@@ -34,19 +34,6 @@ void main() {
   gl_FragColor = vec4(uColor * (0.6 + a), a * a * vGlow);
 }`;
 
-/** Sapin stylisé : trois étages de cônes fusionnés, un seul draw call pour toute la forêt. */
-function pineGeometry() {
-  const tiers = [
-    { r: 1, h: 1.5, y: 1.3 },
-    { r: 0.78, h: 1.25, y: 2.2 },
-    { r: 0.52, h: 1, y: 3 },
-  ].map(({ r, h, y }) => new THREE.ConeGeometry(r, h, 7, 1).translate(0, y, 0));
-  const foliage = mergeGeometries(tiers)!;
-  tiers.forEach((g) => g.dispose());
-  const trunk = new THREE.CylinderGeometry(0.12, 0.17, 1, 6).translate(0, 0.5, 0);
-  return { foliage, trunk };
-}
-
 function mushroomGeometry() {
   const stem = new THREE.CylinderGeometry(0.05, 0.07, 0.22, 6).translate(0, 0.11, 0);
   const cap = new THREE.SphereGeometry(0.16, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.7, 1).translate(0, 0.2, 0);
@@ -55,7 +42,6 @@ function mushroomGeometry() {
 
 export function createForestDecor(scene: THREE.Scene, course: CourseDef, opts: { pixelRatio: number; reducedMotion: boolean }): ProceduralDecor {
   const nearFree = freeArea(course, 0.8);
-  const farFree = freeArea(course, 2.4);
   const rand = mulberry32(4242);
   const disposables: { dispose(): void }[] = [];
   const group = new THREE.Group();
@@ -86,18 +72,6 @@ export function createForestDecor(scene: THREE.Scene, course: CourseDef, opts: {
     disposables.push(geometry, material);
     return mesh;
   };
-
-  // Marge large : un feuillage ne doit ni déborder sur une piste ni masquer la caméra de visée.
-  const pines = sample(7.5, -0.8, 28, 1.6, farFree).map(([x, z]) => {
-    dummy.position.set(x, islandHeight(x, z) - 0.05, z);
-    dummy.rotation.set(0, rand() * Math.PI * 2, 0);
-    dummy.scale.setScalar(0.8 + rand() * 0.6);
-    dummy.updateMatrix();
-    return dummy.matrix.clone();
-  });
-  const pine = pineGeometry();
-  instanced(pine.foliage, new THREE.MeshStandardMaterial({ color: "#1f4d3f", roughness: 0.9, flatShading: true }), pines, true);
-  instanced(pine.trunk, new THREE.MeshStandardMaterial({ color: "#4a3426", roughness: 1 }), pines, true);
 
   const shrooms = sample(2, -1.5, 34, 0.35, nearFree).map(([x, z]) => {
     dummy.position.set(x, islandHeight(x, z) - 0.02, z);

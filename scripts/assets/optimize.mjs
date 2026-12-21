@@ -58,11 +58,12 @@ async function optimizeModel(asset, src, out) {
   const before = triangleCount(doc);
   // Les feuillages sont des cartes à découpe alpha : les simplifier détruit UV et silhouettes.
   const ratio = foliage ? 1 : Math.min(1, TRIANGLE_BUDGET / before);
+  const textureSize = asset.textureSize ?? TEXTURE_SIZE.model;
   const steps = [dedup(), weld()];
   if (ratio < 1) steps.push(simplify({ simplifier: MeshoptSimplifier, ratio, error: 0.01 }));
   steps.push(
     prune(),
-    textureCompress({ encoder: sharp, targetFormat: "webp", resize: [TEXTURE_SIZE.model, TEXTURE_SIZE.model] }),
+    textureCompress({ encoder: sharp, targetFormat: "webp", resize: [textureSize, textureSize] }),
     meshopt({ encoder: MeshoptEncoder, level: "medium" }),
   );
   await doc.transform(...steps);

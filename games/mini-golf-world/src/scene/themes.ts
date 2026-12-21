@@ -9,6 +9,14 @@ export interface DecorSpec {
   /** [rayon intérieur depuis le centre de l'île, décalage du bord extérieur par rapport au rivage] (m). */
   ring: [number, number];
   sink?: number;
+  /** Nœud à extraire quand le fichier est un pack de plusieurs modèles. */
+  node?: string;
+  /** Marge autour des pistes (m), plus large pour ce qui pourrait masquer la caméra. */
+  margin?: number;
+  /** Ombre portée ; par défaut, tout sauf la végétation basse. */
+  shadow?: boolean;
+  /** Matériau des ampoules, rendu lumineux. */
+  lampMaterial?: string;
 }
 
 /** Tout ce qui distingue visuellement un parcours d'un autre ; la simulation n'en dépend jamais. */
@@ -57,6 +65,8 @@ export const THEMES: Record<ThemeId, Theme> = {
       { file: "props/rock_09.glb", count: 8, size: [0.5, 1.2], ring: [6, -1], sink: 0.12 },
       { file: "vegetation/fern_02.glb", count: 14, scale: [0.8, 1.25], ring: [3, -2] },
       { file: "vegetation/flower_gazania.glb", count: 8, scale: [0.9, 1.2], ring: [2, -2.5] },
+      { file: "vegetation/coconut_palm.glb", count: 6, size: [5, 7], ring: [10, -0.6], margin: 3, shadow: true },
+      { file: "props/lighthouse_low_poly.glb", count: 1, size: [9, 9], ring: [13, -0.4], margin: 4 },
     ],
     bench: true,
     exposure: 1.05,
@@ -80,6 +90,7 @@ export const THEMES: Record<ThemeId, Theme> = {
       { file: "vegetation/shrub_03.glb", count: 12, size: [0.5, 0.9], ring: [3, -2] },
       { file: "vegetation/fern_02.glb", count: 16, scale: [0.8, 1.3], ring: [2, -1.5] },
       { file: "props/dry_branches_medium_01.glb", count: 6, size: [0.6, 1.1], ring: [3, -1.5] },
+      { file: "vegetation/pine_tree_evolveduk.glb", count: 16, size: [5.5, 8], ring: [7.5, -0.8], margin: 3, shadow: true },
     ],
     bench: false,
     exposure: 0.8,
@@ -99,7 +110,10 @@ export const THEMES: Record<ThemeId, Theme> = {
     green: { light: "#2a6fd6", dark: "#1d4fa3" },
     borders: { tint: "#3b3f52", trim: "#d9e1ff" },
     neon: ["#ff3ea5", "#36f1ff", "#c6ff3d"],
-    decor: [],
+    decor: [
+      { file: "props/low_poly_street_lights.glb", node: "polySurface88", count: 12, size: [3, 3.4], ring: [3, -1], margin: 1.4, lampMaterial: "light" },
+      { file: "props/low_poly_street_lights.glb", node: "polySurface69", count: 10, size: [2.6, 3], ring: [3, -1], margin: 1.4, lampMaterial: "light" },
+    ],
     bench: false,
     exposure: 1.1,
     procedural: "city",

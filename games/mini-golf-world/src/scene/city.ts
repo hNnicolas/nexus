@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { CourseDef } from "../course";
-import { freeArea, mulberry32 } from "./decor";
-import { ISLAND_CENTER, SHORE_RADIUS, islandHeight } from "./environment";
+import { mulberry32 } from "./decor";
+import { ISLAND_CENTER } from "./environment";
 import type { ProceduralDecor } from "./forest";
 
 const TOWER_VERTEX = /* glsl */ `
@@ -54,7 +54,7 @@ void main() {
 }`;
 
 /** Ville de l'autre côté de la baie et lampadaires autour des pistes : trois draw calls au total. */
-export function createCityDecor(scene: THREE.Scene, course: CourseDef, opts: { reducedMotion: boolean }): ProceduralDecor {
+export function createCityDecor(scene: THREE.Scene, _course: CourseDef, opts: { reducedMotion: boolean }): ProceduralDecor {
   const rand = mulberry32(9001);
   const group = new THREE.Group();
   group.name = "city";
@@ -96,37 +96,6 @@ export function createCityDecor(scene: THREE.Scene, course: CourseDef, opts: { r
   towerMesh.computeBoundingSphere();
   group.add(towerMesh);
   disposables.push(towerGeo, towerMat);
-
-  const isFree = freeArea(course, 1.4);
-  const lamps: THREE.Matrix4[] = [];
-  for (let guard = 0; lamps.length < 22 && guard < 2000; guard++) {
-    const angle = rand() * Math.PI * 2;
-    const r = 3 + Math.sqrt(rand()) * (SHORE_RADIUS - 4);
-    const x = ISLAND_CENTER.x + Math.cos(angle) * r;
-    const z = ISLAND_CENTER.y + Math.sin(angle) * r;
-    if (!isFree(x, z) || lamps.some((m) => Math.hypot(m.elements[12]! - x, m.elements[14]! - z) < 2.5)) continue;
-    dummy.position.set(x, islandHeight(x, z), z);
-    dummy.rotation.set(0, 0, 0);
-    dummy.scale.setScalar(1);
-    dummy.updateMatrix();
-    lamps.push(dummy.matrix.clone());
-  }
-  const poleGeo = new THREE.CylinderGeometry(0.05, 0.07, 2.4, 6).translate(0, 1.2, 0);
-  const poleMat = new THREE.MeshStandardMaterial({ color: "#2a2d3d", roughness: 0.4, metalness: 0.6 });
-  const headGeo = new THREE.SphereGeometry(0.16, 12, 8).translate(0, 2.45, 0);
-  const headMat = new THREE.MeshBasicMaterial({ color: "#ffe2b8", toneMapped: false });
-  for (const [geo, mat, shadows] of [
-    [poleGeo, poleMat, true],
-    [headGeo, headMat, false],
-  ] as const) {
-    const mesh = new THREE.InstancedMesh(geo, mat, lamps.length);
-    lamps.forEach((m, i) => mesh.setMatrixAt(i, m));
-    mesh.castShadow = shadows;
-    if (!shadows) mesh.name = "lamp-head";
-    mesh.computeBoundingSphere();
-    group.add(mesh);
-    disposables.push(geo, mat);
-  }
 
   return {
     update(time) {

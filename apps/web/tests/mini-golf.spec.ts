@@ -47,9 +47,23 @@ test("mini golf loads its assets and plays real shots @gpu", async ({ page }) =>
       "/assets/mini-golf-world/textures/oak_wood_planks_diff.webp",
       "/assets/mini-golf-world/textures/coast_sand_01_diff.webp",
       "/assets/mini-golf-world/textures/leafy_grass_nor.webp",
+      "/assets/mini-golf-world/vegetation/coconut_palm.glb",
+      "/assets/mini-golf-world/props/lighthouse_low_poly.glb",
     ]),
   );
 });
+
+for (const [parcours, model] of [
+  ["enchanted-forest", "/assets/mini-golf-world/vegetation/pine_tree_evolveduk.glb"],
+  ["neon-city", "/assets/mini-golf-world/props/low_poly_street_lights.glb"],
+] as const) {
+  test(`${parcours} loads its decor model @gpu`, async ({ page }) => {
+    const loaded = page.waitForResponse((r) => new URL(r.url()).pathname === model && r.ok());
+    await page.goto(`/games/mini-golf-world/play?parcours=${parcours}`);
+    await expect(page.getByText(/Trou 1\/3/)).toBeVisible({ timeout: 60_000 });
+    await loaded;
+  });
+}
 
 test("pause dialog traps nothing and resumes with Escape", async ({ page }) => {
   await page.goto("/games/mini-golf-world/play");

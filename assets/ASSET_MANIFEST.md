@@ -28,6 +28,11 @@ Licences acceptées : CC0 1.0 (domaine public) et CC BY 4.0 (attribution obligat
 | Cracked Red Ground | kart-universe | textures | Poly Haven | https://polyhaven.com/a/cracked_red_ground | CC0 1.0 | Amal Kumar | webp | 650 Ko | TESTED | WebP 1024 px | Sol de la planète autour de la Boucle Aurora |
 | Car Kit 3.1 | kart-universe | vehicles | Kenney (miroir GitHub) | https://kenney.nl/assets/car-kit | CC0 1.0 | Kenney | glb | 162 Ko | TESTED | GLB unique meshopt (5 modèles), texture WebP 512 px | Les cinq karts et leurs pilotes |
 | Space Base Bits 1.0 | kart-universe | props | KayKit (GitHub officiel) | https://kaylousberg.itch.io/kaykit-space-base | CC0 1.0 | Kay Lousberg | glb | 301 Ko | TESTED | GLB unique meshopt (25 modèles), texture WebP 512 px | Colonie spatiale autour du circuit : modules, pads, éoliennes, falaises |
+| Coconut Palm | mini-golf-world | vegetation | Sketchfab | https://sketchfab.com/3d-models/coconut-palm-26e787f2ff2e4c0fb004c3b0210805a3 | CC BY 4.0 | evolveduk | glb | 371 Ko | TESTED | GLB meshopt, textures WebP 384 px | Cocotiers des îles |
+| Lighthouse, Low Poly | mini-golf-world | props | Sketchfab | https://sketchfab.com/3d-models/lighthouse-low-poly-8cbfa6920c8e45a9a9abf37adb74dbf8 | CC BY 4.0 | FLAREMEDIA | glb | 34 Ko | TESTED | GLB meshopt, textures WebP 512 px | Phare à la pointe des îles |
+| Pine Tree | mini-golf-world | vegetation | Sketchfab | https://sketchfab.com/3d-models/pine-tree-d45218a3fab349e5b1de040f29e7b6f9 | CC BY 4.0 | evolveduk | glb | 352 Ko | TESTED | GLB meshopt, textures WebP 512 px | Sapins de la Forêt Enchantée |
+| Various Low-Poly Street Lights | mini-golf-world | props | Sketchfab | https://sketchfab.com/3d-models/various-low-poly-street-lights-1173b0c4d9b0400bbeaafbee0e94ca59 | CC BY 4.0 | KMB3D | glb | 107 Ko | TESTED | GLB meshopt, textures WebP 512 px | Lampadaires de Neon City |
+| Atomic Go-Kart | kart-universe | vehicles | Sketchfab | https://sketchfab.com/3d-models/atomic-go-kart-c3e52f0e828a43c8a9acf88a60b330bc | CC BY 4.0 | Emily | glb | 54 Ko | TESTED | GLB meshopt, textures WebP 512 px | Kart futuriste du joueur |
 
 ## Éléments générés par le code (pas des substituts)
 
