@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { KartPlayer } from "@/components/game/kart-player";
 import { MiniGolfPlayer } from "@/components/game/mini-golf-player";
 import { GAMES, getGame } from "@/content/games";
 
@@ -19,8 +20,6 @@ export default async function PlayPage({ params }: { params: Promise<{ slug: str
   const game = getGame((await params).slug);
   if (!game || game.availability !== "playable") notFound();
   return (
-    <Suspense>
-      <MiniGolfPlayer />
-    </Suspense>
+    <Suspense>{game.slug === "kart-universe" ? <KartPlayer /> : <MiniGolfPlayer />}</Suspense>
   );
 }

@@ -1,0 +1,367 @@
+import * as THREE from "three";
+import type { NexusGameSDK } from "@nexus/game-sdk";
+import { AI_PROFILES, aiInput } from "./ai";
+import { createAudio } from "./audio";
+import { createControls, type TouchControls } from "./input";
+import { COUNTDOWN_TICKS, SIM_HZ, STEER_STEPS, createRace, type KartInput, type Race } from "./race";
+import { buildKart, type KartVisual } from "./scene/kart-mesh";
+import { buildTrackVisual } from "./scene/track-mesh";
+import { buildWorld } from "./scene/world";
+import { TRACKS, getTrack } from "./tracks";
+
+const STEP = 1 / SIM_HZ;
+export const PLAYER = 0;
+export const DRIVERS = [
+  { name: "Vous", color: "#2fc4d6" },
+  { name: "Nova", color: "#ff5a4e" },
+  { name: "Rivet", color: "#ffd166" },
+  { name: "Zéphyr", color: "#9a75ff" },
+  { name: "Kiwi", color: "#7bd389" },
+] as const;
+
+export type KartPhase = "loading" | "countdown" | "racing" | "finished";
+
+export interface KartAnnouncement {
+  id: number;
+  /** Texte court affiché à l'écran ; vide si rien à afficher. */
+  title: string;
+  message: string;
+}
+
+export interface KartState {
+  phase: KartPhase;
+  trackName: string;
+  /** 3, 2, 1 pendant le compte à rebours, 0 ensuite. */
+  countdown: number;
+  lap: number;
+  laps: number;
+  place: number;
+  karts: number;
+  raceMs: number;
+  lastLapMs: number | null;
+  bestLapMs: number | null;
+  speedKmh: number;
+  boosting: boolean;
+  driftLevel: 0 | 1 | 2;
+  wrongWay: boolean;
+  standings: { name: string; color: string; player: boolean }[];
+  announcement: KartAnnouncement | null;
+}
+
+export interface KartResult {
+  place: number;
+  karts: number;
+  raceMs: number;
+  bestLapMs: number;
+}
+
+export interface KartPerf {
+  fps: number;
+  drawCalls: number;
+  triangles: number;
+  pixelRatio: number;
+}
+
+export type KartError = "webgl";
+
+export interface KartMountOptions {
+  sdk: NexusGameSDK;
+  reducedMotion: boolean;
+  trackId?: string | null;
+  onState(state: KartState): void;
+  onError(error: KartError): void;
+  onResult(result: KartResult): void;
+}
+
+export interface KartHandle {
+  restart(): void;
+  setPaused(paused: boolean): void;
+  setMuted(muted: boolean): void;
+  setTouch(touch: TouchControls): void;
+  perf(): KartPerf;
+  dispose(): void;
+}
+
+const ticksToMs = (t: number) => Math.round((t * 1000) / SIM_HZ);
+const driftLevel = (charge: number): 0 | 1 | 2 => (charge >= 1.4 ? 2 : charge >= 0.7 ? 1 : 0);
+
+export function formatRaceTime(ms: number): string {
+  const m = Math.floor(ms / 60000);
+  const s = Math.floor((ms % 60000) / 1000);
+  const c = Math.floor((ms % 1000) / 10);
+  return `${m}:${String(s).padStart(2, "0")}.${String(c).padStart(2, "0")}`;
+}
+
+function hasWebGL2(): boolean {
+  try {
+    return !!document.createElement("canvas").getContext("webgl2");
+  } catch {
+    return false;
+  }
+}
+
+export function mountKart(container: HTMLElement, opts: KartMountOptions): KartHandle | null {
+  if (!hasWebGL2()) {
+    opts.onError("webgl");
+    return null;
+  }
+  const def = getTrack(opts.trackId) ?? TRACKS[0]!;
+  const lowPower = matchMedia("(pointer: coarse)").matches || Math.min(screen.width, screen.height) < 700;
+
+  const renderer = new THREE.WebGLRenderer({ antialias: !lowPower, powerPreference: "high-performance" });
+  let pixelRatio = Math.min(devicePixelRatio, lowPower ? 1.5 : 2);
+  renderer.setPixelRatio(pixelRatio);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.shadowMap.enabled = !lowPower;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.domElement.style.display = "block";
+  renderer.domElement.style.touchAction = "none";
+  container.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 900);
+  const controls = createControls(container);
+  const audio = createAudio();
+
+  let race: Race = createRace(def, { karts: DRIVERS.length, finishWhen: [PLAYER] });
+  const trackVisual = buildTrackVisual(race.track);
+  scene.add(trackVisual.group);
+  const world = buildWorld(scene, race.track, { shadows: !lowPower });
+  const karts: KartVisual[] = DRIVERS.map((d) => {
+    const v = buildKart(d.color);
+    scene.add(v.group);
+    return v;
+  });
+
+  // Positions du tick précédent : le rendu interpole entre deux ticks de simulation.
+  let prev = race.karts.map((k) => ({ x: k.x, z: k.z, fx: k.fx, fz: k.fz }));
+  let lastInput: KartInput = { throttle: 0, steer: 0, drift: false };
+  let paused = false;
+  let acc = 0;
+  let elapsed = 0;
+  let lastBeep = -1;
+  let announcementId = 0;
+  let announcement: KartAnnouncement | null = null;
+  let lastLapMs: number | null = null;
+  let resultSent = false;
+  const announce = (title: string, message: string) => {
+    announcement = { id: ++announcementId, title, message };
+  };
+
+  const camPos = new THREE.Vector3();
+  const camLook = new THREE.Vector3();
+  let snap = true;
+
+  const placeOf = () => race.standings().indexOf(PLAYER) + 1;
+
+  const stepRace = () => {
+    prev = race.karts.map((k) => ({ x: k.x, z: k.z, fx: k.fx, fz: k.fz }));
+    lastInput = controls.sample(STEP);
+    const inputs = race.karts.map((_, i) => (i === PLAYER ? lastInput : aiInput(race, i, AI_PROFILES[i - 1]!)));
+    race.step(inputs);
+    for (const e of race.takeEvents()) {
+      if (e.kart !== PLAYER) continue;
+      if (e.type === "boost") audio.boost();
+      else if (e.type === "wall") audio.wall(e.impact);
+      else if (e.type === "lap") {
+        lastLapMs = ticksToMs(e.lapTicks);
+        audio.lap();
+        const next = e.lap + 1;
+        if (next <= def.laps) {
+          const place = placeOf();
+          announce(
+            next === def.laps ? "Dernier tour" : `Tour ${next}`,
+            `Tour ${e.lap} en ${formatRaceTime(lastLapMs)}. ${next === def.laps ? "Dernier tour" : `Tour ${next} sur ${def.laps}`}, ${place}e sur ${DRIVERS.length}.`,
+          );
+        }
+      } else if (e.type === "finish") {
+        const ms = ticksToMs(e.ticks);
+        announce(e.place === 1 ? "Victoire !" : `${e.place}e`, `Arrivée : ${e.place}e sur ${DRIVERS.length} en ${formatRaceTime(ms)}.`);
+      }
+    }
+    if (race.phase === "racing" && race.tick === COUNTDOWN_TICKS) announce("Partez !", "Partez !");
+  };
+
+  let lastEmitted = "";
+  const emit = () => {
+    const k = race.karts[PLAYER]!;
+    const countdown = race.phase === "countdown" ? Math.ceil((COUNTDOWN_TICKS - race.tick) / SIM_HZ) : 0;
+    const raceTicks = Math.max(0, (k.finishTick ?? race.tick) - COUNTDOWN_TICKS);
+    const p = race.track;
+    const along = k.fx * p.tx[k.trackIndex]! + k.fz * p.tz[k.trackIndex]!;
+    const state: KartState = {
+      phase: race.phase,
+      trackName: def.name,
+      countdown,
+      lap: Math.max(1, Math.min(k.lap, def.laps)),
+      laps: def.laps,
+      place: placeOf(),
+      karts: DRIVERS.length,
+      // Arrondi au dixième pour limiter les rendus React.
+      raceMs: Math.floor(ticksToMs(raceTicks) / 100) * 100,
+      lastLapMs,
+      bestLapMs: k.bestLapTicks === null ? null : ticksToMs(k.bestLapTicks),
+      speedKmh: Math.round(Math.abs(k.speed) * 3.6),
+      boosting: k.boostTicks > 0,
+      driftLevel: k.drifting !== 0 ? driftLevel(k.driftCharge) : 0,
+      wrongWay: race.phase === "racing" && along < -0.4 && Math.abs(k.speed) > 3,
+      standings: race.standings().map((i) => ({ name: DRIVERS[i]!.name, color: DRIVERS[i]!.color, player: i === PLAYER })),
+      announcement,
+    };
+    const key = JSON.stringify(state);
+    if (key !== lastEmitted) {
+      lastEmitted = key;
+      opts.onState(state);
+    }
+    if (race.phase === "finished" && !resultSent && k.finishTick !== null) {
+      resultSent = true;
+      opts.sdk.analytics.track({ type: "game_finished", game: "kart-universe", track: def.id, durationMs: ticksToMs(raceTicks) });
+      opts.onResult({ place: placeOf(), karts: DRIVERS.length, raceMs: ticksToMs(raceTicks), bestLapMs: ticksToMs(k.bestLapTicks ?? raceTicks) });
+    }
+  };
+
+  const updateCamera = (dt: number) => {
+    const k = race.karts[PLAYER]!;
+    const v = karts[PLAYER]!.group;
+    const f = new THREE.Vector3(k.fx, 0, k.fz);
+    const pos = v.position.clone().addScaledVector(f, -6.2).add(new THREE.Vector3(0, 2.7, 0));
+    const look = v.position.clone().addScaledVector(f, 4).add(new THREE.Vector3(0, 0.9, 0));
+    const t = snap ? 1 : 1 - Math.exp(-dt * 6);
+    snap = false;
+    camPos.lerp(pos, t);
+    camLook.lerp(look, t);
+    camera.position.copy(camPos);
+    camera.lookAt(camLook);
+    if (!opts.reducedMotion) {
+      const fov = 62 + (k.boostTicks > 0 ? 8 : 0) + Math.min(6, Math.abs(k.speed) * 0.15);
+      camera.fov = THREE.MathUtils.lerp(camera.fov, fov, 1 - Math.exp(-dt * 4));
+      camera.updateProjectionMatrix();
+    }
+  };
+
+  const resize = () => {
+    const w = container.clientWidth || 1;
+    const h = container.clientHeight || 1;
+    renderer.setSize(w, h, false);
+    renderer.domElement.style.width = "100%";
+    renderer.domElement.style.height = "100%";
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  };
+  const ro = new ResizeObserver(resize);
+  ro.observe(container);
+  resize();
+
+  let raf = 0;
+  let last = performance.now();
+  let perfFrames = 0;
+  let perfTime = 0;
+  let slowWindows = 0;
+  let perfSample: KartPerf = { fps: 0, drawCalls: 0, triangles: 0, pixelRatio };
+
+  const frame = (now: number) => {
+    raf = requestAnimationFrame(frame);
+    const dt = Math.min(0.1, (now - last) / 1000);
+    last = now;
+    if (controls.consumePause()) paused = !paused;
+    if (paused) return;
+    elapsed += dt;
+    acc += dt;
+    while (acc >= STEP) {
+      stepRace();
+      acc -= STEP;
+    }
+
+    if (race.phase === "countdown") {
+      const n = Math.ceil((COUNTDOWN_TICKS - race.tick) / SIM_HZ);
+      if (n !== lastBeep && n <= 3) {
+        lastBeep = n;
+        audio.beep(false);
+      }
+    } else if (lastBeep !== 0) {
+      lastBeep = 0;
+      audio.beep(true);
+    }
+
+    const alpha = acc / STEP;
+    race.karts.forEach((k, i) => {
+      const p = prev[i]!;
+      const g = karts[i]!.group;
+      g.position.set(p.x + (k.x - p.x) * alpha, 0, p.z + (k.z - p.z) * alpha);
+      g.rotation.y = Math.atan2(p.fx + (k.fx - p.fx) * alpha, p.fz + (k.fz - p.fz) * alpha);
+      karts[i]!.animate({
+        speed: k.speed,
+        steer: i === PLAYER ? lastInput.steer / STEER_STEPS : 0,
+        drifting: k.drifting,
+        driftLevel: driftLevel(k.driftCharge),
+        boosting: k.boostTicks > 0,
+        dt,
+      });
+    });
+
+    const player = race.karts[PLAYER]!;
+    audio.engine(player.speed, race.phase !== "finished");
+    trackVisual.update(opts.reducedMotion ? 0 : elapsed);
+    world.update(elapsed, karts[PLAYER]!.group.position);
+    updateCamera(dt);
+    renderer.render(scene, camera);
+    emit();
+
+    perfFrames++;
+    perfTime += dt;
+    if (perfTime >= 1) {
+      const fps = perfFrames / perfTime;
+      perfSample = { fps: Math.round(fps), drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, pixelRatio };
+      slowWindows = fps < 45 ? slowWindows + 1 : 0;
+      if (slowWindows >= 2 && pixelRatio > 1) {
+        pixelRatio = Math.max(1, pixelRatio - 0.25);
+        renderer.setPixelRatio(pixelRatio);
+        resize();
+        slowWindows = 0;
+      }
+      perfFrames = 0;
+      perfTime = 0;
+    }
+  };
+
+  opts.sdk.analytics.track({ type: "game_started", game: "kart-universe", track: def.id });
+  raf = requestAnimationFrame(frame);
+
+  return {
+    restart() {
+      race = createRace(def, { karts: DRIVERS.length, finishWhen: [PLAYER] });
+      prev = race.karts.map((k) => ({ x: k.x, z: k.z, fx: k.fx, fz: k.fz }));
+      acc = 0;
+      lastBeep = -1;
+      lastLapMs = null;
+      announcement = null;
+      resultSent = false;
+      snap = true;
+      controls.reset();
+      opts.sdk.analytics.track({ type: "game_started", game: "kart-universe", track: def.id });
+    },
+    setPaused(p) {
+      paused = p;
+      if (!p) last = performance.now();
+    },
+    setMuted(m) {
+      audio.muted = m;
+    },
+    setTouch(t) {
+      controls.setTouch(t);
+    },
+    perf: () => perfSample,
+    dispose() {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      controls.dispose();
+      audio.dispose();
+      trackVisual.dispose();
+      world.dispose();
+      for (const k of karts) k.dispose();
+      renderer.dispose();
+      renderer.domElement.remove();
+    },
+  };
+}

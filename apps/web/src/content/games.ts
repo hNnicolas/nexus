@@ -2,7 +2,7 @@ import { COURSES, coursePar } from "@nexus/mini-golf-world/courses";
 import type { GameGenre, GameManifest, GameSlug } from "@nexus/shared-types";
 
 /**
- * Catalogue statique en attendant l'API : un seul jeu est jouable aujourd'hui,
+ * Catalogue statique en attendant l'API : deux jeux sont jouables aujourd'hui,
  * les autres sont annoncés avec leur statut réel.
  */
 export const GAMES: readonly GameManifest[] = [
@@ -24,16 +24,16 @@ export const GAMES: readonly GameManifest[] = [
   {
     slug: "kart-universe",
     title: "Kart Universe",
-    tagline: "Course arcade, drift et boost sur des circuits futuristes.",
+    tagline: "Course arcade contre quatre pilotes : drift, mini-turbo et tapis d'accélération.",
     description:
-      "Des karts personnalisables, des circuits urbains, tropicaux et nocturnes, des courses contre l'IA puis en ligne. Le pilotage reposera sur une vraie simulation : adhérence, dérapage et sauts.",
+      "Trois tours de la Boucle Aurora au coucher du soleil, face à quatre pilotes au style différent. Maintenez le drift dans les virages pour charger un mini-turbo, visez les tapis fléchés, évitez l'herbe. Chaque kart est simulé à 60 images par seconde par une physique arcade déterministe : la même course se rejoue à l'identique, base des futurs contre-la-montre classés.",
     genre: "racing",
-    availability: "in-development",
-    modes: ["solo", "multiplayer"],
-    players: { min: 1, max: 8 },
-    controls: ["keyboard", "gamepad"],
+    availability: "playable",
+    modes: ["solo"],
+    players: { min: 1, max: 1 },
+    controls: ["keyboard", "touch", "gamepad"],
     palette: { from: "#2a0f45", via: "#9A75FF", to: "#ff6a3d", accent: "#ffb347" },
-    features: ["Drift & boost", "Circuits multiples", "Multijoueur"],
+    features: ["Drift & mini-turbo", "4 pilotes IA", "Boucle Aurora · 3 tours"],
     sdkVersion: "0.1.0",
   },
   {

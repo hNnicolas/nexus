@@ -71,6 +71,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @nexus/web build
       - run: pnpm --filter @nexus/web exec playwright install --with-deps chromium firefox webkit
+        timeout-minutes: 8
       - run: pnpm test:e2e
       - if: failure()
         uses: actions/upload-artifact@v4

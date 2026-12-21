@@ -21,15 +21,15 @@ test("catalog filters, announces results and shows an empty state", async ({ pag
 });
 
 test("games in development have no play link", async ({ page }) => {
-  await page.goto("/games/kart-universe");
+  await page.goto("/games/party-rush");
   await expect(page.getByText("pas encore jouable")).toBeVisible();
   await expect(page.getByRole("link", { name: /Jouer/ })).toHaveCount(0);
-  expect((await page.goto("/games/kart-universe/play"))?.status()).toBe(404);
+  expect((await page.goto("/games/party-rush/play"))?.status()).toBe(404);
 });
 
 test("every internal link resolves", async ({ page, request }) => {
   const seen = new Set<string>();
-  for (const path of ["/", "/games", "/games/mini-golf-world"]) {
+  for (const path of ["/", "/games", "/games/mini-golf-world", "/games/kart-universe"]) {
     await page.goto(path);
     for (const href of await page.locator("a[href^='/']").evaluateAll((as) => as.map((a) => a.getAttribute("href")!))) seen.add(href);
   }

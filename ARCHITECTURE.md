@@ -39,6 +39,7 @@ Les colliders et les maillages viennent des mêmes fonctions (`floorBox`, `rampB
 - **Tours** : deux points de passage aux tiers du tour ; repasser la ligne à reculons annule le tour.
 - **IA** : vise un point devant elle sur sa trajectoire et vise la vitesse √(adhérence / courbure max à venir). Profils différents par pilote, aucun hasard.
 - **Preuve** : seuls les changements d'entrée sont enregistrés `{tick, throttle, steer, drift}` ; `replayTimeTrial` rejoue un contre-la-montre et donne le temps qui fait foi. Le test de déterminisme multi-moteurs couvre le golf et le kart.
+- **Rendu** : `mountKart` monte une scène Three.js (piste extrudée, bordures, murs, karts procéduraux, décor instancié) qui interpole l'état entre deux pas de simulation. L'interface React (HUD, pause, résultats) ne reçoit qu’un état résumé, publié seulement quand il change.
 
 ## Parties classées : validation par rejeu
 

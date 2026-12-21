@@ -65,3 +65,13 @@
     scroll-behavior: auto !important;
   }
 }
+
+@keyframes fade {
+  0%,
+  65% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}

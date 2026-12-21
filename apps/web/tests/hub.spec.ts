@@ -12,7 +12,8 @@ test("hub renders the 3D city and lists every portal @responsive", async ({ page
   const portals = page.getByRole("region", { name: "Les portails" }).getByRole("link");
   await expect(portals).toHaveCount(5);
   await expect(portal(page, "Mini Golf World")).toHaveAttribute("href", "/games/mini-golf-world/play");
-  await expect(portal(page, "Kart Universe")).toHaveAttribute("href", "/games/kart-universe");
+  await expect(portal(page, "Kart Universe")).toHaveAttribute("href", "/games/kart-universe/play");
+  await expect(portal(page, "Party Rush")).toHaveAttribute("href", "/games/party-rush");
   await expect(stage(page)).toHaveAttribute("data-scene-state", "ready");
   await expect(stage(page).locator("canvas")).toBeVisible();
   const bodyWidth = await page.evaluate(() => document.documentElement.scrollWidth);
@@ -23,12 +24,12 @@ test("hub renders the 3D city and lists every portal @responsive", async ({ page
 test("keyboard focus on a portal drives the scene, Enter opens it", async ({ page }) => {
   await page.goto("/hub");
   await expect(stage(page)).toHaveAttribute("data-scene-state", "ready");
-  const kart = portal(page, "Kart Universe");
-  await kart.focus();
-  await expect(stage(page)).toHaveAttribute("data-focused", "kart-universe");
-  await expect(kart).toHaveAccessibleDescription(/Quartier des Circuits.*Portail en construction/);
+  const party = portal(page, "Party Rush");
+  await party.focus();
+  await expect(stage(page)).toHaveAttribute("data-focused", "party-rush");
+  await expect(party).toHaveAccessibleDescription(/Quartier de l'Arène.*Portail en construction/);
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/\/games\/kart-universe$/);
+  await expect(page).toHaveURL(/\/games\/party-rush$/);
 });
 
 test("clicking a portal in the 3D view enters it", async ({ page }) => {
