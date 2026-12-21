@@ -62,3 +62,23 @@ test("pause dialog traps nothing and resumes with Escape", async ({ page }) => {
   await expect(dialog).toBeHidden();
   await expect(page.getByRole("application")).toBeFocused();
 });
+
+test("local match: setup form, active player and one scorecard row per player", async ({ page }) => {
+  await page.goto("/games/mini-golf-world");
+  const setup = page.getByRole("region", { name: "Jouer à plusieurs" });
+  await setup.getByText("3 joueurs").click();
+  await setup.getByLabel("Parcours").selectOption({ label: "Neon City" });
+  await setup.getByLabel("Joueur 1").fill("Léa");
+  await setup.getByLabel("Joueur 2").fill("Tom");
+  await setup.getByRole("button", { name: "Lancer la partie" }).click();
+
+  await expect(page).toHaveURL(/parcours=neon-city&mode=local/);
+  await expect(page.getByText("Trou 1/3 · Par 2")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText("Partie locale · non classée")).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Au tour de Léa" })).toBeAttached();
+  await expect(page.getByText(/Léa · Coups : 0/)).toBeVisible();
+
+  await page.getByRole("button", { name: "Pause" }).click();
+  const card = page.getByRole("dialog", { name: "Pause" }).getByRole("table", { name: "Carte de score" });
+  for (const name of ["Léa", "Tom", "Joueur 3"]) await expect(card.getByRole("rowheader", { name })).toBeVisible();
+});

@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { AvailabilityBadge } from "@/components/game/availability-badge";
 import { GameArt } from "@/components/game/game-art";
 import { Leaderboard } from "@/components/game/leaderboard";
+import { LocalMatchForm } from "@/components/game/local-match-form";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { CONTROL_LABELS, COVERS, GAMES, GENRE_LABELS, MODE_LABELS, PLAY_TRACKS, RANKED_TRACKS, getGame } from "@/content/games";
@@ -105,6 +106,16 @@ export default async function GamePage({ params }: { params: Promise<{ slug: str
                 </li>
               ))}
             </ul>
+          </section>
+        )}
+
+        {game.slug === "mini-golf-world" && (
+          <section id="a-plusieurs" aria-labelledby="local-title" className="mx-auto max-w-7xl px-5 pb-16 sm:px-8">
+            <h2 id="local-title" className="font-display text-4xl">Jouer à plusieurs</h2>
+            <p className="mt-3 max-w-2xl text-silver">
+              De 2 à 4 joueurs sur le même écran, chacun son tour : chaque joueur termine le trou avant de passer la main. Ces parties ne comptent pas pour le classement.
+            </p>
+            <LocalMatchForm />
           </section>
         )}
 

@@ -5,10 +5,11 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { createGuestSdk, createOnlineSdk } from "@nexus/game-sdk";
 import type { RunStatus } from "@nexus/shared-types";
-import type { MiniGolfError, MiniGolfHandle, MiniGolfResult, MiniGolfState, PerfSample } from "@nexus/mini-golf-world";
+import type { MiniGolfError, MiniGolfHandle, MiniGolfResult, MiniGolfState, PerfSample, PlayerStanding } from "@nexus/mini-golf-world";
 import { formatToPar, totals } from "@nexus/mini-golf-world";
 import { COURSES, getCourse } from "@nexus/mini-golf-world/courses";
 import { useAuth } from "@/components/auth/auth-provider";
+import { LOCAL_PLAYERS_KEY } from "@/components/game/local-match-form";
 import { API_BASE } from "@/lib/api";
 
 const ERRORS: Record<MiniGolfError | "crash", string> = {
@@ -24,6 +25,16 @@ const STATUS_NOTES: Record<RunStatus, string> = {
   unavailable: "Le serveur de classement est injoignable : cette partie n'a pas été enregistrée.",
 };
 
+function readLocalPlayers(): string[] {
+  try {
+    const raw: unknown = JSON.parse(sessionStorage.getItem(LOCAL_PLAYERS_KEY) ?? "null");
+    if (Array.isArray(raw) && raw.length >= 2 && raw.every((n) => typeof n === "string")) return raw.slice(0, 4);
+  } catch {
+    // Valeur corrompue : on retombe sur les noms par défaut.
+  }
+  return ["Joueur 1", "Joueur 2"];
+}
+
 export function MiniGolfPlayer() {
   const stageRef = useRef<HTMLDivElement>(null);
   const handleRef = useRef<MiniGolfHandle | null>(null);
@@ -33,12 +44,15 @@ export function MiniGolfPlayer() {
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState<MiniGolfError | "crash" | null>(null);
   const [result, setResult] = useState<MiniGolfResult | null>(null);
+  const [standings, setStandings] = useState<PlayerStanding[] | null>(null);
   const [muted, setMuted] = useState(false);
   const [showPerf, setShowPerf] = useState(false);
   const [perf, setPerf] = useState<PerfSample | null>(null);
   const [attempt, setAttempt] = useState(0);
   const helpId = useId();
-  const course = getCourse(useSearchParams().get("parcours")) ?? COURSES[0]!;
+  const params = useSearchParams();
+  const course = getCourse(params.get("parcours")) ?? COURSES[0]!;
+  const local = params.get("mode") === "local";
   const { state: auth, setProfile } = useAuth();
   const authReady = auth.status !== "loading";
   const profile = auth.status === "authenticated" ? auth.profile : null;
@@ -59,6 +73,7 @@ export function MiniGolfPlayer() {
     setProgress(0);
     setState(null);
     setResult(null);
+    setStandings(null);
 
     import("@nexus/mini-golf-world")
       .then(({ mountMiniGolf }) =>
@@ -67,10 +82,12 @@ export function MiniGolfPlayer() {
           assetBase: "/assets/mini-golf-world",
           reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches,
           courseId: course.id,
+          ...(local ? { players: readLocalPlayers() } : {}),
           onState: (s) => !disposed && setState(s),
           onProgress: (p) => !disposed && setProgress(p),
           onError: (e) => !disposed && setError(e),
           onResult: (r) => !disposed && setResult(r),
+          onMatchResult: (s) => !disposed && setStandings(s),
         }),
       )
       .then((handle) => {
@@ -88,7 +105,7 @@ export function MiniGolfPlayer() {
       handleRef.current?.dispose();
       handleRef.current = null;
     };
-  }, [attempt, authReady, online, course.id]);
+  }, [attempt, authReady, online, course.id, local]);
 
   const openPause = useCallback(() => {
     handleRef.current?.setPaused(true);
@@ -118,12 +135,14 @@ export function MiniGolfPlayer() {
 
   const restart = () => {
     setResult(null);
+    setStandings(null);
     handleRef.current?.restart();
     stageRef.current?.focus();
   };
 
   const loading = !error && (!state || state.phase === "loading");
-  const validating = !error && !result && state?.phase === "finished";
+  const validating = !error && !result && !standings && state?.phase === "finished";
+  const player = state && state.players.length > 1 ? state.players[state.currentPlayer] : null;
   const t = state ? totals(state.scorecard) : null;
 
   return (
@@ -157,13 +176,21 @@ export function MiniGolfPlayer() {
                 Trou {state.holeIndex + 1}/{state.holeCount} · Par {state.par}
               </p>
               <p className="font-display text-xl leading-tight">{state.holeName}</p>
-              <p className={`text-xs ${online ? "text-cyan" : "text-silver"}`}>{online ? "Partie classée" : "Mode invité · non classé"}</p>
+              <p className={`text-xs ${online && !local ? "text-cyan" : "text-silver"}`}>
+                {local ? "Partie locale · non classée" : online ? "Partie classée" : "Mode invité · non classé"}
+              </p>
             </div>
           )}
         </div>
         <div className="pointer-events-auto flex items-center gap-2">
           {state && state.phase !== "loading" && (
             <p className="rounded-full bg-void/70 px-4 py-2 text-sm backdrop-blur">
+              {player && (
+                <>
+                  <span aria-hidden="true" className="mr-1.5 inline-block size-2.5 rounded-full align-middle" style={{ background: player.color }} />
+                  <strong className="font-semibold">{player.name}</strong> ·{" "}
+                </>
+              )}
               Coups : <strong className="font-semibold">{state.strokes}</strong>
               {t && <span className="text-silver"> · Total {t.strokes > 0 ? formatToPar(t.toPar) : "—"}</span>}
             </p>
@@ -285,6 +312,35 @@ export function MiniGolfPlayer() {
         </div>
       )}
 
+      {standings && state && (
+        <div role="dialog" aria-modal="true" aria-labelledby="match-title" className="absolute inset-0 flex items-center justify-center overflow-y-auto bg-void/80 p-5 backdrop-blur-sm">
+          <div className="w-full max-w-lg rounded-3xl border border-line bg-coal p-7">
+            <p className="eyebrow">Partie terminée</p>
+            <h2 id="match-title" className="font-display mt-3 text-5xl">
+              {standings.filter((s) => s.rank === 1).length > 1 ? "Égalité !" : `${standings[0]!.name} gagne !`}
+            </h2>
+            <ol className="mt-5 space-y-2">
+              {standings.map((s) => (
+                <li key={s.name + s.rank} className="flex items-center gap-3 rounded-xl border border-line px-4 py-2">
+                  <span className="w-8 text-silver">{s.rank}<sup>{s.rank === 1 ? "er" : "e"}</sup></span>
+                  <span aria-hidden="true" className="size-2.5 rounded-full" style={{ background: s.color }} />
+                  <span className="flex-1 font-medium">{s.name}</span>
+                  <span>
+                    {s.strokes} coups <span className="text-silver">({formatToPar(s.toPar)})</span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+            <Scorecard state={state} />
+            <p className="mt-4 text-xs text-silver">Partie locale : elle ne compte pas pour le classement.</p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <button type="button" className="btn-primary" onClick={restart} autoFocus>Rejouer</button>
+              <Link href="/games/mini-golf-world#a-plusieurs" className="btn-ghost">Changer les joueurs</Link>
+            </div>
+          </div>
+        </div>
+      )}
+
       <dialog
         ref={pauseDialogRef}
         aria-labelledby="pause-title"
@@ -337,6 +393,7 @@ export function MiniGolfPlayer() {
 
 function Scorecard({ state }: { state: MiniGolfState }) {
   const t = totals(state.scorecard);
+  const rows = state.players.length > 1 ? state.players.map((p) => ({ label: p.name, card: p.scorecard })) : [{ label: "Coups", card: state.scorecard }];
   return (
     <table className="mt-6 w-full text-sm">
       <caption className="sr-only">Carte de score</caption>
@@ -355,11 +412,16 @@ function Scorecard({ state }: { state: MiniGolfState }) {
           {state.scorecard.map((h, i) => <td key={i} className="text-center">{h.par}</td>)}
           <td className="text-center">{state.scorecard.reduce((s, h) => s + h.par, 0)}</td>
         </tr>
-        <tr className="border-t border-line">
-          <th scope="row" className="py-1.5 text-left font-normal text-silver">Coups</th>
-          {state.scorecard.map((h, i) => <td key={i} className="text-center font-medium">{h.strokes ?? "—"}</td>)}
-          <td className="text-center font-medium">{t.strokes || "—"}</td>
-        </tr>
+        {rows.map((r, k) => {
+          const total = k === 0 && rows.length === 1 ? t : totals(r.card);
+          return (
+            <tr key={k} className="border-t border-line">
+              <th scope="row" className="max-w-28 truncate py-1.5 text-left font-normal text-silver">{r.label}</th>
+              {r.card.map((h, i) => <td key={i} className="text-center font-medium">{h.strokes ?? "—"}</td>)}
+              <td className="text-center font-medium">{total.strokes || "—"}</td>
+            </tr>
+          );
+        })}
       </tbody>
     </table>
   );
