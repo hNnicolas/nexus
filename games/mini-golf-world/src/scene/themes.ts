@@ -17,6 +17,8 @@ export interface DecorSpec {
   shadow?: boolean;
   /** Aligné le long du rivage (voitures garées) plutôt qu'orienté au hasard. */
   tangent?: boolean;
+  /** Lueur propre (cristaux) : teinte émissive appliquée à tout le modèle. */
+  emissive?: string;
   /** Matériau des ampoules, rendu lumineux. */
   lampMaterial?: string;
 }
@@ -69,6 +71,9 @@ export const THEMES: Record<ThemeId, Theme> = {
       { file: "vegetation/flower_gazania.glb", count: 8, scale: [0.9, 1.2], ring: [2, -2.5] },
       { file: "vegetation/coconut_palm.glb", count: 6, size: [5, 7], ring: [10, -0.6], margin: 3, shadow: true },
       { file: "props/lighthouse_low_poly.glb", count: 1, size: [9, 9], ring: [13, -0.4], margin: 4 },
+      { file: "vegetation/tropical_plant.glb", count: 12, size: [1.2, 2], ring: [3, -1.5] },
+      { file: "props/boat_lowpoly.glb", count: 2, size: [2.6, 3], ring: [12, 0.5], margin: 2, tangent: true },
+      { file: "props/low_poly_treasure_chest.glb", count: 2, size: [0.7, 0.9], ring: [6, -1.5], margin: 1.2 },
     ],
     bench: true,
     exposure: 1.05,
@@ -92,6 +97,7 @@ export const THEMES: Record<ThemeId, Theme> = {
       { file: "vegetation/shrub_03.glb", count: 12, size: [0.5, 0.9], ring: [3, -2] },
       { file: "vegetation/fern_02.glb", count: 16, scale: [0.8, 1.3], ring: [2, -1.5] },
       { file: "props/dry_branches_medium_01.glb", count: 6, size: [0.6, 1.1], ring: [3, -1.5] },
+      { file: "props/crystal_rudolfs.glb", count: 8, size: [0.8, 1.6], ring: [4, -1.5], margin: 1.2, emissive: "#3aa8ff" },
       { file: "vegetation/pine_tree_evolveduk.glb", count: 16, size: [5.5, 8], ring: [7.5, -0.8], margin: 3, shadow: true },
     ],
     bench: false,
