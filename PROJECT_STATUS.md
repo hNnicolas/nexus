@@ -33,7 +33,9 @@ Next.js 16.5 (App Router, Turbopack), React 19.3, TypeScript 6.0 strict, Tailwin
   - rate limit partagé en PostgreSQL (clés HMAC) ;
   - cron de purge quotidien ;
   - migrations appliquées au build de production.
-- **Tests** : 39 tests unitaires et d'intégration (dont 11 sur l'API contre un vrai PostgreSQL : rejeu, score falsifié, budget de temps, partie d'un autre joueur, idempotence de l'XP, égalités, rate limit) et 12 tests E2E. L'un d'eux joue une partie complète dans Chromium avec un compte : la preuve produite par le navigateur est validée par le serveur, puis le score apparaît au classement.
+- **Paramètres du compte** : changement de pseudo (le classement suit), changement de mot de passe (qui ferme les autres sessions), déconnexion des autres appareils.
+- **Déploiement continu** : le dépôt GitHub est connecté à Vercel. Un merge sur `main` déploie la production ; chaque PR a une preview, sans base de données, donc API indisponible en preview.
+- **Tests** : 42 tests unitaires et d'intégration (dont 11 sur l'API contre un vrai PostgreSQL : rejeu, score falsifié, budget de temps, partie d'un autre joueur, idempotence de l'XP, égalités, rate limit) et 13 tests E2E. L'un d'eux joue une partie complète dans Chromium avec un compte : la preuve produite par le navigateur est validée par le serveur, puis le score apparaît au classement.
 
 ## Problèmes rencontrés
 
@@ -54,8 +56,8 @@ Next.js 16.5 (App Router, Turbopack), React 19.3, TypeScript 6.0 strict, Tailwin
 
 ## Restant à faire (ordre proposé)
 
-1. **Après la mise en ligne** : connecter le dépôt GitHub à Vercel pour déployer à chaque merge sur `main`, et vérifier le premier passage du cron dans les logs Vercel.
-2. **Compte** : e-mails (vérification, mot de passe oublié), modification de l'e-mail et du pseudo, mentions légales.
+1. **Après la mise en ligne** : vérifier le premier passage du cron dans les logs Vercel ; envisager une branche Neon par preview.
+2. **Compte** : e-mails (vérification, mot de passe oublié, changement d'adresse) une fois un fournisseur choisi (Resend, Brevo…), puis mentions légales.
 3. **Hub 3D** : cité flottante, quartiers, portails, chargement à la demande.
 4. **Mini Golf World** : thèmes supplémentaires (Fantasy Forest, Neon City…), plus de trous, puis le multijoueur.
 5. **Kart Universe**, puis **Party Rush** (Colyseus, avec Redis), **Dungeon Zero** et **NeoCity**.
