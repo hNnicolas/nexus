@@ -9,10 +9,14 @@ export interface ApiError {
   details?: Record<string, string[] | undefined>;
 }
 
-export async function apiPost<T>(path: string, body?: unknown): Promise<{ ok: true; data: T } | { ok: false; status: number; error: ApiError }> {
+export type ApiResult<T> = { ok: true; data: T } | { ok: false; status: number; error: ApiError };
+
+export const apiPost = <T>(path: string, body?: unknown) => apiRequest<T>("POST", path, body);
+
+export async function apiRequest<T>(method: "POST" | "DELETE", path: string, body?: unknown): Promise<ApiResult<T>> {
   try {
     const res = await fetch(`${API_BASE}${path}`, {
-      method: "POST",
+      method,
       credentials: "same-origin",
       headers: body === undefined ? {} : { "content-type": "application/json" },
       body: body === undefined ? null : JSON.stringify(body),

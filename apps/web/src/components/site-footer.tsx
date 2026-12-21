@@ -12,6 +12,7 @@ export function SiteFooter() {
           <ul className="flex gap-6">
             <li><Link href="/games" className="hover:text-ivory">Catalogue</Link></li>
             <li><Link href="/games/mini-golf-world" className="hover:text-ivory">Mini Golf World</Link></li>
+            <li><Link href="/privacy" className="hover:text-ivory">Confidentialité</Link></li>
           </ul>
         </nav>
         <p>

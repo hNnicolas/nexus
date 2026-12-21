@@ -102,6 +102,14 @@ export function AuthForm({ mode }: { mode: Mode }) {
       <button type="submit" className="btn-primary w-full disabled:opacity-60" disabled={pending}>
         {pending ? (register ? "Création du compte…" : "Connexion…") : register ? "Créer mon compte" : "Se connecter"}
       </button>
+      {register && (
+        <p className="text-xs text-silver">
+          Votre adresse e-mail sert uniquement à vous connecter ; votre pseudo est public.{" "}
+          <Link href="/privacy" className="text-ivory underline underline-offset-4 hover:text-cyan">
+            Confidentialité
+          </Link>
+        </p>
+      )}
       <p className="text-center text-sm text-silver">
         {register ? "Déjà un compte ? " : "Pas encore de compte ? "}
         <Link

@@ -58,3 +58,38 @@ test("guests see that their round is not ranked", async ({ page }) => {
   await page.goto("/games/mini-golf-world/play");
   await expect(page.getByText("Mode invité · non classé")).toBeVisible({ timeout: 60_000 });
 });
+
+test("account page exports data and deletes the account after password confirmation", async ({ page }) => {
+  const name = `Del${Date.now().toString(36)}`;
+  await page.goto("/register?next=/account");
+  await page.getByLabel("Pseudo").fill(name);
+  await page.getByLabel("Adresse e-mail").fill(`${name.toLowerCase()}@example.com`);
+  await page.getByLabel("Mot de passe").fill(password);
+  await page.getByRole("button", { name: "Créer mon compte" }).click();
+
+  await expect(page).toHaveURL(/\/account$/);
+  await expect(page.getByRole("heading", { name, level: 2 })).toBeVisible();
+  await expect(page.getByText("Aucune partie classée pour l'instant.")).toBeVisible();
+  await expect(page.getByRole("link", { name: /Mon compte/ })).toHaveAttribute("aria-current", "page");
+
+  const download = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Télécharger mes données (JSON)" }).click();
+  expect((await download).suggestedFilename()).toBe("nexus-mes-donnees.json");
+
+  await page.getByRole("button", { name: "Supprimer mon compte" }).click();
+  const dialog = page.getByRole("dialog", { name: "Supprimer votre compte ?" });
+  await expect(dialog.getByLabel("Confirmez avec votre mot de passe")).toBeFocused();
+  await dialog.getByLabel("Confirmez avec votre mot de passe").fill("wrong password");
+  await dialog.getByRole("button", { name: "Supprimer définitivement" }).click();
+  await expect(dialog.getByRole("alert")).toHaveText("Mot de passe incorrect.");
+  await dialog.getByLabel("Confirmez avec votre mot de passe").fill(password);
+  await dialog.getByRole("button", { name: "Supprimer définitivement" }).click();
+
+  await expect(page.getByText("Votre compte a été supprimé.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Se connecter" })).toBeVisible();
+});
+
+test("account page sends guests to the login page", async ({ page }) => {
+  await page.goto("/account");
+  await expect(page).toHaveURL(/\/login\?next=%2Faccount|\/login\?next=\/account/);
+});

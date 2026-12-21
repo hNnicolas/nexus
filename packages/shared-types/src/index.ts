@@ -84,3 +84,14 @@ export interface LeaderboardEntry {
   score: number;
   achievedAt: string;
 }
+
+export interface RunSummary {
+  id: string;
+  game: GameSlug;
+  track: string;
+  status: "verified" | "rejected";
+  score: number | null;
+  personalBest: boolean | null;
+  xpGained: number | null;
+  finishedAt: string | null;
+}

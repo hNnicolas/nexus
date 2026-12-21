@@ -24,7 +24,8 @@ Next.js 16.5 (App Router, Turbopack), React 19.3, TypeScript 6.0 strict, Tailwin
 - **Simulation déterministe** : la logique de Mini Golf World est sortie du rendu (`simulation.ts`). Elle est pilotée par ticks, sans trigonométrie de `Math` sur le chemin simulé, et chaque tir est journalisé pour le rejeu.
 - **SDK 0.2** : `runs.start` / `runs.finish` avec preuve ; SDK invité inchangé côté joueur, SDK en ligne.
 - **Site** : pages Connexion et Créer un compte (erreurs par champ, résumé focalisé, états d'envoi), menu de compte, mention « Partie classée » ou « Mode invité » dans le HUD, état « validation en cours », message par statut de résultat, classement sur la fiche du jeu (chargement, erreur avec réessai, vide). Relais `/api` vers l'API.
-- **Tests** : 33 tests unitaires et d'intégration (dont 11 sur l'API contre un vrai PostgreSQL : rejeu, score falsifié, budget de temps, partie d'un autre joueur, idempotence de l'XP, égalités, rate limit) et 10 tests E2E. L'un d'eux joue une partie complète dans Chromium avec un compte : la preuve produite par le navigateur est validée par le serveur, puis le score apparaît au classement.
+- **Compte et RGPD** : page Mon compte (niveau et progression, historique des parties classées, export JSON de toutes les données, suppression définitive confirmée par mot de passe), politique de confidentialité, purge horaire des parties abandonnées depuis plus de 24 h, aucune adresse IP dans les journaux de l'API.
+- **Tests** : 37 tests unitaires et d'intégration (dont 11 sur l'API contre un vrai PostgreSQL : rejeu, score falsifié, budget de temps, partie d'un autre joueur, idempotence de l'XP, égalités, rate limit) et 12 tests E2E. L'un d'eux joue une partie complète dans Chromium avec un compte : la preuve produite par le navigateur est validée par le serveur, puis le score apparaît au classement.
 
 ## Problèmes rencontrés
 
@@ -39,15 +40,14 @@ Next.js 16.5 (App Router, Turbopack), React 19.3, TypeScript 6.0 strict, Tailwin
 ## Points ouverts (backend)
 
 - **Déterminisme inter-navigateurs non vérifié** : le rejeu est validé avec Chromium (V8 des deux côtés). Rapier déterministe et `dmath` visent Firefox et Safari, mais Playwright n'a pas ces navigateurs ici. À faire : `npx playwright install firefox webkit`, puis lancer le test de partie classée sur les trois moteurs.
-- **Obligations RGPD** : suppression de compte, export des données et politique de confidentialité manquent encore. Ils sont nécessaires avant toute ouverture publique.
+- **Identité de l'éditeur** : la politique de confidentialité ne nomme pas encore de responsable du traitement ni d'adresse de contact. Il faut les ajouter, avec les mentions légales, avant toute ouverture publique. Il n'y a pas encore de rectification de l'e-mail ou du pseudo en libre-service.
 - Pas de vérification d'e-mail ni de réinitialisation du mot de passe : il faut un fournisseur d'e-mails.
-- Les parties `OPEN` jamais terminées restent en base : prévoir une purge périodique.
 - Un bot qui calcule ses tirs passe la validation (le rejeu prouve qu'une partie est possible, pas qu'elle est humaine).
 
 ## Restant à faire (ordre proposé)
 
 1. **Hébergement** : choisir où héberger le site (Vercel ?), l'API (Fly.io, Railway, Scaleway…) et PostgreSQL (Neon ? Docker en local reste compatible via `DATABASE_URL`). Configurer `TRUST_PROXY`/`trustProxy` selon le proxy de production.
-2. **Compte** : suppression, export, e-mails (vérification, mot de passe oublié), page profil avec historique des parties.
+2. **Compte** : e-mails (vérification, mot de passe oublié), modification de l'e-mail et du pseudo, mentions légales.
 3. **Hub 3D** : cité flottante, quartiers, portails, chargement à la demande.
 4. **Mini Golf World** : thèmes supplémentaires (Fantasy Forest, Neon City…), plus de trous, puis le multijoueur.
 5. **Kart Universe**, puis **Party Rush** (Colyseus, avec Redis), **Dungeon Zero** et **NeoCity**.

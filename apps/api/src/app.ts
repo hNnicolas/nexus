@@ -1,6 +1,7 @@
 import cookie from "@fastify/cookie";
 import rateLimit from "@fastify/rate-limit";
 import Fastify, { type FastifyServerOptions } from "fastify";
+import { accountRoutes } from "./account/routes";
 import { authRoutes } from "./auth/routes";
 import { SESSION_COOKIE, resolveSession } from "./auth/sessions";
 import type { Db } from "./db";
@@ -73,6 +74,7 @@ export async function buildApp(ctx: AppContext, options: FastifyServerOptions = 
   });
 
   authRoutes(app, ctx);
+  accountRoutes(app, ctx);
   runRoutes(app, ctx);
   leaderboardRoutes(app, ctx);
   return app;

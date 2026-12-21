@@ -26,9 +26,15 @@ export function AccountMenu() {
   const { profile } = state;
   return (
     <div className="flex items-center gap-3 text-sm">
-      <p className="hidden text-silver sm:block">
-        <span className="text-ivory">{profile.displayName}</span> · niveau {profile.level}
-      </p>
+      <Link
+        href="/account"
+        aria-current={pathname === "/account" ? "page" : undefined}
+        className="rounded-full px-2 py-2 text-silver transition hover:text-ivory"
+      >
+        <span className="sr-only">Mon compte : </span>
+        <span className="text-ivory">{profile.displayName}</span>
+        <span className="hidden sm:inline"> · niveau {profile.level}</span>
+      </Link>
       <button
         type="button"
         disabled={pending}
