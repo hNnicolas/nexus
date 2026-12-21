@@ -35,6 +35,65 @@ async function playerWithRound() {
   return { cookie, score: round.score };
 }
 
+async function login(email = "ada@example.com", pass = password) {
+  const res = await app.inject({ method: "POST", url: "/auth/login", headers: json, payload: { email, password: pass } });
+  return res.statusCode === 200 ? sessionCookie(res) : null;
+}
+
+const me = async (cookie: string) => (await app.inject({ method: "GET", url: "/auth/me", headers: { cookie } })).json().profile;
+
+describe("account settings", () => {
+  it("renames the player, refusing a pseudo taken in another case", async () => {
+    const { cookie } = await playerWithRound();
+    await app.inject({ method: "POST", url: "/auth/register", headers: json, payload: { email: "bob@example.com", password, displayName: "Bob" } });
+
+    const taken = await app.inject({ method: "PATCH", url: "/me", headers: { ...json, cookie }, payload: { displayName: "BOB" } });
+    expect(taken.statusCode).toBe(409);
+    expect(taken.json().details).toHaveProperty("displayName");
+
+    const ok = await app.inject({ method: "PATCH", url: "/me", headers: { ...json, cookie }, payload: { displayName: "  Ada Lovelace " } });
+    expect(ok.json().profile.displayName).toBe("Ada Lovelace");
+    const board = (await app.inject({ method: "GET", url: "/leaderboards/mini-golf-world/tropical-island" })).json();
+    expect(board.entries[0].displayName).toBe("Ada Lovelace");
+  });
+
+  it("changes the password and closes every other session", async () => {
+    const { cookie } = await playerWithRound();
+    const other = (await login())!;
+    const wrong = await app.inject({
+      method: "POST",
+      url: "/me/password",
+      headers: { ...json, cookie },
+      payload: { currentPassword: "nope", newPassword: "a brand new passphrase" },
+    });
+    expect(wrong.statusCode).toBe(403);
+    expect(wrong.json().details).toHaveProperty("currentPassword");
+
+    const ok = await app.inject({
+      method: "POST",
+      url: "/me/password",
+      headers: { ...json, cookie },
+      payload: { currentPassword: password, newPassword: "a brand new passphrase" },
+    });
+    expect(ok.statusCode).toBe(204);
+    expect(await me(cookie)).toMatchObject({ displayName: "Ada" });
+    expect(await me(other)).toBeNull();
+    expect(await login()).toBeNull();
+    expect(await login("ada@example.com", "a brand new passphrase")).not.toBeNull();
+  });
+
+  it("signs out other devices only", async () => {
+    const { cookie } = await playerWithRound();
+    const a = (await login())!;
+    const b = (await login())!;
+    const res = await app.inject({ method: "POST", url: "/me/sessions/revoke-others", headers: { ...json, cookie } });
+    expect(res.json()).toEqual({ revoked: 2 });
+    expect(await me(cookie)).not.toBeNull();
+    expect(await me(a)).toBeNull();
+    expect(await me(b)).toBeNull();
+  });
+});
+
 describe("account", () => {
   it("lists finished runs, newest first, and hides open ones", async () => {
     const { cookie, score } = await playerWithRound();

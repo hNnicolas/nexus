@@ -17,6 +17,7 @@ import { runRoutes } from "./runs/routes";
 declare module "fastify" {
   interface FastifyRequest {
     user: User | null;
+    sessionId: string | null;
   }
 }
 
@@ -57,6 +58,7 @@ export async function buildApp(ctx: AppContext, options: FastifyServerOptions = 
       : { store: createPgRateLimitStore(ctx.db, ctx.env.RATE_LIMIT_SECRET) as never }),
   });
   app.decorateRequest("user", null);
+  app.decorateRequest("sessionId", null);
 
   app.addHook("onRequest", async (req) => {
     // SameSite=Lax couvre déjà les POST intersites ; l'origine est vérifiée en plus quand le navigateur la fournit.
@@ -66,6 +68,7 @@ export async function buildApp(ctx: AppContext, options: FastifyServerOptions = 
     }
     const session = await resolveSession(ctx.db, req.cookies[SESSION_COOKIE]);
     req.user = session?.user ?? null;
+    req.sessionId = session?.id ?? null;
   });
 
   app.setErrorHandler((err, req, reply) => {

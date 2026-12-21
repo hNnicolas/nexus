@@ -10,7 +10,7 @@ export type ApiResult<T> = { ok: true; data: T } | { ok: false; status: number; 
 
 export const apiPost = <T>(path: string, body?: unknown) => apiRequest<T>("POST", path, body);
 
-export async function apiRequest<T>(method: "POST" | "DELETE", path: string, body?: unknown): Promise<ApiResult<T>> {
+export async function apiRequest<T>(method: "POST" | "PATCH" | "DELETE", path: string, body?: unknown): Promise<ApiResult<T>> {
   try {
     const res = await fetch(`${API_BASE}${path}`, {
       method,

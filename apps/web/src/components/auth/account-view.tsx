@@ -7,6 +7,7 @@ import { xpForLevel } from "@nexus/game-sdk";
 import type { PlayerProfile, RunSummary } from "@nexus/shared-types";
 import { GAMES, RANKED_TRACKS } from "@/content/games";
 import { API_BASE, apiRequest } from "@/lib/api";
+import { AccountSettings } from "./account-settings";
 import { useAuth } from "./auth-provider";
 
 const dateFormat = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" });
@@ -46,6 +47,7 @@ export function AccountView() {
     <div className="mt-10 space-y-8">
       <ProfileCard profile={state.profile} />
       <History />
+      <AccountSettings profile={state.profile} />
       <DataSection
         onDeleted={() => {
           setDeleted(true);

@@ -5,19 +5,11 @@ import { HttpError, parse } from "../http/errors";
 import type { AppContext } from "../app";
 import { hashPassword, verifyPassword } from "./password";
 import { toProfile } from "./profile";
+import { DISPLAY_NAME_TAKEN, displayNameSchema, emailSchema, passwordSchema } from "./schemas";
 import { SESSION_COOKIE, createSession, revokeSession } from "./sessions";
 
-const email = z.email("Adresse e-mail invalide.").max(254).transform((v) => v.trim().toLowerCase());
-const password = z.string().min(10, "10 caractères minimum.").max(128);
-const displayName = z
-  .string()
-  .trim()
-  .min(3, "3 caractères minimum.")
-  .max(24, "24 caractères maximum.")
-  .regex(/^[\p{L}\p{N}][\p{L}\p{N} _-]*$/u, "Lettres, chiffres, espaces, - et _ uniquement.");
-
-const registerBody = z.object({ email, password, displayName });
-const loginBody = z.object({ email, password: z.string().min(1).max(128) });
+const registerBody = z.object({ email: emailSchema, password: passwordSchema, displayName: displayNameSchema });
+const loginBody = z.object({ email: emailSchema, password: z.string().min(1).max(128) });
 
 export function authRoutes(app: FastifyInstance, ctx: AppContext) {
   const { db, env } = ctx;
@@ -49,7 +41,7 @@ export function authRoutes(app: FastifyInstance, ctx: AppContext) {
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
         const target = JSON.stringify(err.meta ?? {});
         const field = target.includes("email") ? "email" : "displayName";
-        const message = field === "email" ? "Un compte existe déjà avec cette adresse." : "Ce pseudo est déjà pris.";
+        const message = field === "email" ? "Un compte existe déjà avec cette adresse." : DISPLAY_NAME_TAKEN;
         throw new HttpError(409, "taken", message, { [field]: [message] });
       }
       throw err;

@@ -93,3 +93,36 @@ test("account page sends guests to the login page", async ({ page }) => {
   await page.goto("/account");
   await expect(page).toHaveURL(/\/login\?next=%2Faccount|\/login\?next=\/account/);
 });
+
+test("account settings rename the player and change the password", async ({ page }) => {
+  const name = `Set${Date.now().toString(36)}`;
+  const email = `${name.toLowerCase()}@example.com`;
+  await page.goto("/register?next=/account");
+  await page.getByLabel("Pseudo").fill(name);
+  await page.getByLabel("Adresse e-mail").fill(email);
+  await page.getByLabel("Mot de passe").fill(password);
+  await page.getByRole("button", { name: "Créer mon compte" }).click();
+  await expect(page).toHaveURL(/\/account$/);
+
+  await page.getByLabel("Pseudo affiché au classement").fill(`${name}x`);
+  await page.getByRole("button", { name: "Changer de pseudo" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Pseudo mis à jour." })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Mon compte/ })).toContainText(`${name}x`);
+
+  await page.getByLabel("Mot de passe actuel").fill("not my password");
+  await page.getByLabel("Nouveau mot de passe").fill("another strong passphrase");
+  await page.getByRole("button", { name: "Changer de mot de passe" }).click();
+  await expect(page.getByText("Mot de passe incorrect.")).toBeVisible();
+  await expect(page.getByLabel("Mot de passe actuel")).toHaveAttribute("aria-invalid", "true");
+
+  await page.getByLabel("Mot de passe actuel").fill(password);
+  await page.getByRole("button", { name: "Changer de mot de passe" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Mot de passe changé." })).toBeVisible();
+
+  await page.getByRole("button", { name: "Se déconnecter" }).click();
+  await page.goto("/login");
+  await page.getByLabel("Adresse e-mail").fill(email);
+  await page.getByLabel("Mot de passe").fill("another strong passphrase");
+  await page.getByRole("button", { name: "Se connecter" }).click();
+  await expect(page).toHaveURL(/\/games$/);
+});
