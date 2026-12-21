@@ -36,6 +36,8 @@ export type RoomErrorCode = "not-found" | "full" | "started" | "invalid" | "not-
 export type ServerMessage =
   | { type: "welcome"; seat: number; token: string; room: RoomInfo; log: LogEntry[] }
   | { type: "room"; room: RoomInfo }
+  /** Nouveau siège après le départ d'un joueur de la salle d'attente. */
+  | { type: "seat"; seat: number }
   | { type: "entry"; index: number; entry: LogEntry }
   | { type: "error"; code: RoomErrorCode };
 

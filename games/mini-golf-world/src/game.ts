@@ -6,6 +6,8 @@ import { COURSES, getCourse, holeBounds, type HoleDef } from "./course";
 import { createInput } from "./input";
 import { PHYSICS_STEP, SIM_HZ, loadRapier, spinnerAngle } from "./physics";
 import { BALL_RADIUS, PENALTY_STROKES, scoreLabel, shotSpeed, totals, type HoleScore } from "./rules";
+import type { LogEntry } from "@nexus/shared-types";
+import { createLockstep, type Lockstep, type OutgoingShot } from "./lockstep";
 import { createMatch, type MatchEvent, type MiniGolfMatch } from "./match";
 import type { MiniGolfSimulation, SimPhase } from "./simulation";
 import { buildCourseVisual } from "./scene/course-mesh";
@@ -37,6 +39,10 @@ export interface MiniGolfState {
   phase: GamePhase;
   /** Index du joueur dont c'est le tour ; toujours 0 en solo. */
   currentPlayer: number;
+  /** Siège de ce navigateur en ligne ; null quand tous les joueurs sont sur cet appareil. */
+  localSeat: number | null;
+  /** En ligne : le joueur actif est distant et n'a pas encore joué. */
+  waiting: boolean;
   players: PlayerState[];
   courseName: string;
   holeIndex: number;
@@ -78,6 +84,13 @@ export interface PerfSample {
 
 export type MiniGolfError = "webgl" | "assets";
 
+export interface OnlineOptions {
+  seat: number;
+  /** Journal de la salle : reçoit d'abord les entrées déjà connues, puis chaque nouvelle. */
+  onEntry(fn: (entry: LogEntry) => void): () => void;
+  send(shot: OutgoingShot): void;
+}
+
 export interface MountOptions {
   sdk: NexusGameSDK;
   /** URL de base des assets, ex. "/assets/mini-golf-world". */
@@ -87,6 +100,8 @@ export interface MountOptions {
   courseId?: string | null;
   /** Noms des joueurs d'une partie locale à tour de rôle (2 à 4) ; absent ou un seul nom : partie solo classée. */
   players?: readonly string[];
+  /** Partie en ligne : les coups des autres joueurs arrivent par le journal de la salle. */
+  online?: OnlineOptions;
   onState(state: MiniGolfState): void;
   onProgress(fraction: number): void;
   onError(error: MiniGolfError): void;
@@ -216,9 +231,22 @@ export async function mountMiniGolf(container: HTMLElement, opts: MountOptions):
   const audio = createAudio();
   const names = opts.players && opts.players.length > 1 ? opts.players.slice(0, 4) : ["Vous"];
   const multiplayer = names.length > 1;
-  const newMatch = () => createMatch(R, COURSE, names.length, { reducedMotion: opts.reducedMotion });
+  const online = opts.online ?? null;
+  // En ligne, tous les clients doivent compter les mêmes ticks : l'intro de chaque trou n'est pas raccourcie.
+  const newMatch = () => createMatch(R, COURSE, names.length, { reducedMotion: online ? false : opts.reducedMotion });
   let match: MiniGolfMatch = newMatch();
   let sim: MiniGolfSimulation = match.sim;
+  const lockstep: Lockstep | null = online ? createLockstep(match, online.seat) : null;
+  let received = 0;
+  const unsubscribe = online
+    ? online.onEntry((e) => {
+        received++;
+        lockstep!.push(e);
+      })
+    : () => {};
+  const backlog = received;
+  const myTurn = () => !online || match.active === online.seat;
+  let silent = false;
   let ticket: Promise<RunTicket> = Promise.resolve({ id: null });
 
   // --- État de présentation ---
@@ -243,6 +271,8 @@ export async function mountMiniGolf(container: HTMLElement, opts: MountOptions):
     const state: MiniGolfState = {
       phase: ready ? sim.phase : "loading",
       currentPlayer: ready ? match.active : 0,
+      localSeat: online ? online.seat : null,
+      waiting: lockstep?.waiting ?? false,
       players: names.map((name, i) => ({
         name,
         color: PLAYER_COLORS[i]!,
@@ -321,24 +351,26 @@ export async function mountMiniGolf(container: HTMLElement, opts: MountOptions):
         break;
       }
       case "shot":
-        audio.hit(input.power);
+        if (!silent) audio.hit(myTurn() ? input.power : 0.6);
         overview = false;
         input.reset();
         event = null;
         break;
       case "bounce":
-        audio.bounce(Math.min(1, e.speed / 6));
+        if (!silent) audio.bounce(Math.min(1, e.speed / 6));
         break;
       case "sunk": {
         sinkTarget.copy(toVec(sim.cup()));
-        audio.cup();
-        spawnConfetti(sinkTarget);
+        if (!silent) {
+          audio.cup();
+          spawnConfetti(sinkTarget);
+        }
         const label = scoreLabel(e.strokes, h.par);
         announce("sunk", label, `${label} en ${e.strokes} coup${e.strokes > 1 ? "s" : ""}.`);
         break;
       }
       case "out":
-        audio.splash();
+        if (!silent) audio.splash();
         input.reset();
         announce("out", "Hors piste", `Hors piste : +${PENALTY_STROKES} coup de pénalité. La balle revient à sa dernière position.`);
         break;
@@ -421,7 +453,14 @@ export async function mountMiniGolf(container: HTMLElement, opts: MountOptions):
 
   const shoot = () => {
     const s = shotSpeed(input.power);
-    if (match.shoot(Math.sin(aim) * s, Math.cos(aim) * s)) drainEvents();
+    const vx = Math.sin(aim) * s;
+    const vz = Math.cos(aim) * s;
+    if (lockstep) {
+      const shot = lockstep.shoot(vx, vz);
+      if (!shot) return;
+      online!.send(shot);
+      drainEvents();
+    } else if (match.shoot(vx, vz)) drainEvents();
   };
 
   // --- Boucle ---
@@ -455,7 +494,7 @@ export async function mountMiniGolf(container: HTMLElement, opts: MountOptions):
     input.update(dt);
 
     if (input.consumeOverviewToggle()) overview = !overview;
-    if (sim.phase === "aiming") {
+    if (sim.phase === "aiming" && myTurn()) {
       aim += input.consumeAimDelta();
       if (input.consumeShot()) shoot();
     } else {
@@ -464,11 +503,19 @@ export async function mountMiniGolf(container: HTMLElement, opts: MountOptions):
     }
 
     acc += dt;
-    while (acc >= PHYSICS_STEP) {
-      match.step();
+    if (lockstep) {
+      const steps = Math.floor(acc / PHYSICS_STEP);
+      acc -= steps * PHYSICS_STEP;
+      // Le rattrapage d'une longue visée distante est étalé sur quelques images.
+      silent = lockstep.advance(steps, SIM_HZ * 5) > steps + SIM_HZ;
       drainEvents();
-      acc -= PHYSICS_STEP;
-    }
+      silent = false;
+    } else
+      while (acc >= PHYSICS_STEP) {
+        match.step();
+        drainEvents();
+        acc -= PHYSICS_STEP;
+      }
 
     if (sim.phase === "sunk") {
       const k = Math.min(1, sim.phaseTicks / SIM_HZ / 0.35);
@@ -488,7 +535,7 @@ export async function mountMiniGolf(container: HTMLElement, opts: MountOptions):
       mesh?.rotation.set(0, spinnerAngle(s.piece, sim.tick), 0);
     }
 
-    arrow.visible = sim.phase === "aiming" && !overview;
+    arrow.visible = sim.phase === "aiming" && !overview && myTurn();
     if (arrow.visible) {
       arrow.position.set(ballMesh.position.x, ballMesh.position.y - BALL_RADIUS + 0.012, ballMesh.position.z);
       arrow.rotation.y = aim;
@@ -534,12 +581,21 @@ export async function mountMiniGolf(container: HTMLElement, opts: MountOptions):
   }
   ready = true;
   startRound();
+  if (lockstep && backlog > 0) {
+    // Reconnexion : rejoue tout le journal connu sans son ni confettis.
+    silent = true;
+    lockstep.advance(Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER, true);
+    drainEvents();
+    silent = false;
+    snapCamera = true;
+  }
   drainEvents();
   last = performance.now();
   raf = requestAnimationFrame(frame);
 
   return {
     restart() {
+      if (online) return;
       match.dispose();
       match = newMatch();
       sim = match.sim;
@@ -563,6 +619,7 @@ export async function mountMiniGolf(container: HTMLElement, opts: MountOptions):
     dispose() {
       cancelAnimationFrame(raf);
       ro.disconnect();
+      unsubscribe();
       input.dispose();
       audio.dispose();
       match.dispose();

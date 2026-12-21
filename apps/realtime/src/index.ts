@@ -94,6 +94,12 @@ export class GolfRoom extends DurableObject<Env> {
     for (const e of effects) {
       if (e.kind === "bind" && ws) ws.serializeAttachment({ token: e.token } satisfies Attachment);
       else if (e.kind === "reply" && ws) send(ws, e.message);
+      else if (e.kind === "reseat")
+        for (const other of this.ctx.getWebSockets()) {
+          const token = (other.deserializeAttachment() as Attachment | null)?.token;
+          const seat = this.room?.players.findIndex((p) => p.token === token) ?? -1;
+          if (seat >= 0) send(other, { type: "seat", seat });
+        }
       else if (e.kind === "broadcast")
         for (const other of this.ctx.getWebSockets()) if (other.deserializeAttachment()) send(other, e.message);
     }

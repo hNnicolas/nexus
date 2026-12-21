@@ -69,7 +69,7 @@ describe("room", () => {
     const room = createRoom("ABCDE", "coral-reef", 0);
     const a = bound(join(room, "A"))!;
     join(room, "B");
-    disconnect(room, a, 10);
+    expect(disconnect(room, a, 10)[0]).toEqual({ kind: "reseat" });
     expect(room.players.map((p) => [p.seat, p.name])).toEqual([[0, "B"]]);
   });
 

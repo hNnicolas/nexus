@@ -116,6 +116,12 @@ export default async function GamePage({ params }: { params: Promise<{ slug: str
               De 2 à 4 joueurs sur le même écran, chacun son tour : chaque joueur termine le trou avant de passer la main. Ces parties ne comptent pas pour le classement.
             </p>
             <LocalMatchForm />
+            <p className="mt-6 text-silver">
+              Chacun sur son appareil ?{" "}
+              <Link href="/games/mini-golf-world/en-ligne" className="text-ivory underline underline-offset-4">
+                Jouer en ligne
+              </Link>
+            </p>
           </section>
         )}
 

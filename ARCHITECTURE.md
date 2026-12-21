@@ -6,6 +6,7 @@
 |---|---|---|
 | Site | `apps/web` | Pages, catalogue, lanceur, HUD accessible, comptes. Aucun calcul de jeu. Relaie `/api/*` vers l'API. |
 | API | `apps/api` | Comptes, sessions, ouverture et validation des parties classées, classements. |
+| Temps réel | `apps/realtime` | Salles en ligne sur Cloudflare Workers + Durable Objects : sièges, ordre et diffusion des coups. |
 | Jeu | `games/<slug>` | Simulation, rendu, entrées. Exporte `mount(container, options)` et ne dépend pas de React. |
 | SDK | `packages/game-sdk` | Contrat entre un jeu et la plateforme. |
 | Types | `packages/shared-types` | Manifestes de jeux, profils, scores. |
@@ -75,7 +76,14 @@ prisma/schema.prisma     users, sessions, runs
 - **Mode invité** : profil et records en `localStorage`, explicitement non validés côté serveur. Ils ne doivent jamais alimenter un classement public.
 - Zustand, TanStack Query, React Hook Form et Motion ne sont pas installés côté site : aucun écran n'en a encore besoin. Zod valide les entrées de l'API.
 - **Fastify plutôt que NestJS** (prévu initialement) : l'injection de dépendances de Nest repose sur `emitDecoratorMetadata`, que ni tsx ni esbuild ne produisent, alors que les paquets du monorepo sont livrés en TypeScript source. Fastify se bundle avec esbuild et reste suffisant pour une API de cette taille. À réévaluer si l'API grossit fortement.
-- **Pas de Redis pour l'instant** : sessions et compteurs de rate limit sont dans PostgreSQL, avec une requête par appel limité. Redis deviendra utile pour le multijoueur (présence, salons) ou si la charge le justifie.
+- **Pas de Redis** : sessions et compteurs de rate limit sont dans PostgreSQL, avec une requête par appel limité. La présence et l'état des salles vivent dans les Durable Objects (un objet par salle).
+
+## Jeu en ligne
+
+- **Hébergement gratuit** : Cloudflare Workers Free inclut les Durable Objects à stockage SQLite. L'API d'hibernation des WebSocket évite toute facturation de durée quand une salle attend ; une alarme déclare forfait un joueur absent depuis 45 s et supprime les salles terminées ou vieilles de 3 h.
+- **Le serveur ne simule rien** : il attribue les sièges, valide la forme des coups et fixe leur ordre dans un journal. Chaque client rejoue la même physique déterministe (vérifiée identique sur Node, Chromium, Firefox et WebKit).
+- **Lockstep** (`games/mini-golf-world/src/lockstep.ts`) : la simulation d'un joueur distant se fige au début de sa visée ; à l'arrivée de son coup, elle rattrape les ticks écoulés jusqu'au tick exact du tir. L'intro des trous n'est jamais raccourcie en ligne pour que tous comptent les mêmes ticks. Une reconnexion rejoue le journal.
+- **Non classé** : le serveur ne peut pas prouver qui joue ; seules les parties solo passent par la validation par rejeu.
 - **API embarquée dans Next sur Vercel** plutôt qu'un second projet : un seul déploiement, pas de saut réseau, et l'IP réelle du joueur (Vercel réécrit `X-Forwarded-For` entre deux projets). Contrepartie : un rejeu bloque son instance de 100 ms à ~1 s, ce qu'atténue Fluid compute (plusieurs instances). Si cela devient un goulot, il faudra extraire l'API vers un hébergeur à processus longs, comme `server.ts` le permet.
 - **Prisma 7** (client TypeScript, adaptateur `pg`), pas la 8 encore en RC.
 - **Classement chargé côté client** : les pages restent statiques, et un joueur voit son score juste après sa partie (l'ISR aurait servi une version périmée).

@@ -35,7 +35,7 @@ Next.js 16.5 (App Router, Turbopack), React 19.3, TypeScript 6.0 strict, Tailwin
   - migrations appliquées au build de production.
 - **Paramètres du compte** : changement de pseudo (le classement suit), changement de mot de passe (qui ferme les autres sessions), déconnexion des autres appareils.
 - **Déploiement continu** : le dépôt GitHub est connecté à Vercel. Un merge sur `main` déploie la production ; chaque PR a une preview, sans base de données, donc API indisponible en preview.
-- **Mini Golf World : 4 parcours, 3 thèmes**. Tropical Island et le Récif de Corail (thème tropical), la Forêt Enchantée (thème forêt : sapins stylisés, champignons lumineux et lucioles générés en code, pont sans bordures), Neon City (thème néon : ciel nocturne procédural sans HDRI, tours aux fenêtres calculées en shader, néons sur les bordures, rampes et épingle). Partie locale à tour de rôle de 2 à 4 joueurs (une simulation par joueur, non classée). Chaque parcours a son classement ; une ligne de référence dans le par est figée en test pour chaque trou des nouveaux parcours.
+- **Mini Golf World : 4 parcours, 3 thèmes**. Tropical Island et le Récif de Corail (thème tropical), la Forêt Enchantée (thème forêt : sapins stylisés, champignons lumineux et lucioles générés en code, pont sans bordures), Neon City (thème néon : ciel nocturne procédural sans HDRI, tours aux fenêtres calculées en shader, néons sur les bordures, rampes et épingle). Partie locale à tour de rôle de 2 à 4 joueurs (une simulation par joueur, non classée) et **parties en ligne** (salles à code, 2 à 4 joueurs, lockstep sur un service Cloudflare Durable Objects ; voir `apps/realtime/README.md` pour la mise en ligne, qui demande un compte Cloudflare). Chaque parcours a son classement ; une ligne de référence dans le par est figée en test pour chaque trou des nouveaux parcours.
 - **Hub 3D** (`/hub`) : cité flottante, un quartier et un portail par jeu. La liste HTML des portails reste le contenu principal (clavier, lecteur d'écran, SEO) ; la scène Three.js est chargée à la demande, différée en mode économie de données, remplacée par un message sans WebGL, en pause avec le mouvement réduit et hors écran.
 - **Tests** : 42 tests unitaires et d'intégration (dont 11 sur l'API contre un vrai PostgreSQL : rejeu, score falsifié, budget de temps, partie d'un autre joueur, idempotence de l'XP, égalités, rate limit) et 20 tests E2E. L'un d'eux joue une partie complète dans Chromium avec un compte : la preuve produite par le navigateur est validée par le serveur, puis le score apparaît au classement.
 
@@ -60,7 +60,7 @@ Next.js 16.5 (App Router, Turbopack), React 19.3, TypeScript 6.0 strict, Tailwin
 
 1. **Après la mise en ligne** : vérifier le premier passage du cron dans les logs Vercel ; envisager une branche Neon par preview.
 2. **Compte** : e-mails (vérification, mot de passe oublié, changement d'adresse) une fois un fournisseur choisi (Resend, Brevo…), puis mentions légales.
-3. **Mini Golf World** : multijoueur en ligne (serveur temps réel partagé avec Party Rush).
-4. **Kart Universe**, puis **Party Rush** (Colyseus, avec Redis), **Dungeon Zero** et **NeoCity**.
+3. **Jeu en ligne** : déployer `apps/realtime` (compte Cloudflare gratuit) et renseigner `NEXT_PUBLIC_REALTIME_URL` sur Vercel.
+4. **Kart Universe**, puis **Party Rush** (sur le même service temps réel), **Dungeon Zero** et **NeoCity**.
 5. **Stripe** (Premium), boutique, back-office, Web3 facultatif.
 6. Mesures sur appareils mobiles réels, KTX2, fusion des draw calls du décor.

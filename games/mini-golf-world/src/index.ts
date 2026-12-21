@@ -8,6 +8,7 @@ export {
   type MiniGolfResult,
   type MiniGolfState,
   type MountOptions,
+  type OnlineOptions,
   type PerfSample,
   type PlayerStanding,
   type PlayerState,
@@ -15,3 +16,4 @@ export {
 export { MAX_PLAYERS } from "./match";
 export { COURSES, TROPICAL_ISLAND, coursePar, getCourse, type CourseDef } from "./course";
 export { formatToPar, scoreLabel, totals, type HoleScore } from "./rules";
+export type { OutgoingShot } from "./lockstep";

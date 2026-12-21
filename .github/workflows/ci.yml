@@ -48,6 +48,9 @@ jobs:
     name: E2E (Chromium, Firefox, WebKit)
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      NEXT_PUBLIC_REALTIME_URL: http://localhost:8799
+      E2E_REALTIME_URL: http://localhost:8799
     services:
       postgres:
         image: postgres:17-alpine
