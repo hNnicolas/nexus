@@ -25,6 +25,7 @@
     {"id": "lighthouse_low_poly", "source": "sketchfab", "uid": "8cbfa6920c8e45a9a9abf37adb74dbf8", "kind": "model", "game": "mini-golf-world", "category": "props", "use": "Phare à la pointe des îles"},
     {"id": "pine_tree_evolveduk", "source": "sketchfab", "uid": "d45218a3fab349e5b1de040f29e7b6f9", "kind": "model", "game": "mini-golf-world", "category": "vegetation", "use": "Sapins de la Forêt Enchantée"},
     {"id": "low_poly_street_lights", "source": "sketchfab", "uid": "1173b0c4d9b0400bbeaafbee0e94ca59", "kind": "model", "game": "mini-golf-world", "category": "props", "use": "Lampadaires de Neon City"},
-    {"id": "atomic_go_kart", "source": "sketchfab", "uid": "c3e52f0e828a43c8a9acf88a60b330bc", "kind": "model", "game": "kart-universe", "category": "vehicles", "use": "Kart futuriste du joueur"}
+    {"id": "atomic_go_kart", "source": "sketchfab", "uid": "c3e52f0e828a43c8a9acf88a60b330bc", "kind": "model", "game": "kart-universe", "category": "vehicles", "use": "Kart futuriste du joueur"},
+    {"id": "kaykit_city_builder_bits", "source": "github", "sourceName": "KayKit (GitHub officiel)", "kind": "bundle", "game": "mini-golf-world", "category": "props", "repo": "KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0", "commit": "63976910ca04d16f0fc531b9c614244be8128713", "dir": "addons/kaykit_city_builder_bits/Assets/gltf", "licenseFile": "LICENSE.txt", "files": ["car_hatchback.gltf", "car_sedan.gltf", "car_stationwagon.gltf", "car_taxi.gltf", "firehydrant.gltf", "dumpster.gltf", "trash_A.gltf", "bench.gltf"], "name": "City Builder Bits 1.0", "authors": ["Kay Lousberg"], "url": "https://kaylousberg.itch.io/city-builder-bits", "use": "Voitures garées et mobilier urbain de Neon City"}
   ]
 }

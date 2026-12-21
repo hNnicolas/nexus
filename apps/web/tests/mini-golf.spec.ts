@@ -56,8 +56,9 @@ test("mini golf loads its assets and plays real shots @gpu", async ({ page }) =>
 for (const [parcours, model] of [
   ["enchanted-forest", "/assets/mini-golf-world/vegetation/pine_tree_evolveduk.glb"],
   ["neon-city", "/assets/mini-golf-world/props/low_poly_street_lights.glb"],
+  ["neon-city", "/assets/mini-golf-world/props/kaykit_city_builder_bits.glb"],
 ] as const) {
-  test(`${parcours} loads its decor model @gpu`, async ({ page }) => {
+  test(`${parcours} loads ${model.split("/").pop()} @gpu`, async ({ page }) => {
     const loaded = page.waitForResponse((r) => new URL(r.url()).pathname === model && r.ok());
     await page.goto(`/games/mini-golf-world/play?parcours=${parcours}`);
     await expect(page.getByText(/Trou 1\/3/)).toBeVisible({ timeout: 60_000 });

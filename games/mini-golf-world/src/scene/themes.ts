@@ -15,6 +15,8 @@ export interface DecorSpec {
   margin?: number;
   /** Ombre portée ; par défaut, tout sauf la végétation basse. */
   shadow?: boolean;
+  /** Aligné le long du rivage (voitures garées) plutôt qu'orienté au hasard. */
+  tangent?: boolean;
   /** Matériau des ampoules, rendu lumineux. */
   lampMaterial?: string;
 }
@@ -113,6 +115,19 @@ export const THEMES: Record<ThemeId, Theme> = {
     decor: [
       { file: "props/low_poly_street_lights.glb", node: "polySurface88", count: 12, size: [3, 3.4], ring: [3, -1], margin: 1.4, lampMaterial: "light" },
       { file: "props/low_poly_street_lights.glb", node: "polySurface69", count: 10, size: [2.6, 3], ring: [3, -1], margin: 1.4, lampMaterial: "light" },
+      ...(["car_taxi", "car_sedan", "car_hatchback", "car_stationwagon"] as const).map((node) => ({
+        file: "props/kaykit_city_builder_bits.glb",
+        node,
+        count: 3,
+        size: [3.6, 4.2] as [number, number],
+        ring: [11, -1.6] as [number, number],
+        margin: 2,
+        tangent: true,
+      })),
+      { file: "props/kaykit_city_builder_bits.glb", node: "firehydrant", count: 6, size: [0.7, 0.8], ring: [4, -1], margin: 1 },
+      { file: "props/kaykit_city_builder_bits.glb", node: "dumpster", count: 3, size: [1.8, 2], ring: [9, -1.2], margin: 1.6 },
+      { file: "props/kaykit_city_builder_bits.glb", node: "trash_A", count: 5, size: [0.8, 0.9], ring: [4, -1], margin: 1 },
+      { file: "props/kaykit_city_builder_bits.glb", node: "bench", count: 4, size: [1.6, 1.8], ring: [5, -1], margin: 1.2, tangent: true },
     ],
     bench: false,
     exposure: 1.1,

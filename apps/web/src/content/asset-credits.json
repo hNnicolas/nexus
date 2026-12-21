@@ -275,5 +275,16 @@
     "source": "Sketchfab",
     "game": "kart-universe",
     "use": "Kart futuriste du joueur"
+  },
+  {
+    "name": "City Builder Bits 1.0",
+    "authors": [
+      "Kay Lousberg"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://kaylousberg.itch.io/city-builder-bits",
+    "source": "KayKit (GitHub officiel)",
+    "game": "mini-golf-world",
+    "use": "Voitures garées et mobilier urbain de Neon City"
   }
 ]
