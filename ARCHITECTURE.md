@@ -99,3 +99,10 @@ prisma/schema.prisma     users, sessions, runs
 - **API embarquée dans Next sur Vercel** plutôt qu'un second projet : un seul déploiement, pas de saut réseau, et l'IP réelle du joueur (Vercel réécrit `X-Forwarded-For` entre deux projets). Contrepartie : un rejeu bloque son instance de 100 ms à ~1 s, ce qu'atténue Fluid compute (plusieurs instances). Si cela devient un goulot, il faudra extraire l'API vers un hébergeur à processus longs, comme `server.ts` le permet.
 - **Prisma 7** (client TypeScript, adaptateur `pg`), pas la 8 encore en RC.
 - **Classement chargé côté client** : les pages restent statiques, et un joueur voit son score juste après sa partie (l'ISR aurait servi une version périmée).
+
+## Assets 3D
+
+- Sources : Poly Haven, packs GitHub épinglés sur un commit (Kenney, KayKit) et Sketchfab. Licences acceptées : CC0 et CC BY ; NC et ND sont refusées au téléchargement, le site étant commercial. Les modèles qui reprennent des personnages ou des jeux existants sont exclus, quelle que soit la licence affichée.
+- `pnpm assets:manifest` régénère `assets/ASSET_MANIFEST.md` et `apps/web/src/content/asset-credits.json`, lu par la page `/credits` (attribution exigée par CC BY).
+- Budget mini-golf : les plantes basses ne projettent pas d'ombre et le décor n'a que 60 % de ses instances sur mobile (689 k → 487 k triangles sur desktop, 688 k → 328 k sur mobile). Neon City a un bloom sur desktop, coupé si le framerate tombe.
+

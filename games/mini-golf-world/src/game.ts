@@ -1,4 +1,8 @@
 import * as THREE from "three";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import type { NexusGameSDK } from "@nexus/game-sdk";
 import type { RunStatus, RunTicket } from "@nexus/shared-types";
 import { createAudio } from "./audio";
@@ -145,7 +149,7 @@ export async function mountMiniGolf(container: HTMLElement, opts: MountOptions):
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = theme.exposure;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.domElement.style.display = "block";
   renderer.domElement.style.touchAction = "none";
   container.appendChild(renderer.domElement);
@@ -178,8 +182,22 @@ export async function mountMiniGolf(container: HTMLElement, opts: MountOptions):
   const green = createGreenMaterial(grassNormal, theme.green);
   disposables.push(green, env.water.geometry, env.water.material, env);
   const course = buildCourseVisual(COURSE, green, wood, theme);
+
+  // Bloom pour les néons, hors mobile : les tubes passent au-dessus de 1 pour dépasser le seuil.
+  let composer: EffectComposer | null = null;
+  if (theme.neon && !lowPower) {
+    composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.75, 0.5, 1.0));
+    composer.addPass(new OutputPass());
+    renderer.info.autoReset = false;
+  }
+  const glow = (root: THREE.Object3D) =>
+    root.traverse((o) => {
+      if (composer && (o.name === "neon" || o.name === "lamp-head")) ((o as THREE.Mesh).material as THREE.MeshBasicMaterial).color.multiplyScalar(1.6);
+    });
   scene.add(course.group);
-  loadDecor(createGltfLoader(manager), base, COURSE, theme, scene, (d) => disposables.push(d));
+  loadDecor(createGltfLoader(manager), base, COURSE, theme, scene, (d) => disposables.push(d), lowPower);
   const extras =
     theme.procedural === "forest"
       ? createForestDecor(scene, COURSE, { pixelRatio, reducedMotion: opts.reducedMotion })
@@ -187,6 +205,7 @@ export async function mountMiniGolf(container: HTMLElement, opts: MountOptions):
         ? createCityDecor(scene, COURSE, { reducedMotion: opts.reducedMotion })
         : null;
   if (extras) disposables.push(extras);
+  glow(scene);
 
   const ballGeo = new THREE.SphereGeometry(BALL_RADIUS, 32, 16);
   const ballMat = new THREE.MeshPhysicalMaterial({ color: "#ffffff", roughness: 0.35, clearcoat: 0.6 });
@@ -476,6 +495,7 @@ export async function mountMiniGolf(container: HTMLElement, opts: MountOptions):
     const w = container.clientWidth || 1;
     const hgt = container.clientHeight || 1;
     renderer.setSize(w, hgt, false);
+    composer?.setSize(w, hgt);
     renderer.domElement.style.width = "100%";
     renderer.domElement.style.height = "100%";
     camera.aspect = w / hgt;
@@ -548,7 +568,10 @@ export async function mountMiniGolf(container: HTMLElement, opts: MountOptions):
     extras?.update(elapsed);
     course.update(elapsed);
     updateCamera(dt);
-    renderer.render(scene, camera);
+    if (composer) {
+      renderer.info.reset();
+      composer.render(dt);
+    } else renderer.render(scene, camera);
 
     perfFrames++;
     perfTime += dt;
@@ -562,10 +585,17 @@ export async function mountMiniGolf(container: HTMLElement, opts: MountOptions):
         pixelRatio,
       };
       slowWindows = fps < 45 ? slowWindows + 1 : 0;
-      if (slowWindows >= 2 && pixelRatio > 1) {
-        pixelRatio = Math.max(1, pixelRatio - 0.25);
-        renderer.setPixelRatio(pixelRatio);
-        resize();
+      if (slowWindows >= 2) {
+        // Bloom coupé d'abord, puis résolution réduite.
+        if (composer) {
+          composer.dispose();
+          composer = null;
+          renderer.info.autoReset = true;
+        } else if (pixelRatio > 1) {
+          pixelRatio = Math.max(1, pixelRatio - 0.25);
+          renderer.setPixelRatio(pixelRatio);
+          resize();
+        }
         slowWindows = 0;
       }
       perfFrames = 0;
@@ -624,6 +654,7 @@ export async function mountMiniGolf(container: HTMLElement, opts: MountOptions):
       audio.dispose();
       match.dispose();
       course.dispose();
+      composer?.dispose();
       for (const d of disposables) d.dispose();
       scene.environment?.dispose();
       (scene.background as THREE.Texture | null)?.dispose();

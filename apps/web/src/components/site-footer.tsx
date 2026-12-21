@@ -13,6 +13,7 @@ export function SiteFooter() {
             <li><Link href="/games" className="hover:text-ivory">Catalogue</Link></li>
             <li><Link href="/games/mini-golf-world" className="hover:text-ivory">Mini Golf World</Link></li>
             <li><Link href="/privacy" className="hover:text-ivory">Confidentialité</Link></li>
+            <li><Link href="/credits" className="hover:text-ivory">Crédits</Link></li>
           </ul>
         </nav>
         <p>

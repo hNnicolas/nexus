@@ -1,0 +1,224 @@
+[
+  {
+    "name": "Kloofendal 43d Clear (Pure Sky)",
+    "authors": [
+      "Greg Zaal"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://polyhaven.com/a/kloofendal_43d_clear_puresky",
+    "source": "Poly Haven",
+    "game": "mini-golf-world",
+    "use": "Ciel et éclairage d'environnement de Tropical Island"
+  },
+  {
+    "name": "Coast Sand 01",
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://polyhaven.com/a/coast_sand_01",
+    "source": "Poly Haven",
+    "game": "mini-golf-world",
+    "use": "Sable de l'île"
+  },
+  {
+    "name": "Oak Wood Planks",
+    "authors": [
+      "Dimitrios Savva"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://polyhaven.com/a/oak_wood_planks",
+    "source": "Poly Haven",
+    "game": "mini-golf-world",
+    "use": "Bordures en bois des pistes"
+  },
+  {
+    "name": "Leafy Grass",
+    "authors": [
+      "Charlotte Baglioni"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://polyhaven.com/a/leafy_grass",
+    "source": "Poly Haven",
+    "game": "mini-golf-world",
+    "use": "Relief (normal map) du gazon"
+  },
+  {
+    "name": "Rock 07",
+    "authors": [
+      "Jenelle van Heerden"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://polyhaven.com/a/rock_07",
+    "source": "Poly Haven",
+    "game": "mini-golf-world",
+    "use": "Rochers décoratifs"
+  },
+  {
+    "name": "Rock 09",
+    "authors": [
+      "Jenelle van Heerden"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://polyhaven.com/a/rock_09",
+    "source": "Poly Haven",
+    "game": "mini-golf-world",
+    "use": "Rochers décoratifs"
+  },
+  {
+    "name": "Fern 02",
+    "authors": [
+      "Rob Tuytel",
+      "Rico Cilliers"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://polyhaven.com/a/fern_02",
+    "source": "Poly Haven",
+    "game": "mini-golf-world",
+    "use": "Fougères en bordure"
+  },
+  {
+    "name": "Flower Gazania",
+    "authors": [
+      "James Ray Cock",
+      "Jenelle van Heerden"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://polyhaven.com/a/flower_gazania",
+    "source": "Poly Haven",
+    "game": "mini-golf-world",
+    "use": "Massifs de fleurs"
+  },
+  {
+    "name": "Painted Wooden Bench",
+    "authors": [
+      "Kirill Sannikov"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://polyhaven.com/a/painted_wooden_bench",
+    "source": "Poly Haven",
+    "game": "mini-golf-world",
+    "use": "Banc près du départ"
+  },
+  {
+    "name": "Birchwood",
+    "authors": [
+      "Sergej Majboroda"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://polyhaven.com/a/birchwood",
+    "source": "Poly Haven",
+    "game": "mini-golf-world",
+    "use": "Ciel et éclairage d'environnement de la Forêt Enchantée"
+  },
+  {
+    "name": "Forest Leaves 02",
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://polyhaven.com/a/forest_leaves_02",
+    "source": "Poly Haven",
+    "game": "mini-golf-world",
+    "use": "Sol de feuilles mortes de la Forêt Enchantée"
+  },
+  {
+    "name": "Rock Moss Set 01",
+    "authors": [
+      "Kless Gyzen"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://polyhaven.com/a/rock_moss_set_01",
+    "source": "Poly Haven",
+    "game": "mini-golf-world",
+    "use": "Rochers moussus en bordure de forêt"
+  },
+  {
+    "name": "Tree Stump 01",
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://polyhaven.com/a/tree_stump_01",
+    "source": "Poly Haven",
+    "game": "mini-golf-world",
+    "use": "Souches d'arbres"
+  },
+  {
+    "name": "Dry Branches Medium 01",
+    "authors": [
+      "Rico Cilliers"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://polyhaven.com/a/dry_branches_medium_01",
+    "source": "Poly Haven",
+    "game": "mini-golf-world",
+    "use": "Branches mortes au sol"
+  },
+  {
+    "name": "Shrub 03",
+    "authors": [
+      "Rico Cilliers"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://polyhaven.com/a/shrub_03",
+    "source": "Poly Haven",
+    "game": "mini-golf-world",
+    "use": "Buissons de sous-bois"
+  },
+  {
+    "name": "Clean Asphalt",
+    "authors": [
+      "Dimitrios Savva"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://polyhaven.com/a/clean_asphalt",
+    "source": "Poly Haven",
+    "game": "mini-golf-world",
+    "use": "Sol de Neon City"
+  },
+  {
+    "name": "Asphalt Track",
+    "authors": [
+      "Dimitrios Savva"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://polyhaven.com/a/asphalt_track",
+    "source": "Poly Haven",
+    "game": "kart-universe",
+    "use": "Revêtement des circuits de kart"
+  },
+  {
+    "name": "Cracked Red Ground",
+    "authors": [
+      "Amal Kumar"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://polyhaven.com/a/cracked_red_ground",
+    "source": "Poly Haven",
+    "game": "kart-universe",
+    "use": "Sol de la planète autour de la Boucle Aurora"
+  },
+  {
+    "name": "Car Kit 3.1",
+    "authors": [
+      "Kenney"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://kenney.nl/assets/car-kit",
+    "source": "Kenney (miroir GitHub)",
+    "game": "kart-universe",
+    "use": "Les cinq karts et leurs pilotes"
+  },
+  {
+    "name": "Space Base Bits 1.0",
+    "authors": [
+      "Kay Lousberg"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://kaylousberg.itch.io/kaykit-space-base",
+    "source": "KayKit (GitHub officiel)",
+    "game": "kart-universe",
+    "use": "Colonie spatiale autour du circuit : modules, pads, éoliennes, falaises"
+  }
+]

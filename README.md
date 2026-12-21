@@ -9,7 +9,7 @@ Plateforme de jeux 3D jouables dans le navigateur, tous développés par le stud
 ```bash
 nvm use            # Node 24
 pnpm install
-pnpm assets:fetch && pnpm assets:optimize   # assets Poly Haven (CC0), une seule fois
+pnpm assets:fetch && pnpm assets:optimize   # assets CC0 / CC BY, une seule fois
 cp apps/api/.env.example apps/api/.env          # migrations et tests de l'API
 cp apps/web/.env.example apps/web/.env.local    # l'API tourne dans le processus Next
 pnpm db:up         # Postgres 17 (Docker) sur 127.0.0.1:5441, bases nexus et nexus_test
@@ -39,7 +39,7 @@ Production : https://nexus-woad-sigma.vercel.app
 | `pnpm build` | Build de production |
 | `pnpm typecheck` / `pnpm lint` / `pnpm test` | Types, lint, tests Vitest (les tests de l'API utilisent `nexus_test`) |
 | `pnpm test:e2e` | Playwright sur le build de production, port 3410, base `nexus_test` remise à zéro |
-| `pnpm assets:fetch` | Télécharge les assets listés dans `assets/sources.json` (contrôle md5) |
+| `pnpm assets:fetch` | Télécharge les assets listés dans `assets/sources.json` : Poly Haven (md5), GitHub (commit épinglé), Sketchfab (`SKETCHFAB_API_TOKEN`, CC0 et CC BY seulement) |
 | `pnpm assets:optimize` | GLB meshopt + textures WebP vers `assets/<jeu>/` |
 | `pnpm assets:check` | Présence et budget de taille de chaque asset |
 | `pnpm assets:manifest` | Régénère `assets/ASSET_MANIFEST.md` |

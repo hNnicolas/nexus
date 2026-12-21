@@ -4,7 +4,7 @@ Fichier généré par `pnpm assets:manifest`, ne pas éditer à la main.
 
 Statuts : DISCOVERED → LICENSE_VERIFIED → DOWNLOADED → OPTIMIZED → INTEGRATED (référencé par le code d'un jeu) → TESTED (chargement vérifié par un test E2E).
 
-Toutes les sources actuelles sont sous licence CC0 1.0 (domaine public, usage commercial autorisé, attribution non requise mais faite dans le pied de page).
+Licences acceptées : CC0 1.0 (domaine public) et CC BY 4.0 (attribution obligatoire, faite sur la page /credits). Les licences NC et ND sont refusées dès le téléchargement : le site est commercial.
 
 | Nom | Jeu | Catégorie | Source | URL | Licence | Auteurs | Format | Taille | Statut | Optimisation | Usage |
 |---|---|---|---|---|---|---|---|---|---|---|---|

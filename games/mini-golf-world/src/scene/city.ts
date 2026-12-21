@@ -122,6 +122,7 @@ export function createCityDecor(scene: THREE.Scene, course: CourseDef, opts: { r
     const mesh = new THREE.InstancedMesh(geo, mat, lamps.length);
     lamps.forEach((m, i) => mesh.setMatrixAt(i, m));
     mesh.castShadow = shadows;
+    if (!shadows) mesh.name = "lamp-head";
     mesh.computeBoundingSphere();
     group.add(mesh);
     disposables.push(geo, mat);

@@ -52,7 +52,8 @@ async function restoreAlpha(doc, alphaPath) {
 }
 
 async function optimizeModel(asset, src, out) {
-  const doc = await io.read(join(src, `${asset.id}.gltf`));
+  const glb = join(src, `${asset.id}.glb`);
+  const doc = await io.read((await exists(glb)) ? glb : join(src, `${asset.id}.gltf`));
   const foliage = await restoreAlpha(doc, join(src, `${asset.id}_alpha.jpg`));
   const before = triangleCount(doc);
   // Les feuillages sont des cartes à découpe alpha : les simplifier détruit UV et silhouettes.

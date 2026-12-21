@@ -27,6 +27,7 @@ const code = await corpus(games.map((g) => join(ROOT, "games", g, "src")), [".ts
 const e2e = await corpus([join(ROOT, "apps", "web", "tests")], [".ts"]);
 
 const rows = [];
+const credits = [];
 for (const a of await loadSources()) {
   const meta = JSON.parse(await readFile(join(CACHE, a.source, a.id, "meta.json"), "utf8").catch(() => "{}"));
   const dir = outputDir(a);
@@ -36,6 +37,15 @@ for (const a of await loadSources()) {
   const tested = files.some((f) => e2e.includes(`${a.category}/${f}`));
   const status = tested ? "TESTED" : integrated ? "INTEGRATED" : files.length ? "OPTIMIZED" : meta.id ? "DOWNLOADED" : "LICENSE_VERIFIED";
   const optim = { model: "GLB meshopt, textures WebP 512 px", texture: "WebP 1024 px", hdri: "aucune (HDR 1k d'origine)", bundle: `GLB unique meshopt (${a.files?.length} modèles), texture WebP 512 px` }[a.kind];
+  credits.push({
+    name: meta.name ?? a.id,
+    authors: meta.authors ?? [],
+    license: meta.license ?? "CC0 1.0",
+    url: meta.url ?? "",
+    source: meta.source ?? "Poly Haven",
+    game: a.game,
+    use: a.use,
+  });
   rows.push(
     `| ${meta.name ?? a.id} | ${a.game} | ${a.category} | ${meta.source ?? "Poly Haven"} | ${meta.url ?? ""} | ${meta.license ?? "CC0 1.0"} | ${(meta.authors ?? []).join(", ")} | ${files.map((f) => f.split(".").pop()).filter((v, i, x) => x.indexOf(v) === i).join(", ")} | ${(bytes / 1024).toFixed(0)} Ko | ${status} | ${optim} | ${a.use} |`,
   );
@@ -47,7 +57,7 @@ Fichier généré par \`pnpm assets:manifest\`, ne pas éditer à la main.
 
 Statuts : DISCOVERED → LICENSE_VERIFIED → DOWNLOADED → OPTIMIZED → INTEGRATED (référencé par le code d'un jeu) → TESTED (chargement vérifié par un test E2E).
 
-Toutes les sources actuelles sont sous licence CC0 1.0 (domaine public, usage commercial autorisé, attribution non requise mais faite dans le pied de page).
+Licences acceptées : CC0 1.0 (domaine public) et CC BY 4.0 (attribution obligatoire, faite sur la page /credits). Les licences NC et ND sont refusées dès le téléchargement : le site est commercial.
 
 | Nom | Jeu | Catégorie | Source | URL | Licence | Auteurs | Format | Taille | Statut | Optimisation | Usage |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -66,4 +76,6 @@ ${rows.join("\n")}
 | Sons | Synthèse WebAudio, aucun fichier. |
 `;
 await writeFile(join(ASSETS, "ASSET_MANIFEST.md"), md);
+// Données de la page /credits : l'attribution est obligatoire pour les modèles CC BY.
+await writeFile(join(ROOT, "apps", "web", "src", "content", "asset-credits.json"), JSON.stringify(credits, null, 2) + "\n");
 console.log(`manifeste : ${rows.length} assets → ${relative(ROOT, join(ASSETS, "ASSET_MANIFEST.md"))}`);
