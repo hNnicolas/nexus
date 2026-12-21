@@ -1,0 +1,132 @@
+import * as THREE from "three";
+import { HDRLoader } from "three/addons/loaders/HDRLoader.js";
+import noise from "../shaders/noise.glsl";
+import waterFrag from "../shaders/water.frag.glsl";
+import waterVert from "../shaders/water.vert.glsl";
+import type { PbrSet } from "./materials";
+
+export const ISLAND_CENTER = new THREE.Vector2(-1, 4.5);
+export const ISLAND_RADIUS = 17;
+export const WATER_LEVEL = -0.55;
+const SHORE_INNER = ISLAND_RADIUS - 5;
+const SHORE_OUTER = ISLAND_RADIUS + 1.5;
+const BASE_HEIGHT = -0.12;
+const DROP = 1.3;
+
+/** Rayon où le sable passe sous l'eau (inverse de la smoothstep de islandHeight). */
+function solveShoreRadius(): number {
+  const target = (BASE_HEIGHT - WATER_LEVEL) / DROP;
+  let lo = SHORE_INNER;
+  let hi = SHORE_OUTER;
+  for (let i = 0; i < 30; i++) {
+    const mid = (lo + hi) / 2;
+    if (THREE.MathUtils.smoothstep(mid, SHORE_INNER, SHORE_OUTER) < target) lo = mid;
+    else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+
+export const SHORE_RADIUS = solveShoreRadius();
+
+export interface Environment {
+  sun: THREE.DirectionalLight;
+  water: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
+  update(time: number): void;
+}
+
+export function islandHeight(x: number, z: number): number {
+  const r = Math.hypot(x - ISLAND_CENTER.x, z - ISLAND_CENTER.y);
+  const falloff = THREE.MathUtils.smoothstep(r, SHORE_INNER, SHORE_OUTER);
+  const dunes = Math.sin(x * 0.7) * Math.cos(z * 0.55) * 0.06 * (1 - falloff);
+  return BASE_HEIGHT + dunes - falloff * DROP;
+}
+
+export function createEnvironment(
+  scene: THREE.Scene,
+  renderer: THREE.WebGLRenderer,
+  manager: THREE.LoadingManager,
+  base: string,
+  sand: PbrSet,
+  shadowMapSize: number,
+): Environment {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  new HDRLoader(manager).load(`${base}/environment/kloofendal_43d_clear_puresky.hdr`, (hdr) => {
+    hdr.mapping = THREE.EquirectangularReflectionMapping;
+    scene.environment = pmrem.fromEquirectangular(hdr).texture;
+    scene.background = hdr;
+    scene.backgroundIntensity = 0.9;
+    scene.environmentIntensity = 0.75;
+    pmrem.dispose();
+  });
+  scene.fog = new THREE.Fog("#bfe3f2", 40, 140);
+
+  const sun = new THREE.DirectionalLight("#fff1d6", 2.6);
+  sun.position.set(14, 22, -10);
+  sun.target.position.set(ISLAND_CENTER.x, 0, ISLAND_CENTER.y);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(shadowMapSize, shadowMapSize);
+  const s = sun.shadow.camera;
+  s.left = -16;
+  s.right = 16;
+  s.top = 16;
+  s.bottom = -16;
+  s.near = 4;
+  s.far = 60;
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.02;
+  scene.add(sun, sun.target, new THREE.HemisphereLight("#cdefff", "#e2c79a", 0.35));
+
+  // Anneau subdivisé radialement : un CircleGeometry n'a pas de sommets intérieurs à déplacer.
+  const ground = new THREE.RingGeometry(0.01, ISLAND_RADIUS + 3, 128, 48);
+  ground.rotateX(-Math.PI / 2);
+  const pos = ground.getAttribute("position") as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i) + ISLAND_CENTER.x;
+    const z = pos.getZ(i) + ISLAND_CENTER.y;
+    pos.setXYZ(i, x, islandHeight(x, z), z);
+  }
+  const uv = ground.getAttribute("uv") as THREE.BufferAttribute;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) / 3, pos.getZ(i) / 3);
+  ground.computeVertexNormals();
+  const island = new THREE.Mesh(
+    ground,
+    new THREE.MeshStandardMaterial({ ...sand, color: "#f3e3c4", roughness: 1 }),
+  );
+  island.receiveShadow = true;
+  island.name = "island";
+  scene.add(island);
+
+  const waterGeo = new THREE.PlaneGeometry(320, 320, 160, 160);
+  waterGeo.rotateX(-Math.PI / 2);
+  const water = new THREE.Mesh(
+    waterGeo,
+    new THREE.ShaderMaterial({
+      vertexShader: `${noise}\n${waterVert}`,
+      fragmentShader: `${noise}\n${waterFrag}`,
+      fog: true,
+      uniforms: THREE.UniformsUtils.merge([
+        THREE.UniformsLib.fog,
+        {
+          uTime: { value: 0 },
+          uDeep: { value: new THREE.Color("#0b5e86") },
+          uShallow: { value: new THREE.Color("#3fd0c9") },
+          uSky: { value: new THREE.Color("#8fc9e0") },
+          uSunDir: { value: sun.position.clone().normalize() },
+          uIslandCenter: { value: ISLAND_CENTER.clone() },
+          uShoreRadius: { value: SHORE_RADIUS },
+        },
+      ]),
+    }),
+  );
+  water.position.set(ISLAND_CENTER.x, WATER_LEVEL, ISLAND_CENTER.y);
+  water.name = "ocean";
+  scene.add(water);
+
+  return {
+    sun,
+    water,
+    update(time) {
+      water.material.uniforms.uTime!.value = time;
+    },
+  };
+}

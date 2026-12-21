@@ -1,0 +1,104 @@
+// Optimise le cache brut vers assets/<jeu>/<catégorie>/ : GLB meshopt + textures WebP.
+import { copyFile, mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { join, relative } from "node:path";
+import { NodeIO } from "@gltf-transform/core";
+import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
+import { dedup, meshopt, prune, simplify, textureCompress, weld } from "@gltf-transform/functions";
+import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from "meshoptimizer";
+import sharp from "sharp";
+import { ASSETS, CACHE, exists, loadSources, outputDir } from "./lib.mjs";
+
+/** Budget triangles par modèle de décor : au-delà, simplification meshopt. */
+const TRIANGLE_BUDGET = 6000;
+const TEXTURE_SIZE = { model: 512, texture: 1024 };
+
+await MeshoptEncoder.ready;
+await MeshoptDecoder.ready;
+await MeshoptSimplifier.ready;
+
+const io = new NodeIO()
+  .registerExtensions(ALL_EXTENSIONS)
+  .registerDependencies({ "meshopt.encoder": MeshoptEncoder, "meshopt.decoder": MeshoptDecoder });
+
+function triangleCount(doc) {
+  let n = 0;
+  for (const mesh of doc.getRoot().listMeshes())
+    for (const prim of mesh.listPrimitives()) {
+      const idx = prim.getIndices();
+      n += (idx ? idx.getCount() : prim.getAttribute("POSITION").getCount()) / 3;
+    }
+  return Math.round(n);
+}
+
+/** Réinjecte la carte alpha Poly Haven dans la diffuse et passe le matériau en découpe (MASK). */
+async function restoreAlpha(doc, alphaPath) {
+  if (!(await exists(alphaPath))) return false;
+  const alpha = await sharp(alphaPath).greyscale().raw().toBuffer({ resolveWithObject: true });
+  let merged = false;
+  for (const mat of doc.getRoot().listMaterials()) {
+    const tex = mat.getBaseColorTexture();
+    if (!tex) continue;
+    if (mat.getAlphaMode() === "OPAQUE") mat.setAlphaMode("MASK").setAlphaCutoff(0.5).setDoubleSided(true);
+    const { width, height } = alpha.info;
+    const rgba = await sharp(tex.getImage())
+      .resize(width, height)
+      .joinChannel(alpha.data, { raw: { width, height, channels: 1 } })
+      .png()
+      .toBuffer();
+    tex.setImage(rgba).setMimeType("image/png");
+    merged = true;
+  }
+  return merged;
+}
+
+async function optimizeModel(asset, src, out) {
+  const doc = await io.read(join(src, `${asset.id}.gltf`));
+  const foliage = await restoreAlpha(doc, join(src, `${asset.id}_alpha.jpg`));
+  const before = triangleCount(doc);
+  // Les feuillages sont des cartes à découpe alpha : les simplifier détruit UV et silhouettes.
+  const ratio = foliage ? 1 : Math.min(1, TRIANGLE_BUDGET / before);
+  const steps = [dedup(), weld()];
+  if (ratio < 1) steps.push(simplify({ simplifier: MeshoptSimplifier, ratio, error: 0.01 }));
+  steps.push(
+    prune(),
+    textureCompress({ encoder: sharp, targetFormat: "webp", resize: [TEXTURE_SIZE.model, TEXTURE_SIZE.model] }),
+    meshopt({ encoder: MeshoptEncoder, level: "medium" }),
+  );
+  await doc.transform(...steps);
+  const file = join(out, `${asset.id}.glb`);
+  await io.write(file, doc);
+  return { files: [file], triangles: { before, after: triangleCount(doc) } };
+}
+
+async function optimizeTexture(asset, src, out) {
+  const files = [];
+  for (const suffix of ["diff", "nor", "rough"]) {
+    const file = join(out, `${asset.id}_${suffix}.webp`);
+    await sharp(join(src, `${asset.id}_${suffix}.jpg`))
+      .resize(TEXTURE_SIZE.texture, TEXTURE_SIZE.texture, { fit: "inside" })
+      .webp({ quality: suffix === "diff" ? 82 : 90 })
+      .toFile(file);
+    files.push(file);
+  }
+  return { files };
+}
+
+async function optimizeHdri(asset, src, out) {
+  const file = join(out, `${asset.id}.hdr`);
+  await copyFile(join(src, `${asset.id}.hdr`), file);
+  return { files: [file] };
+}
+
+const report = {};
+for (const asset of await loadSources()) {
+  const src = join(CACHE, asset.source, asset.id);
+  const out = outputDir(asset);
+  await mkdir(out, { recursive: true });
+  const fn = { model: optimizeModel, texture: optimizeTexture, hdri: optimizeHdri }[asset.kind];
+  const result = await fn(asset, src, out);
+  const bytes = (await Promise.all(result.files.map((f) => stat(f)))).reduce((s, st) => s + st.size, 0);
+  report[asset.id] = { ...result, bytes, files: result.files.map((f) => relative(ASSETS, f)) };
+  const tri = result.triangles ? ` ${result.triangles.before}→${result.triangles.after} tris` : "";
+  console.log(`✓ ${asset.id} ${(bytes / 1024).toFixed(0)} Ko${tri}`);
+}
+await writeFile(join(CACHE, "optimize-report.json"), JSON.stringify(report, null, 2));

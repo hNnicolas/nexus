@@ -1,0 +1,32 @@
+{
+  "name": "nexus",
+  "private": true,
+  "packageManager": "pnpm@10.2.0",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "dev": "turbo run dev --filter=@nexus/web --filter=@nexus/api",
+    "db:up": "docker compose up -d --wait",
+    "db:migrate": "pnpm --filter @nexus/api db:migrate",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "lint": "turbo run lint",
+    "test": "turbo run test",
+    "test:e2e": "pnpm --filter @nexus/web test:e2e",
+    "assets:fetch": "node scripts/assets/fetch-polyhaven.mjs",
+    "assets:optimize": "node scripts/assets/optimize.mjs",
+    "assets:manifest": "node scripts/assets/manifest.mjs",
+    "assets:check": "node scripts/assets/check.mjs"
+  },
+  "devDependencies": {
+    "@gltf-transform/core": "^4.3.0",
+    "@gltf-transform/extensions": "^4.3.0",
+    "@gltf-transform/functions": "^4.3.0",
+    "meshoptimizer": "^0.25.0",
+    "sharp": "^0.34.0",
+    "turbo": "^2.11.17",
+    "typescript": "6.0.3"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": ["sharp", "esbuild", "@tailwindcss/oxide", "unrs-resolver"]
+  }
+}

@@ -1,0 +1,64 @@
+import { expect, test } from "@playwright/test";
+
+test("mini golf loads its assets and plays real shots", async ({ page }) => {
+  const errors: string[] = [];
+  const failed: string[] = [];
+  const assets = new Set<string>();
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  page.on("requestfailed", (r) => failed.push(r.url()));
+  page.on("response", (r) => {
+    const url = new URL(r.url());
+    if (url.pathname.startsWith("/assets/") && r.ok()) assets.add(url.pathname);
+  });
+
+  await page.goto("/games/mini-golf-world/play");
+  await expect(page.getByText("Trou 1/3 · Par 2")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole("meter", { name: "Puissance du tir" })).toBeVisible({ timeout: 10_000 });
+
+  const stage = page.getByRole("application", { name: "Parcours de mini-golf" });
+  await stage.focus();
+  for (let i = 0; i < 9; i++) await page.keyboard.press("ArrowUp");
+  await expect(page.getByRole("meter")).toHaveAttribute("aria-valuenow", "45");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText(/Coups : 1/)).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: /Balle arrêtée|Hors piste|en 1 coup/ })).toBeAttached({ timeout: 20_000 });
+
+  if (await page.getByRole("meter").isVisible()) {
+    const box = (await stage.boundingBox())!;
+    await page.mouse.move(box.width / 2, box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.width / 2, box.height / 2 + 90, { steps: 8 });
+    await page.mouse.up();
+    await expect(page.getByText(/Coups : 2|Trou 2\/3/)).toBeVisible();
+  }
+
+  await page.screenshot({ path: "test-results/mini-golf.png" });
+  expect(errors, errors.join("\n")).toEqual([]);
+  expect(failed).toEqual([]);
+  expect([...assets].sort()).toEqual(
+    expect.arrayContaining([
+      "/assets/mini-golf-world/environment/kloofendal_43d_clear_puresky.hdr",
+      "/assets/mini-golf-world/props/rock_07.glb",
+      "/assets/mini-golf-world/props/painted_wooden_bench.glb",
+      "/assets/mini-golf-world/vegetation/fern_02.glb",
+      "/assets/mini-golf-world/props/rock_09.glb",
+      "/assets/mini-golf-world/vegetation/flower_gazania.glb",
+      "/assets/mini-golf-world/textures/oak_wood_planks_diff.webp",
+      "/assets/mini-golf-world/textures/coast_sand_01_diff.webp",
+      "/assets/mini-golf-world/textures/leafy_grass_nor.webp",
+    ]),
+  );
+});
+
+test("pause dialog traps nothing and resumes with Escape", async ({ page }) => {
+  await page.goto("/games/mini-golf-world/play");
+  await expect(page.getByText("Trou 1/3 · Par 2")).toBeVisible({ timeout: 60_000 });
+  await page.getByRole("button", { name: "Pause" }).click();
+  const dialog = page.getByRole("dialog", { name: "Pause" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Reprendre" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("application")).toBeFocused();
+});

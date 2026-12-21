@@ -1,0 +1,37 @@
+import { expect, test } from "@playwright/test";
+
+test("home exposes a single h1 and links to the playable game @responsive", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("h1")).toHaveCount(1);
+  await expect(page.getByRole("link", { name: "Jouer à Mini Golf World" })).toBeVisible();
+  const bodyWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+  expect(bodyWidth).toBeLessThanOrEqual(page.viewportSize()!.width);
+});
+
+test("catalog filters, announces results and shows an empty state", async ({ page }) => {
+  await page.goto("/games");
+  await expect(page.getByRole("status")).toHaveText("5 jeux");
+  await page.getByRole("button", { name: "Sport" }).click();
+  await expect(page.getByRole("status")).toHaveText("1 jeu");
+  await page.getByRole("button", { name: "Tous" }).click();
+  await page.getByRole("searchbox", { name: "Rechercher un jeu" }).fill("zzz");
+  await expect(page.getByText("Aucun jeu ne correspond.")).toBeVisible();
+  await page.getByRole("button", { name: "Réinitialiser les filtres" }).click();
+  await expect(page.getByRole("status")).toHaveText("5 jeux");
+});
+
+test("games in development have no play link", async ({ page }) => {
+  await page.goto("/games/kart-universe");
+  await expect(page.getByText("pas encore jouable")).toBeVisible();
+  await expect(page.getByRole("link", { name: /Jouer/ })).toHaveCount(0);
+  expect((await page.goto("/games/kart-universe/play"))?.status()).toBe(404);
+});
+
+test("every internal link resolves", async ({ page, request }) => {
+  const seen = new Set<string>();
+  for (const path of ["/", "/games", "/games/mini-golf-world"]) {
+    await page.goto(path);
+    for (const href of await page.locator("a[href^='/']").evaluateAll((as) => as.map((a) => a.getAttribute("href")!))) seen.add(href);
+  }
+  for (const href of seen) expect((await request.get(href)).status(), href).toBe(200);
+});

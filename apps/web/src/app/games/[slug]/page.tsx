@@ -1,0 +1,106 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { AvailabilityBadge } from "@/components/game/availability-badge";
+import { GameArt } from "@/components/game/game-art";
+import { Leaderboard } from "@/components/game/leaderboard";
+import { SiteFooter } from "@/components/site-footer";
+import { SiteHeader } from "@/components/site-header";
+import { CONTROL_LABELS, COVERS, GAMES, GENRE_LABELS, MODE_LABELS, RANKED_TRACKS, getGame } from "@/content/games";
+
+export function generateStaticParams() {
+  return GAMES.map((g) => ({ slug: g.slug }));
+}
+
+export const dynamicParams = false;
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const game = getGame((await params).slug);
+  if (!game) return {};
+  const cover = COVERS[game.slug];
+  return {
+    title: game.title,
+    description: game.tagline,
+    openGraph: { title: game.title, description: game.tagline, ...(cover ? { images: [cover.src] } : {}) },
+  };
+}
+
+export default async function GamePage({ params }: { params: Promise<{ slug: string }> }) {
+  const game = getGame((await params).slug);
+  if (!game) notFound();
+  const playable = game.availability === "playable";
+  const players = game.players.min === game.players.max ? `${game.players.min}` : `${game.players.min} à ${game.players.max}`;
+
+  return (
+    <>
+      <SiteHeader />
+      <main id="contenu">
+        <section aria-labelledby="game-title" className="relative isolate flex min-h-[70dvh] items-end overflow-hidden">
+          <div className="absolute inset-0 -z-20">
+            <GameArt game={game} priority sizes="100vw" />
+          </div>
+          <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-t from-void via-void/75 to-void/20" />
+          <div className="mx-auto w-full max-w-7xl px-5 pt-32 pb-14 sm:px-8">
+            <nav aria-label="Fil d'Ariane" className="text-sm text-silver">
+              <ol className="flex gap-2">
+                <li><Link href="/games" className="hover:text-ivory">Jeux</Link></li>
+                <li aria-hidden="true">/</li>
+                <li aria-current="page" className="text-ivory">{game.title}</li>
+              </ol>
+            </nav>
+            <div className="mt-6"><AvailabilityBadge availability={game.availability} /></div>
+            <h1 id="game-title" className="font-display mt-4 text-[clamp(3rem,9vw,7rem)] leading-none">{game.title}</h1>
+            <p className="mt-4 max-w-xl text-lg text-ivory/90">{game.tagline}</p>
+            <div className="mt-8">
+              {playable ? (
+                <Link href={`/games/${game.slug}/play`} className="btn-primary">Jouer maintenant</Link>
+              ) : (
+                <p className="max-w-md rounded-2xl border border-line bg-void/70 px-5 py-4 text-sm text-silver backdrop-blur">
+                  Ce jeu est en cours de développement au studio. Il n&apos;est pas encore jouable.
+                </p>
+              )}
+            </div>
+          </div>
+        </section>
+
+        <section aria-labelledby="about-title" className="mx-auto grid max-w-7xl gap-14 px-5 py-20 sm:px-8 lg:grid-cols-[1.5fr_1fr]">
+          <div>
+            <h2 id="about-title" className="font-display text-4xl">À propos</h2>
+            <p className="mt-5 leading-relaxed text-silver">{game.description}</p>
+            <h3 className="mt-10 text-lg font-medium">Points forts</h3>
+            <ul className="mt-4 flex flex-wrap gap-2">
+              {game.features.map((f) => (
+                <li key={f} className="rounded-full border border-line px-3 py-1 text-sm text-silver">{f}</li>
+              ))}
+            </ul>
+          </div>
+          <dl className="grid h-fit grid-cols-2 gap-px overflow-hidden rounded-3xl border border-line bg-line text-sm">
+            {[
+              ["Genre", GENRE_LABELS[game.genre]],
+              ["Joueurs", players],
+              ["Modes", game.modes.map((m) => MODE_LABELS[m]).join(", ")],
+              ["Commandes", game.controls.map((c) => CONTROL_LABELS[c]).join(", ")],
+            ].map(([term, value]) => (
+              <div key={term} className="bg-coal p-5">
+                <dt className="text-silver">{term}</dt>
+                <dd className="mt-1 text-ivory">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+
+        {RANKED_TRACKS[game.slug] && (
+          <section aria-labelledby="ranking-title" className="mx-auto max-w-7xl px-5 pb-20 sm:px-8">
+            <h2 id="ranking-title" className="sr-only">Classements</h2>
+            <div className="grid gap-6 lg:grid-cols-2">
+              {RANKED_TRACKS[game.slug]!.map((t) => (
+                <Leaderboard key={t.track} game={game.slug} track={t.track} label={t.label} unit={t.unit} />
+              ))}
+            </div>
+          </section>
+        )}
+      </main>
+      <SiteFooter />
+    </>
+  );
+}

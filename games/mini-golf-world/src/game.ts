@@ -1,0 +1,512 @@
+import * as THREE from "three";
+import type { NexusGameSDK } from "@nexus/game-sdk";
+import type { RunStatus, RunTicket } from "@nexus/shared-types";
+import { createAudio } from "./audio";
+import { TROPICAL_ISLAND, holeBounds, type HoleDef } from "./course";
+import { createInput } from "./input";
+import { PHYSICS_STEP, SIM_HZ, loadRapier, spinnerAngle } from "./physics";
+import { BALL_RADIUS, PENALTY_STROKES, scoreLabel, shotSpeed, totals, type HoleScore } from "./rules";
+import { createSimulation, type MiniGolfSimulation, type SimEvent, type SimPhase } from "./simulation";
+import { buildCourseVisual } from "./scene/course-mesh";
+import { createGltfLoader, loadDecor } from "./scene/decor";
+import { createEnvironment } from "./scene/environment";
+import { createGreenMaterial, loadPbr } from "./scene/materials";
+
+export type GamePhase = "loading" | SimPhase;
+
+export interface GameEvent {
+  id: number;
+  kind: "sunk" | "out" | "cap" | "stopped";
+  /** Titre court affiché à l'écran. */
+  title: string;
+  /** Phrase complète annoncée aux lecteurs d'écran. */
+  message: string;
+}
+
+export interface MiniGolfState {
+  phase: GamePhase;
+  courseName: string;
+  holeIndex: number;
+  holeCount: number;
+  holeName: string;
+  par: number;
+  strokes: number;
+  power: number;
+  overview: boolean;
+  scorecard: HoleScore[];
+  event: GameEvent | null;
+}
+
+export interface MiniGolfResult {
+  status: RunStatus;
+  strokes: number;
+  toPar: number;
+  personalBest: boolean;
+  bestScore: number | null;
+  xpGained: number;
+  level: number;
+}
+
+export interface PerfSample {
+  fps: number;
+  frameMs: number;
+  drawCalls: number;
+  triangles: number;
+  pixelRatio: number;
+}
+
+export type MiniGolfError = "webgl" | "assets";
+
+export interface MountOptions {
+  sdk: NexusGameSDK;
+  /** URL de base des assets, ex. "/assets/mini-golf-world". */
+  assetBase: string;
+  reducedMotion: boolean;
+  onState(state: MiniGolfState): void;
+  onProgress(fraction: number): void;
+  onError(error: MiniGolfError): void;
+  onResult(result: MiniGolfResult): void;
+}
+
+export interface MiniGolfHandle {
+  restart(): void;
+  setPaused(paused: boolean): void;
+  setMuted(muted: boolean): void;
+  toggleOverview(): void;
+  perf(): PerfSample;
+  dispose(): void;
+}
+
+const COURSE = TROPICAL_ISLAND;
+
+function hasWebGL2(): boolean {
+  try {
+    return !!document.createElement("canvas").getContext("webgl2");
+  } catch {
+    return false;
+  }
+}
+
+export async function mountMiniGolf(container: HTMLElement, opts: MountOptions): Promise<MiniGolfHandle | null> {
+  if (!hasWebGL2()) {
+    opts.onError("webgl");
+    return null;
+  }
+
+  const lowPower = matchMedia("(pointer: coarse)").matches || Math.min(screen.width, screen.height) < 700;
+  const renderer = new THREE.WebGLRenderer({ antialias: !lowPower, powerPreference: "high-performance" });
+  let pixelRatio = Math.min(devicePixelRatio, lowPower ? 1.5 : 2);
+  renderer.setPixelRatio(pixelRatio);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.domElement.style.display = "block";
+  renderer.domElement.style.touchAction = "none";
+  container.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(55, 1, 0.05, 260);
+  const disposables: { dispose(): void }[] = [];
+
+  const manager = new THREE.LoadingManager();
+  manager.onProgress = (_url, loaded, total) => opts.onProgress(total ? loaded / total : 0);
+  let assetError = false;
+  manager.onError = () => {
+    assetError = true;
+  };
+  const loaded = new Promise<void>((resolve) => {
+    manager.onLoad = () => resolve();
+  });
+
+  const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const textures = new THREE.TextureLoader(manager);
+  const base = opts.assetBase;
+  const sand = loadPbr(textures, `${base}/textures`, "coast_sand_01", anisotropy);
+  const wood = loadPbr(textures, `${base}/textures`, "oak_wood_planks", anisotropy);
+  const grassNormal = textures.load(`${base}/textures/leafy_grass_nor.webp`);
+  grassNormal.wrapS = grassNormal.wrapT = THREE.RepeatWrapping;
+  for (const set of [sand, wood]) disposables.push(set.map, set.normalMap, set.roughnessMap);
+  disposables.push(grassNormal);
+
+  const env = createEnvironment(scene, renderer, manager, base, sand, lowPower ? 1024 : 2048);
+  const green = createGreenMaterial(grassNormal);
+  disposables.push(green, env.water.geometry, env.water.material);
+  const course = buildCourseVisual(COURSE, green, wood);
+  scene.add(course.group);
+  loadDecor(createGltfLoader(manager), base, COURSE, scene, (d) => disposables.push(d));
+
+  const ballGeo = new THREE.SphereGeometry(BALL_RADIUS, 32, 16);
+  const ballMat = new THREE.MeshPhysicalMaterial({ color: "#ffffff", roughness: 0.35, clearcoat: 0.6 });
+  const ballMesh = new THREE.Mesh(ballGeo, ballMat);
+  ballMesh.castShadow = true;
+  scene.add(ballMesh);
+
+  const arrowShape = new THREE.Shape()
+    .moveTo(-0.028, 0.1)
+    .lineTo(0.028, 0.1)
+    .lineTo(0.028, 0.82)
+    .lineTo(0.09, 0.82)
+    .lineTo(0, 1)
+    .lineTo(-0.09, 0.82)
+    .lineTo(-0.028, 0.82)
+    .closePath();
+  const arrowGeo = new THREE.ShapeGeometry(arrowShape).rotateX(Math.PI / 2);
+  const arrowMat = new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false });
+  const arrow = new THREE.Mesh(arrowGeo, arrowMat);
+  arrow.renderOrder = 2;
+  scene.add(arrow);
+  disposables.push(ballGeo, ballMat, arrowGeo, arrowMat);
+
+  const confettiCount = 90;
+  const confettiGeo = new THREE.BufferGeometry();
+  const confettiPos = new Float32Array(confettiCount * 3);
+  const confettiVel = new Float32Array(confettiCount * 3);
+  const confettiCol = new Float32Array(confettiCount * 3);
+  const palette = ["#69D9E8", "#9A75FF", "#ff5a4e", "#ffd166", "#ffffff"].map((c) => new THREE.Color(c));
+  for (let i = 0; i < confettiCount; i++) palette[i % palette.length]!.toArray(confettiCol, i * 3);
+  confettiGeo.setAttribute("position", new THREE.BufferAttribute(confettiPos, 3));
+  confettiGeo.setAttribute("color", new THREE.BufferAttribute(confettiCol, 3));
+  const confettiMat = new THREE.PointsMaterial({ size: 0.06, vertexColors: true });
+  const confetti = new THREE.Points(confettiGeo, confettiMat);
+  confetti.visible = false;
+  confetti.frustumCulled = false;
+  scene.add(confetti);
+  disposables.push(confettiGeo, confettiMat);
+
+  const R = await loadRapier();
+  const input = createInput(container);
+  const audio = createAudio();
+  const newSimulation = () => createSimulation(R, COURSE, { reducedMotion: opts.reducedMotion });
+  let sim: MiniGolfSimulation = newSimulation();
+  let ticket: Promise<RunTicket> = Promise.resolve({ id: null });
+
+  // --- État de présentation ---
+  let ready = false;
+  let aim = 0;
+  let overview = false;
+  let paused = false;
+  let eventId = 0;
+  let event: GameEvent | null = null;
+  let startedAt = 0;
+  let elapsed = 0;
+  const sinkTarget = new THREE.Vector3();
+
+  const hole = (): HoleDef => sim.hole();
+  const toVec = (p: { x: number; y: number; z: number }) => new THREE.Vector3(p.x, p.y, p.z);
+  const aimDir = () => new THREE.Vector3(Math.sin(aim), 0, Math.cos(aim));
+
+  let lastEmitted = "";
+  const emit = () => {
+    const h = ready ? hole() : COURSE.holes[0]!;
+    const state: MiniGolfState = {
+      phase: ready ? sim.phase : "loading",
+      courseName: COURSE.name,
+      holeIndex: ready ? sim.holeIndex : 0,
+      holeCount: COURSE.holes.length,
+      holeName: h.name,
+      par: h.par,
+      strokes: ready ? sim.strokes : 0,
+      power: Math.round(input.power * 100) / 100,
+      overview,
+      scorecard: ready ? (sim.scorecard as HoleScore[]) : COURSE.holes.map((x) => ({ par: x.par, strokes: null })),
+      event,
+    };
+    const key = JSON.stringify(state);
+    if (key !== lastEmitted) {
+      lastEmitted = key;
+      opts.onState(state);
+    }
+  };
+  const announce = (kind: GameEvent["kind"], title: string, message: string) => {
+    event = { id: ++eventId, kind, title, message };
+  };
+
+  const startRound = () => {
+    ticket = opts.sdk.runs.start("mini-golf-world", COURSE.id);
+    startedAt = performance.now();
+    opts.sdk.analytics.track({ type: "game_started", game: "mini-golf-world", track: COURSE.id });
+  };
+
+  const finishCourse = async () => {
+    const t = totals(sim.scorecard);
+    const proof = sim.proof();
+    const submission = { game: "mini-golf-world" as const, track: COURSE.id, score: t.strokes, order: "asc" as const, details: { toPar: t.toPar } };
+    opts.sdk.analytics.track({ type: "game_finished", game: "mini-golf-world", track: COURSE.id, durationMs: performance.now() - startedAt });
+    const outcome = await opts.sdk.runs.finish(await ticket, submission, proof);
+    opts.onResult({
+      status: outcome.status,
+      strokes: t.strokes,
+      toPar: t.toPar,
+      personalBest: outcome.personalBest,
+      bestScore: outcome.bestScore,
+      xpGained: outcome.xpGained,
+      level: outcome.profile.level,
+    });
+  };
+
+  const handleEvent = (e: SimEvent) => {
+    const h = hole();
+    switch (e.type) {
+      case "hole": {
+        const tee = sim.tee();
+        const cup = sim.cup();
+        aim = h.teeHeading ?? Math.atan2(cup.x - tee.x, cup.z - tee.z);
+        ballMesh.visible = true;
+        ballMesh.scale.setScalar(1);
+        confetti.visible = false;
+        input.reset();
+        snapCamera = opts.reducedMotion;
+        announce("stopped", h.name, `Trou ${e.hole + 1}, ${h.name}. Par ${h.par}.`);
+        break;
+      }
+      case "shot":
+        audio.hit(input.power);
+        overview = false;
+        input.reset();
+        event = null;
+        break;
+      case "bounce":
+        audio.bounce(Math.min(1, e.speed / 6));
+        break;
+      case "sunk": {
+        sinkTarget.copy(toVec(sim.cup()));
+        audio.cup();
+        spawnConfetti(sinkTarget);
+        const label = scoreLabel(e.strokes, h.par);
+        announce("sunk", label, `${label} en ${e.strokes} coup${e.strokes > 1 ? "s" : ""}.`);
+        break;
+      }
+      case "out":
+        audio.splash();
+        input.reset();
+        announce("out", "Hors piste", `Hors piste : +${PENALTY_STROKES} coup de pénalité. La balle revient à sa dernière position.`);
+        break;
+      case "stopped":
+        input.reset();
+        announce("stopped", "", `Balle arrêtée à ${e.distance.toFixed(1).replace(".", ",")} m du trou.`);
+        break;
+      case "cap":
+        ballMesh.visible = false;
+        announce("cap", "Trou suivant", `Limite de ${e.strokes} coups atteinte, trou suivant.`);
+        break;
+      case "finished":
+        confetti.visible = false;
+        void finishCourse();
+        break;
+    }
+  };
+  const drainEvents = () => {
+    for (const e of sim.takeEvents()) handleEvent(e);
+  };
+
+  // --- Caméra ---
+  const camPos = new THREE.Vector3(0, 12, -10);
+  const camLook = new THREE.Vector3();
+  let snapCamera = true;
+  const overviewView = (h: HoleDef) => {
+    const b = holeBounds(h);
+    const cx = (b.min[0] + b.max[0]) / 2;
+    const cz = (b.min[1] + b.max[1]) / 2;
+    const extent = Math.max(b.max[0] - b.min[0], b.max[1] - b.min[1]);
+    return {
+      pos: new THREE.Vector3(cx, extent * 0.95 + 2.5, cz - extent * 0.55),
+      look: new THREE.Vector3(cx, 0, cz),
+    };
+  };
+
+  const updateCamera = (dt: number) => {
+    const ball = ballMesh.position;
+    const phase = sim.phase;
+    let pos: THREE.Vector3;
+    let look: THREE.Vector3;
+    if (overview || phase === "intro" || phase === "finished") {
+      ({ pos, look } = overviewView(hole()));
+    } else {
+      const dir = aimDir();
+      const back = phase === "aiming" ? 2.4 : 3.1;
+      pos = ball.clone().addScaledVector(dir, -back).add(new THREE.Vector3(0, phase === "aiming" ? 1.15 : 1.7, 0));
+      look = ball.clone().addScaledVector(dir, phase === "aiming" ? 1.3 : 0.4);
+    }
+    const k = snapCamera ? 1 : 1 - Math.exp(-dt * (phase === "rolling" ? 3.5 : 5));
+    snapCamera = false;
+    camPos.lerp(pos, k);
+    camLook.lerp(look, k);
+    camera.position.copy(camPos);
+    camera.lookAt(camLook);
+  };
+
+  // --- Confettis ---
+  const spawnConfetti = (at: THREE.Vector3) => {
+    if (opts.reducedMotion) return;
+    confetti.visible = true;
+    for (let i = 0; i < confettiCount; i++) {
+      confettiPos.set([at.x, at.y + 0.1, at.z], i * 3);
+      const a = Math.random() * Math.PI * 2;
+      const s = 0.6 + Math.random() * 1.4;
+      confettiVel.set([Math.cos(a) * s, 2.5 + Math.random() * 2.5, Math.sin(a) * s], i * 3);
+    }
+  };
+  const updateConfetti = (dt: number) => {
+    if (!confetti.visible) return;
+    for (let i = 0; i < confettiCount; i++) {
+      confettiVel[i * 3 + 1]! -= 6 * dt;
+      for (let k = 0; k < 3; k++) confettiPos[i * 3 + k]! += confettiVel[i * 3 + k]! * dt;
+    }
+    confettiGeo.attributes.position!.needsUpdate = true;
+  };
+
+  const shoot = () => {
+    const s = shotSpeed(input.power);
+    if (sim.shoot(Math.sin(aim) * s, Math.cos(aim) * s)) drainEvents();
+  };
+
+  // --- Boucle ---
+  let raf = 0;
+  let last = performance.now();
+  let acc = 0;
+  let perfFrames = 0;
+  let perfTime = 0;
+  let slowWindows = 0;
+  let perfSample: PerfSample = { fps: 0, frameMs: 0, drawCalls: 0, triangles: 0, pixelRatio };
+
+  const resize = () => {
+    const w = container.clientWidth || 1;
+    const hgt = container.clientHeight || 1;
+    renderer.setSize(w, hgt, false);
+    renderer.domElement.style.width = "100%";
+    renderer.domElement.style.height = "100%";
+    camera.aspect = w / hgt;
+    camera.updateProjectionMatrix();
+  };
+  const ro = new ResizeObserver(resize);
+  ro.observe(container);
+  resize();
+
+  const frame = (now: number) => {
+    raf = requestAnimationFrame(frame);
+    const dt = Math.min(0.1, (now - last) / 1000);
+    last = now;
+    if (paused) return;
+    elapsed += dt;
+    input.update(dt);
+
+    if (input.consumeOverviewToggle()) overview = !overview;
+    if (sim.phase === "aiming") {
+      aim += input.consumeAimDelta();
+      if (input.consumeShot()) shoot();
+    } else {
+      input.consumeAimDelta();
+      input.consumeShot();
+    }
+
+    acc += dt;
+    while (acc >= PHYSICS_STEP) {
+      sim.step();
+      drainEvents();
+      acc -= PHYSICS_STEP;
+    }
+
+    if (sim.phase === "sunk") {
+      const k = Math.min(1, sim.phaseTicks / SIM_HZ / 0.35);
+      if (ballMesh.visible) {
+        ballMesh.position.lerp(sinkTarget.clone().setY(sinkTarget.y + BALL_RADIUS * (1 - 2 * k)), k);
+        ballMesh.scale.setScalar(1 - k * 0.6);
+      }
+    } else if (sim.phase !== "finished") {
+      const t = sim.physics.ball.translation();
+      const r = sim.physics.ball.rotation();
+      ballMesh.position.set(t.x, t.y, t.z);
+      ballMesh.quaternion.set(r.x, r.y, r.z, r.w);
+    }
+
+    for (const s of sim.physics.spinners) {
+      const mesh = course.spinners.find((c) => c.piece === s.piece)?.mesh;
+      mesh?.rotation.set(0, spinnerAngle(s.piece, sim.tick), 0);
+    }
+
+    arrow.visible = sim.phase === "aiming" && !overview;
+    if (arrow.visible) {
+      arrow.position.set(ballMesh.position.x, ballMesh.position.y - BALL_RADIUS + 0.012, ballMesh.position.z);
+      arrow.rotation.y = aim;
+      arrow.scale.set(1, 1, 0.45 + input.power * 1.9);
+      arrowMat.color.setHSL(0.52 - input.power * 0.5, 0.85, 0.6);
+    }
+
+    updateConfetti(dt);
+    env.update(elapsed);
+    course.update(elapsed);
+    updateCamera(dt);
+    renderer.render(scene, camera);
+
+    perfFrames++;
+    perfTime += dt;
+    if (perfTime >= 1) {
+      const fps = perfFrames / perfTime;
+      perfSample = {
+        fps: Math.round(fps),
+        frameMs: Math.round((perfTime / perfFrames) * 10000) / 10,
+        drawCalls: renderer.info.render.calls,
+        triangles: renderer.info.render.triangles,
+        pixelRatio,
+      };
+      slowWindows = fps < 45 ? slowWindows + 1 : 0;
+      if (slowWindows >= 2 && pixelRatio > 1) {
+        pixelRatio = Math.max(1, pixelRatio - 0.25);
+        renderer.setPixelRatio(pixelRatio);
+        resize();
+        slowWindows = 0;
+      }
+      perfFrames = 0;
+      perfTime = 0;
+    }
+    emit();
+  };
+
+  emit();
+  await loaded;
+  if (assetError) {
+    opts.onError("assets");
+  }
+  ready = true;
+  startRound();
+  drainEvents();
+  last = performance.now();
+  raf = requestAnimationFrame(frame);
+
+  return {
+    restart() {
+      sim.dispose();
+      sim = newSimulation();
+      acc = 0;
+      overview = false;
+      startRound();
+      drainEvents();
+    },
+    setPaused(p) {
+      paused = p;
+      if (!p) last = performance.now();
+    },
+    setMuted(m) {
+      audio.muted = m;
+    },
+    toggleOverview() {
+      overview = !overview;
+    },
+    perf: () => perfSample,
+    dispose() {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      input.dispose();
+      audio.dispose();
+      sim.dispose();
+      course.dispose();
+      for (const d of disposables) d.dispose();
+      scene.environment?.dispose();
+      (scene.background as THREE.Texture | null)?.dispose();
+      renderer.dispose();
+      renderer.domElement.remove();
+    },
+  };
+}
