@@ -25,7 +25,8 @@ Next.js 16.5 (App Router, Turbopack), React 19.3, TypeScript 6.0 strict, Tailwin
 - **SDK 0.2** : `runs.start` / `runs.finish` avec preuve ; SDK invité inchangé côté joueur, SDK en ligne.
 - **Site** : pages Connexion et Créer un compte (erreurs par champ, résumé focalisé, états d'envoi), menu de compte, mention « Partie classée » ou « Mode invité » dans le HUD, état « validation en cours », message par statut de résultat, classement sur la fiche du jeu (chargement, erreur avec réessai, vide). Relais `/api` vers l'API.
 - **Compte et RGPD** : page Mon compte (niveau et progression, historique des parties classées, export JSON de toutes les données, suppression définitive confirmée par mot de passe), politique de confidentialité, purge horaire des parties abandonnées depuis plus de 24 h, aucune adresse IP dans les journaux de l'API.
-- **Préparation Vercel + Neon** :
+- **En ligne** : https://nexus-woad-sigma.vercel.app (21/12/2026). Les tests E2E de compte et du site passent contre la production, partie classée complète comprise ; le compte de test a été supprimé ensuite.
+- **Vercel + Neon** :
   - base Neon `nexus` créée (Postgres 18, Francfort) ;
   - projet Vercel `nexus` (racine `apps/web`, Node 24, Fluid compute, région `fra1`) avec ses variables de production chiffrées ;
   - API embarquée dans Next ;
@@ -53,7 +54,7 @@ Next.js 16.5 (App Router, Turbopack), React 19.3, TypeScript 6.0 strict, Tailwin
 
 ## Restant à faire (ordre proposé)
 
-1. **Mise en ligne** : premier `vercel deploy --prod`, vérification en production (inscription, partie classée, cron), puis connexion du dépôt GitHub à Vercel pour déployer à chaque merge sur `main`.
+1. **Après la mise en ligne** : connecter le dépôt GitHub à Vercel pour déployer à chaque merge sur `main`, et vérifier le premier passage du cron dans les logs Vercel.
 2. **Compte** : e-mails (vérification, mot de passe oublié), modification de l'e-mail et du pseudo, mentions légales.
 3. **Hub 3D** : cité flottante, quartiers, portails, chargement à la demande.
 4. **Mini Golf World** : thèmes supplémentaires (Fantasy Forest, Neon City…), plus de trous, puis le multijoueur.

@@ -21,6 +21,8 @@ Sans base de données, le site et le jeu restent utilisables en mode invité ; l
 
 ## Déploiement (Vercel + Neon)
 
+Production : https://nexus-woad-sigma.vercel.app
+
 - Projet Vercel `nexus`, racine `apps/web`, Node 24, Fluid compute, fonctions en `fra1`. Base Neon `nexus` (Postgres 18, `aws-eu-central-1`).
 - Variables de production : `DATABASE_URL` (pooler Neon), `DATABASE_URL_UNPOOLED` (migrations), `RATE_LIMIT_SECRET`, `CRON_SECRET`.
 - Le build de production applique les migrations (`prisma migrate deploy`) ; les previews ne les touchent pas.
