@@ -1,6 +1,7 @@
 import * as THREE from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { GLTFLoader, type GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { holeBounds, type CourseDef } from "../course";
 import { ISLAND_CENTER, SHORE_RADIUS, islandHeight } from "./environment";
 import type { Theme } from "./themes";
@@ -31,7 +32,7 @@ function dequantize(geometry: THREE.BufferGeometry) {
 /** Extrait les maillages d'un glTF avec leur transformation monde, recentrés sur l'axe vertical, pour les instancier. */
 function collectMeshes(root: THREE.Object3D) {
   root.updateMatrixWorld(true);
-  const parts: { geometry: THREE.BufferGeometry; material: THREE.Material | THREE.Material[] }[] = [];
+  const parts: Part[] = [];
   root.traverse((o) => {
     if ((o as THREE.Mesh).isMesh) {
       const mesh = o as THREE.Mesh;
@@ -49,7 +50,22 @@ function collectMeshes(root: THREE.Object3D) {
   const cz = (box.min.z + box.max.z) / 2;
   for (const p of parts) p.geometry.translate(-cx, 0, -cz);
   box.translate(new THREE.Vector3(-cx, 0, -cz));
-  return { parts, box };
+  return { parts: mergeByMaterial(parts), box };
+}
+
+type Part = { geometry: THREE.BufferGeometry; material: THREE.Material | THREE.Material[] };
+
+/** Un InstancedMesh par matériau plutôt que par maillage : une voiture et ses roues ne coûtent qu'un draw call. */
+function mergeByMaterial(parts: Part[]): Part[] {
+  const groups = new Map<THREE.Material | THREE.Material[], THREE.BufferGeometry[]>();
+  for (const p of parts) groups.set(p.material, [...(groups.get(p.material) ?? []), p.geometry]);
+  return [...groups].flatMap(([material, geometries]) => {
+    if (geometries.length === 1 || Array.isArray(material)) return geometries.map((geometry) => ({ geometry, material }));
+    const merged = mergeGeometries(geometries);
+    if (!merged) return geometries.map((geometry) => ({ geometry, material }));
+    for (const g of geometries) g.dispose();
+    return [{ geometry: merged, material }];
+  });
 }
 
 /** Vrai hors des pistes (marge comprise) : le décor ne doit jamais gêner la balle ni la caméra. */
@@ -75,9 +91,27 @@ export function loadDecor(
   lowPower = false,
 ) {
   const isFree = freeArea(course);
+  // Plusieurs entrées peuvent puiser dans le même pack : un seul téléchargement et un seul décodage.
+  const files = new Map<string, Promise<GLTF>>();
+  const load = (file: string) => {
+    let pending = files.get(file);
+    if (!pending) files.set(file, (pending = loader.loadAsync(`${base}/${file}`)));
+    return pending;
+  };
 
-  theme.decor.forEach((spec, specIndex) => {
-    loader.load(`${base}/${spec.file}`, (gltf) => {
+  // Placement dans l'ordre des entrées, une fois tout reçu : le décor ne dépend pas de l'ordre réseau.
+  const loads = theme.decor.map((spec) =>
+    load(spec.file).catch((error: unknown) => {
+      console.warn(`Décor ${spec.file} indisponible`, error);
+      return null;
+    }),
+  );
+  // Emprises des objets solides déjà posés, pour qu'une voiture ne traverse pas une benne.
+  const solids: { x: number; z: number; r: number }[] = [];
+  void Promise.all(loads).then((gltfs) =>
+    theme.decor.forEach((spec, specIndex) => {
+      const gltf = gltfs[specIndex];
+      if (!gltf) return;
       const source = spec.node ? gltf.scene.getObjectByName(spec.node) : gltf.scene;
       if (!source) return;
       const { parts, box } = collectMeshes(source);
@@ -100,8 +134,13 @@ export function loadDecor(
         const [lo, hi] = spec.size ?? spec.scale ?? [1, 1];
         const pick = lo + rand() * (hi - lo);
         const s = spec.size ? pick / maxDim : pick;
+        const footprint = (Math.max(size.x, size.z) * s) / 2;
+        const solid = !spec.file.startsWith("vegetation/");
+        if (solid && solids.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + footprint)) continue;
+        if (solid) solids.push({ x, z, r: footprint });
         dummy.position.set(x, islandHeight(x, z) - box.min.y * s - (spec.sink ?? 0) * size.y * s, z);
-        dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+        const spin = rand();
+        dummy.rotation.set(0, spec.tangent ? -angle + (spin < 0.5 ? 0 : Math.PI) : spin * Math.PI * 2, 0);
         dummy.scale.setScalar(s);
         dummy.updateMatrix();
         matrices.push(dummy.matrix.clone());
@@ -121,8 +160,8 @@ export function loadDecor(
         scene.add(inst);
         onDispose(part.geometry);
       }
-    });
-  });
+    }),
+  );
 
   if (!theme.bench) return;
   loader.load(`${base}/props/painted_wooden_bench.glb`, (gltf) => {

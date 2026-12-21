@@ -33,6 +33,7 @@ Licences acceptées : CC0 1.0 (domaine public) et CC BY 4.0 (attribution obligat
 | Pine Tree | mini-golf-world | vegetation | Sketchfab | https://sketchfab.com/3d-models/pine-tree-d45218a3fab349e5b1de040f29e7b6f9 | CC BY 4.0 | evolveduk | glb | 352 Ko | TESTED | GLB meshopt, textures WebP 512 px | Sapins de la Forêt Enchantée |
 | Various Low-Poly Street Lights | mini-golf-world | props | Sketchfab | https://sketchfab.com/3d-models/various-low-poly-street-lights-1173b0c4d9b0400bbeaafbee0e94ca59 | CC BY 4.0 | KMB3D | glb | 107 Ko | TESTED | GLB meshopt, textures WebP 512 px | Lampadaires de Neon City |
 | Atomic Go-Kart | kart-universe | vehicles | Sketchfab | https://sketchfab.com/3d-models/atomic-go-kart-c3e52f0e828a43c8a9acf88a60b330bc | CC BY 4.0 | Emily | glb | 54 Ko | TESTED | GLB meshopt, textures WebP 512 px | Kart futuriste du joueur |
+| City Builder Bits 1.0 | mini-golf-world | props | KayKit (GitHub officiel) | https://kaylousberg.itch.io/city-builder-bits | CC0 1.0 | Kay Lousberg | glb | 82 Ko | TESTED | GLB unique meshopt (8 modèles), texture WebP 512 px | Voitures garées et mobilier urbain de Neon City |
 
 ## Éléments générés par le code (pas des substituts)
 
