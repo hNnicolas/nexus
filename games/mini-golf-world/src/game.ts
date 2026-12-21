@@ -10,6 +10,7 @@ import { createSimulation, type MiniGolfSimulation, type SimEvent, type SimPhase
 import { buildCourseVisual } from "./scene/course-mesh";
 import { createGltfLoader, loadDecor } from "./scene/decor";
 import { createEnvironment } from "./scene/environment";
+import { createForestDecor } from "./scene/forest";
 import { THEMES } from "./scene/themes";
 import { createGreenMaterial, loadPbr } from "./scene/materials";
 
@@ -139,6 +140,8 @@ export async function mountMiniGolf(container: HTMLElement, opts: MountOptions):
   const course = buildCourseVisual(COURSE, green, wood);
   scene.add(course.group);
   loadDecor(createGltfLoader(manager), base, COURSE, theme, scene, (d) => disposables.push(d));
+  const extras = theme.procedural === "forest" ? createForestDecor(scene, COURSE, { pixelRatio, reducedMotion: opts.reducedMotion }) : null;
+  if (extras) disposables.push(extras);
 
   const ballGeo = new THREE.SphereGeometry(BALL_RADIUS, 32, 16);
   const ballMat = new THREE.MeshPhysicalMaterial({ color: "#ffffff", roughness: 0.35, clearcoat: 0.6 });
@@ -439,6 +442,7 @@ export async function mountMiniGolf(container: HTMLElement, opts: MountOptions):
 
     updateConfetti(dt);
     env.update(elapsed);
+    extras?.update(elapsed);
     course.update(elapsed);
     updateCamera(dt);
     renderer.render(scene, camera);

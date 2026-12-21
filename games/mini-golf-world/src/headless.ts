@@ -1,5 +1,5 @@
 /** Cœur de simulation sans rendu ni DOM : partagé par le jeu et par la validation serveur. */
-export { COURSES, CORAL_REEF, TROPICAL_ISLAND, getCourse, type CourseDef } from "./course";
+export { COURSES, CORAL_REEF, ENCHANTED_FOREST, TROPICAL_ISLAND, getCourse, type CourseDef } from "./course";
 export { loadRapier, SIM_HZ } from "./physics";
 export { strokeCap } from "./rules";
 export {

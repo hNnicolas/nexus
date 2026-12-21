@@ -40,7 +40,8 @@ test("the game page lists every course with a play link", async ({ page }) => {
   await page.goto("/games/mini-golf-world");
   const tracks = page.getByRole("region", { name: "Parcours" });
   await expect(tracks.getByRole("heading", { name: "Tropical Island" })).toBeVisible();
-  await expect(tracks.getByRole("listitem")).toHaveCount(2);
+  await expect(tracks.getByRole("listitem")).toHaveCount(3);
+  await expect(tracks.getByRole("listitem").filter({ hasText: "Forêt Enchantée" })).toContainText("3 trous · par 8");
   await expect(tracks.getByRole("listitem").filter({ hasText: "Récif de Corail" })).toContainText("3 trous · par 8");
   await expect(page.getByRole("region", { name: "Classement · Récif de Corail" })).toBeVisible();
   await tracks.getByRole("link", { name: "Jouer : Tropical Island" }).click();
