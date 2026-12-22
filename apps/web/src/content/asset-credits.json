@@ -473,5 +473,38 @@
     "source": "Kenney (miroir GitHub)",
     "game": "kart-universe",
     "use": "Tribunes, stands, banderoles, drapeaux et arbres du Circuit des Falaises"
+  },
+  {
+    "name": "Conus (Single Model From Asset Pack)",
+    "authors": [
+      "Cherk"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/conus-single-model-from-asset-pack-701015e94ebd4717aba364343262f8c9",
+    "source": "Sketchfab",
+    "game": "kart-universe",
+    "use": "Plots de signalisation des circuits"
+  },
+  {
+    "name": "Safety Rail (Single Model From Asset Pack)",
+    "authors": [
+      "Cherk"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/safety-rail-single-model-from-asset-pack-dd72781688734324ae9b1829fbaacb3f",
+    "source": "Sketchfab",
+    "game": "kart-universe",
+    "use": "Rails de sécurité le long des stands"
+  },
+  {
+    "name": "Fence (Single Model From Asset Pack)",
+    "authors": [
+      "Cherk"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/fence-single-model-from-asset-pack-a422bc0e68dc4ed4b464f04cca0529a2",
+    "source": "Sketchfab",
+    "game": "kart-universe",
+    "use": "Grillages derrière les tribunes"
   }
 ]

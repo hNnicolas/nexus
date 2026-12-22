@@ -82,7 +82,58 @@ export const CLIFF_CIRCUIT: TrackDef = {
   },
 };
 
-export const TRACKS: readonly TrackDef[] = [AURORA_LOOP, CLIFF_CIRCUIT];
+export const SUNSET_VALLEY: TrackDef = {
+  id: "vallee-du-couchant",
+  name: "Vallée du Couchant",
+  tagline: "Karting de campagne au coucher du soleil : épingles serrées, chicanes en S et tribunes pleines.",
+  points: [
+    [0.0, 0.0],
+    [0.0, -58.7],
+    [5.9, -88.1],
+    [29.4, -95.4],
+    [64.6, -96.3],
+    [85.1, -108.6],
+    [85.1, -129.1],
+    [64.6, -143.2],
+    [17.6, -143.2],
+    [-26.4, -143.2],
+    [-49.9, -135.0],
+    [-58.7, -117.4],
+    [-70.4, -99.8],
+    [-91.0, -95.4],
+    [-107.1, -79.3],
+    [-108.0, -44.0],
+    [-108.0, -11.7],
+    [-99.8, 5.9],
+    [-76.3, 11.7],
+    [-57.2, 19.1],
+    [-48.4, 38.2],
+    [-47.0, 64.6],
+    [-35.2, 82.2],
+    [-17.6, 83.7],
+    [-2.9, 73.4],
+    [0.0, 47.0],
+  ],
+  width: 11,
+  laps: 3,
+  boostPads: [
+    { s: 40, offset: 0 },
+    { s: 280, offset: -2 },
+    { s: 520, offset: 2 },
+  ],
+  theme: {
+    sky: { top: "#3d4f9a", horizon: "#ffb27a" },
+    ground: "#7fb04a",
+    asphalt: "#3a3c42",
+    curbs: ["#f4f4f4", "#e02a2f"],
+    accent: "#ffffff",
+    glow: "#ff7a1a",
+    style: "day",
+    setting: "valley",
+  },
+};
+
+export const TRACKS: readonly TrackDef[] = [AURORA_LOOP, CLIFF_CIRCUIT, SUNSET_VALLEY];
 
 export function getTrack(id: string | null | undefined): TrackDef | undefined {
   return TRACKS.find((t) => t.id === id);

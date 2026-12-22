@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { KART_RADIUS } from "../race";
 import { pointAt, project, type TrackGeometry } from "../track";
+import { dressTrackside } from "./trackside";
 import { partsOf, type World } from "./world";
 
 const SKY_FRAG = /* glsl */ `
@@ -105,7 +106,9 @@ export function buildCoastWorld(
   const { theme } = track.def;
   const disposables: { dispose(): void }[] = [];
   const instanced: THREE.InstancedMesh[] = [];
-  const sunDir = new THREE.Vector3(0.45, 0.62, -0.64).normalize();
+  const valley = theme.setting === "valley";
+  // Vallée : soleil bas et chaud, de fin de journée.
+  const sunDir = valley ? new THREE.Vector3(-0.7, 0.28, -0.66).normalize() : new THREE.Vector3(0.45, 0.62, -0.64).normalize();
 
   const skyGeo = new THREE.SphereGeometry(600, 32, 16);
   const skyMat = new THREE.ShaderMaterial({
@@ -136,7 +139,7 @@ export function buildCoastWorld(
   const cx = (minX + maxX) / 2;
   const cz = (minZ + maxZ) / 2;
   const span = Math.max(maxX - minX, maxZ - minZ);
-  const island = span * 0.82;
+  const island = span * (valley ? 1.25 : 0.82);
 
   // Île d'herbe, liseré de sable, mer.
   const grass = grassTexture(theme.ground);
@@ -166,7 +169,8 @@ export function buildCoastWorld(
   });
   const water = new THREE.Mesh(waterGeo, waterMat);
   water.position.set(cx, -0.6, cz);
-  scene.add(ground, sand, water);
+  scene.add(ground, water);
+  if (!valley) scene.add(sand);
   disposables.push(grass, groundGeo, groundMat, sandGeo, sandMat, waterGeo, waterMat);
 
   let seed = 4321;
@@ -187,7 +191,8 @@ export function buildCoastWorld(
     pos.setXYZ(i, x * k, Math.max(y * k, -0.25), z * k);
   }
   rockGeo.computeVertexNormals();
-  const rockMat = new THREE.MeshStandardMaterial({ color: "#d8c9a6", roughness: 0.95, flatShading: true });
+  // Île : falaises de calcaire ; vallée : collines herbeuses qui ferment l'horizon.
+  const rockMat = new THREE.MeshStandardMaterial({ color: valley ? "#6f9447" : "#d8c9a6", roughness: 0.95, flatShading: true });
   const rockCount = opts.lite ? 50 : 90;
   const rocks = new THREE.InstancedMesh(rockGeo, rockMat, rockCount);
   const m = new THREE.Matrix4();
@@ -198,8 +203,8 @@ export function buildCoastWorld(
   for (let i = 0; i < rockCount; i++) {
     const far = i > rockCount * 0.7;
     const a = rand() * Math.PI * 2;
-    const r = far ? island * (1.6 + rand() * 1.6) : island + 4 + rand() * 16;
-    const size = far ? 18 + rand() * 30 : 5 + rand() * 9;
+    const r = valley ? island * (0.95 + rand() * 0.6) : far ? island * (1.6 + rand() * 1.6) : island + 4 + rand() * 16;
+    const size = valley ? 30 + rand() * 45 : far ? 18 + rand() * 30 : 5 + rand() * 9;
     v.set(cx + Math.cos(a) * r, size * (far ? 0.05 : 0.2), cz + Math.sin(a) * r);
     q.setFromEuler(e.set(0, rand() * Math.PI * 2, 0));
     rocks.setMatrixAt(i, m.compose(v, q, sc.set(size * (1 + rand() * 0.6), size * (0.7 + rand() * 0.9), size)));
@@ -353,11 +358,34 @@ export function buildCoastWorld(
     if (clear(p.x, p.z, 3)) placeFit(i % 2 ? "tentLong" : "tent", p.x, p.z, p.heading - Math.PI / 2, 4);
   }
 
+  const trackside = dressTrackside({
+    scene,
+    track,
+    lite: opts.lite,
+    shadows: opts.shadows,
+    wallOffset,
+    rand,
+    free: (x, z, r) => onIsland(x, z, Math.max(r, 2)) && clear(x, z, r),
+    beside,
+    placeFit,
+    instanced,
+    disposables,
+  });
+
   for (const [name, matrices] of placements) {
     const info = partsOf(opts.props!, name);
     if (!info) continue;
     for (const part of info.parts) {
-      const inst = new THREE.InstancedMesh(part.geometry, part.material, matrices.length);
+      // Transparence par mélange (grillage) : découpe alpha, sans tri par instance.
+      let material = part.material;
+      if (material instanceof THREE.MeshStandardMaterial && material.transparent && material.map) {
+        material = material.clone();
+        material.transparent = false;
+        material.alphaTest = 0.5;
+        material.side = THREE.DoubleSide;
+        disposables.push(material);
+      }
+      const inst = new THREE.InstancedMesh(part.geometry, material, matrices.length);
       const tmp = new THREE.Matrix4();
       matrices.forEach((placement, i) => inst.setMatrixAt(i, tmp.multiplyMatrices(placement, part.local)));
       inst.castShadow = opts.shadows;
@@ -368,8 +396,8 @@ export function buildCoastWorld(
     }
   }
 
-  const hemi = new THREE.HemisphereLight("#cfe9ff", "#5f8f3a", 1.25);
-  const sun = new THREE.DirectionalLight("#fff1d6", 3.2);
+  const hemi = valley ? new THREE.HemisphereLight("#ffd2b0", "#4f6f2f", 1.1) : new THREE.HemisphereLight("#cfe9ff", "#5f8f3a", 1.25);
+  const sun = new THREE.DirectionalLight(valley ? "#ffc58a" : "#fff1d6", valley ? 2.8 : 3.2);
   sun.castShadow = opts.shadows;
   sun.shadow.mapSize.set(2048, 2048);
   const cam = sun.shadow.camera;
@@ -388,6 +416,7 @@ export function buildCoastWorld(
       sky.position.copy(focus);
       skyMat.uniforms.uTime!.value = time;
       waterMat.uniforms.uTime!.value = time;
+      trackside.update(time);
     },
     dispose() {
       for (const d of disposables) d.dispose();

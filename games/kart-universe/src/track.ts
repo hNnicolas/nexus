@@ -17,6 +17,8 @@ export interface TrackTheme {
   glow: string;
   /** "neon" : colonie spatiale de nuit ; "day" : circuit côtier en plein soleil. */
   style?: "neon" | "day";
+  /** Décor de jour : île entourée par la mer, ou vallée bordée de collines au soleil couchant. */
+  setting?: "island" | "valley";
 }
 
 export interface TrackDef {

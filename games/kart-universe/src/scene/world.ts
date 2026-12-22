@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { KART_RADIUS } from "../race";
 import { pointAt, project, type TrackGeometry } from "../track";
 import type { PbrSet } from "./assets";
+import { dressTrackside, type Trackside } from "./trackside";
 
 export interface World {
   update(time: number, focus: THREE.Vector3): void;
@@ -259,6 +260,27 @@ export function buildWorld(
   }
 
   const instanced: THREE.InstancedMesh[] = [];
+  let trackside: Trackside | null = null;
+  if (opts.props) {
+    const radius2 = span * 1.6;
+    trackside = dressTrackside({
+      scene,
+      track,
+      lite: opts.lite,
+      shadows: opts.shadows,
+      neon: true,
+      wallOffset,
+      rand,
+      free: (x, z, r) => Math.hypot(x - cx, z - cz) < radius2 - 10 && Math.abs(project(track, x, z).offset) > wallOffset + 0.6 + Math.max(r, 0),
+      beside: (s, off) => {
+        const p = pointAt(track, s);
+        return { x: p.x - p.tz * off, z: p.z + p.tx * off, heading: Math.atan2(p.tx, p.tz) };
+      },
+      placeFit,
+      instanced,
+      disposables,
+    });
+  }
   for (const [name, matrices] of placements) {
     const info = partsOf(opts.props!, name);
     if (!info) continue;
@@ -342,6 +364,7 @@ export function buildWorld(
       moon.target.position.copy(focus);
       sky.position.copy(focus);
       skyMat.uniforms.uTime!.value = time;
+      trackside?.update(time);
       if (droneMeshes.length) {
         for (let d = 0; d < droneCount; d++) {
           // Chaque drone balaie un tronçon de piste en va-et-vient, légèrement décalé sur le côté.
