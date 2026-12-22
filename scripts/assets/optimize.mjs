@@ -59,12 +59,13 @@ async function optimizeModel(asset, src, out) {
   const foliage = await restoreAlpha(doc, join(src, `${asset.id}_alpha.jpg`));
   const before = triangleCount(doc);
   // Les feuillages sont des cartes à découpe alpha : les simplifier détruit UV et silhouettes.
-  const ratio = foliage ? 1 : Math.min(1, TRIANGLE_BUDGET / before);
+  const ratio = foliage ? 1 : Math.min(1, (asset.triangles ?? TRIANGLE_BUDGET) / before);
   const textureSize = asset.textureSize ?? TEXTURE_SIZE.model;
   // Personnages : seule la première image de l'animation sert (pose figée en jeu).
   if (asset.pose) for (const anim of doc.getRoot().listAnimations()) freezeFirstFrame(anim);
   const steps = [dedup(), weld()];
-  if (ratio < 1) steps.push(simplify({ simplifier: MeshoptSimplifier, ratio, error: 0.01 }));
+  // Tolérance d'erreur relevée pour les modèles très denses (scans, objets sculptés) qui n'atteindraient pas leur budget.
+  if (ratio < 1) steps.push(simplify({ simplifier: MeshoptSimplifier, ratio, error: asset.simplifyError ?? 0.01 }));
   steps.push(
     prune(),
     textureCompress({ encoder: sharp, targetFormat: "webp", resize: [textureSize, textureSize] }),

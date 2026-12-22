@@ -10,14 +10,14 @@ test("home exposes a single h1 and links to the playable game @responsive", asyn
 
 test("catalog filters, announces results and shows an empty state", async ({ page }) => {
   await page.goto("/games");
-  await expect(page.getByRole("status")).toHaveText("5 jeux");
+  await expect(page.getByRole("status")).toHaveText("6 jeux");
   await page.getByRole("button", { name: "Sport" }).click();
   await expect(page.getByRole("status")).toHaveText("1 jeu");
   await page.getByRole("button", { name: "Tous" }).click();
   await page.getByRole("searchbox", { name: "Rechercher un jeu" }).fill("zzz");
   await expect(page.getByText("Aucun jeu ne correspond.")).toBeVisible();
   await page.getByRole("button", { name: "Réinitialiser les filtres" }).click();
-  await expect(page.getByRole("status")).toHaveText("5 jeux");
+  await expect(page.getByRole("status")).toHaveText("6 jeux");
 });
 
 test("games in development have no play link", async ({ page }) => {
