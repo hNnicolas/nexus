@@ -5,6 +5,7 @@ import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
 import type { GameSlug } from "@nexus/shared-types";
 import type { HubPortal } from "@/content/hub";
 
@@ -29,6 +30,20 @@ const DRAG_THRESHOLD = 6;
 const CORE_RADIUS = 8;
 const PLATFORM_RADIUS = 4.4;
 const ISLAND_URL = "/assets/hub/props/kaykit_medieval_hexagon.glb";
+const CHARACTER_URL = (id: string) => `/assets/hub/characters/kaykit_${id}.glb`;
+
+type Cast = { id: string; clip: "Idle" | "Cheer" | "Spellcasting"; weapon?: string };
+/** Deux habitants par portail, choisis pour l'univers du jeu ; l'ordre suit celui des portails. */
+const PLATFORM_CAST: Record<string, readonly Cast[]> = {
+  "mini-golf-world": [{ id: "rogue", clip: "Cheer" }, { id: "barbarian", clip: "Idle" }],
+  "kart-universe": [{ id: "knight", clip: "Cheer", weapon: "1H_Sword" }, { id: "rogue_hooded", clip: "Idle" }],
+  "party-rush": [{ id: "barbarian", clip: "Cheer" }, { id: "mage", clip: "Idle", weapon: "2H_Staff" }],
+  "dungeon-zero": [{ id: "skeleton_warrior", clip: "Idle" }, { id: "skeleton_mage", clip: "Spellcasting" }],
+  neocity: [{ id: "mage", clip: "Spellcasting", weapon: "2H_Staff" }, { id: "knight", clip: "Idle", weapon: "1H_Sword" }],
+};
+const CENTER_CAST: readonly Cast[] = [{ id: "rogue_hooded", clip: "Cheer" }, { id: "knight", clip: "Idle", weapon: "1H_Sword" }];
+/** Pièces d'équipement toujours visibles ; les armes ne le sont que si le rôle en prévoit une. */
+const WEARABLE = /Helmet|Hat|Cape|Cloak|Hood|Eyes|Jaw/;
 
 const BASIC_VERTEX = /* glsl */ `
 varying vec2 vUv;
@@ -614,9 +629,10 @@ export function createHubScene(container: HTMLElement, opts: HubSceneOptions): H
       pine.position.set((rand() - 0.5) * s, 0.2, (rand() - 0.5) * s);
       g.add(pine);
     }
+    // Hors du cercle parcouru par la caméra (rayon 34) : jamais d'îlot collé à l'objectif.
     const a = (i / 8) * Math.PI * 2 + 0.3;
-    const r = 30 + rand() * 20;
-    g.position.set(Math.cos(a) * r, -4 + rand() * 14, Math.sin(a) * r);
+    const r = 48 + rand() * 22;
+    g.position.set(Math.cos(a) * r, -8 + rand() * 14, Math.sin(a) * r);
     g.userData.phase = rand() * 6;
     islets.push(g);
     scene.add(g);
@@ -638,6 +654,51 @@ export function createHubScene(container: HTMLElement, opts: HubSceneOptions): H
     scene.add(g);
     return { g, r: 55 + i * 12, h: 22 + i * 6, speed: 0.08 + i * 0.03, phase: i * 1.7 };
   });
+
+  // Habitants KayKit (CC0), animés ; sur mobile, un seul par portail et aucun au centre.
+  const mixers: THREE.AnimationMixer[] = [];
+  const cast: { at: THREE.Object3D; x: number; z: number; face: number; role: Cast }[] = [];
+  portals.forEach((p) => {
+    const roles = PLATFORM_CAST[p.slug] ?? [];
+    roles.slice(0, lowPower ? 1 : 2).forEach((role, k) => {
+      const side = k === 0 ? -1 : 1;
+      // De part et d'autre du portail, un peu en avant, tournés vers l'extérieur de la cité.
+      const tangent = p.angle + Math.PI / 2;
+      cast.push({ at: p.group, x: Math.sin(tangent) * 2.6 * side + Math.sin(p.angle) * 0.8, z: Math.cos(tangent) * 2.6 * side + Math.cos(p.angle) * 0.8, face: p.angle, role });
+    });
+  });
+  if (!lowPower) CENTER_CAST.forEach((role, k) => cast.push({ at: scene, x: (k ? 1 : -1) * 3.2, z: 3.2, face: 0.2 * (k ? 1 : -1), role }));
+  const characterFiles = new Map<string, Promise<{ scene: THREE.Group; animations: THREE.AnimationClip[] } | null>>();
+  const characters: THREE.Object3D[] = [];
+  for (const c of cast) {
+    let file = characterFiles.get(c.role.id);
+    if (!file) {
+      file = loader.loadAsync(CHARACTER_URL(c.role.id)).catch(() => null);
+      characterFiles.set(c.role.id, file);
+    }
+    void file.then((gltf) => {
+      if (!gltf || disposed) return;
+      const figure = cloneSkinned(gltf.scene);
+      figure.traverse((o) => {
+        if (o instanceof THREE.Mesh && !(o instanceof THREE.SkinnedMesh)) o.visible = WEARABLE.test(o.name) || o.name === c.role.weapon;
+      });
+      figure.scale.setScalar(1.15);
+      figure.position.set(c.x, c.at === scene ? 1.0 : 0, c.z);
+      figure.rotation.y = c.face;
+      c.at.add(figure);
+      characters.push(figure);
+      const clip = THREE.AnimationClip.findByName(gltf.animations, c.role.clip) ?? gltf.animations[0];
+      if (clip) {
+        const mixer = new THREE.AnimationMixer(figure);
+        const action = mixer.clipAction(clip);
+        action.time = Math.random() * clip.duration;
+        action.play();
+        mixer.update(0);
+        mixers.push(mixer);
+      }
+      render();
+    });
+  }
 
   let yaw = 0.35;
   let targetYaw: number | null = null;
@@ -722,6 +783,7 @@ export function createHubScene(container: HTMLElement, opts: HubSceneOptions): H
       yaw += dt * DRIFT_SPEED;
     }
     animate(time);
+    for (const m of mixers) m.update(dt);
     applyHighlights(false, dt);
     placeCamera();
     render();
@@ -871,6 +933,18 @@ export function createHubScene(container: HTMLElement, opts: HubSceneOptions): H
           for (const m of [o.material].flat()) (m as THREE.Material).dispose();
         }
       });
+      for (const m of mixers) m.stopAllAction();
+      for (const c of characters) c.removeFromParent();
+      void Promise.all(characterFiles.values()).then((files) =>
+        files.forEach((gltf) =>
+          gltf?.scene.traverse((o) => {
+            if (o instanceof THREE.Mesh) {
+              o.geometry.dispose();
+              for (const m of [o.material].flat()) (m as THREE.Material).dispose();
+            }
+          }),
+        ),
+      );
       composer?.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
