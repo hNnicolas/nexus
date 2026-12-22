@@ -21,14 +21,15 @@ test("kawaii town loads the city, starts the matsuri day and keeps keyboard cont
   const map = page.getByRole("button", { name: "Carte" });
   await map.click();
   await expect(map).toHaveAttribute("aria-pressed", "true");
-  await map.click();
+  const stage = page.getByRole("application", { name: "Ville de Kawaii Town" });
+  await stage.focus();
+  await page.keyboard.press("Escape");
   await expect(map).toHaveAttribute("aria-pressed", "false");
   await page.getByRole("button", { name: "Pause" }).click();
   const dialog = page.getByRole("dialog", { name: "Pause" });
   await expect(dialog.getByRole("button", { name: "Reprendre" })).toBeFocused();
   await expect(dialog).toContainText("trois stands à la fois passent commande");
   await page.keyboard.press("Escape");
-  const stage = page.getByRole("application", { name: "Ville de Kawaii Town" });
   await expect(stage).toBeFocused();
   await page.keyboard.down("ArrowUp");
   await page.waitForTimeout(800);

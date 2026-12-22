@@ -704,6 +704,8 @@ export function mountKawaii(container: HTMLElement, opts: KawaiiMountOptions): K
   };
 
   let raf = 0;
+  let mapRendered = false;
+  let mapRenderedAt = 0;
   let last = performance.now();
   let acc = 0;
   let time = 0;
@@ -815,7 +817,14 @@ export function mountKawaii(container: HTMLElement, opts: KawaiiMountOptions): K
     sun.target.position.copy(focus);
     sky.position.copy(camera.position);
     skyMat.uniforms.uTime!.value = time;
-    renderer.render(scene, camera);
+    // Vue carte : la ville entière à l'écran. Ombres calculées une seule fois et 10 images/s suffisent, la scène bouge peu.
+    renderer.shadowMap.autoUpdate = !mapView;
+    if (mapView && !mapRendered) renderer.shadowMap.needsUpdate = true;
+    if (!mapView || time - mapRenderedAt > 0.1 || !mapRendered) {
+      renderer.render(scene, camera);
+      mapRenderedAt = time;
+    }
+    mapRendered = mapView;
 
     if (minimap && Math.floor(time * 10) !== Math.floor((time - dt) * 10)) {
       const markers: MinimapMarker[] = [];
