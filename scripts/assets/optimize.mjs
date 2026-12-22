@@ -91,7 +91,7 @@ async function optimizeBundle(asset, src, out) {
   doc.getRoot().listScenes().forEach((s, i) => i > 0 && s.dispose());
   const scene = doc.getRoot().getDefaultScene() ?? doc.getRoot().listScenes()[0];
   const wrap = (d, sc, file) => {
-    const node = d.createNode(file.replace(/\.(glb|gltf)$/, ""));
+    const node = d.createNode(file.split("/").pop().replace(/\.(glb|gltf)$/, ""));
     for (const child of sc.listChildren()) node.addChild(child);
     sc.addChild(node);
   };
