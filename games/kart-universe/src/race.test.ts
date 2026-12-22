@@ -118,3 +118,110 @@ describe("race", () => {
     expect(race.karts[0]!.boostTicks).toBeGreaterThan(0);
   });
 });
+
+describe("items", () => {
+  const withItems = (seed = 7) => createRace(AURORA_LOOP, { karts: 5, items: true, seed });
+  const toRacing = (race: Race) => {
+    while (race.phase === "countdown") race.step(race.karts.map(() => IDLE));
+  };
+  const park = (race: Race, i: number, x: number, z: number) => {
+    const k = race.karts[i]! as { x: number; z: number; vx: number; vz: number; speed: number; trackIndex: number };
+    k.x = x;
+    k.z = z;
+    k.vx = k.vz = k.speed = 0;
+    k.trackIndex = project(race.track, x, z).index;
+  };
+
+  it("keeps the time trial free of boxes", () => {
+    expect(createRace(AURORA_LOOP, { karts: 1 }).boxes).toHaveLength(0);
+    expect(withItems().boxes.length).toBeGreaterThan(0);
+  });
+
+  it("gives an item from a box, then makes the box wait before respawning", () => {
+    const race = withItems();
+    toRacing(race);
+    const box = race.boxes[0]!;
+    park(race, 0, box.x, box.z);
+    race.step(race.karts.map(() => IDLE));
+    const k = race.karts[0]!;
+    expect(k.item).not.toBeNull();
+    expect(race.takeEvents()).toContainEqual({ type: "item", kart: 0, item: k.item, action: "pickup" });
+    expect(box.readyTick).toBeGreaterThan(race.tick);
+  });
+
+  it("replays identically with the same seed and inputs", () => {
+    const play = (seed: number) => {
+      const race = withItems(seed);
+      const log = run(race, (r) => r.karts.map((_, i) => aiInput(r, i, AI_PROFILES[i]!)), 60 * 200);
+      return { log, karts: race.karts.map((k) => [k.x, k.z, k.item, k.spinTicks]) };
+    };
+    expect(play(3)).toEqual(play(3));
+  });
+
+  it("spins out a kart that drives over a mine, unless its shield takes the hit", () => {
+    const race = withItems();
+    toRacing(race);
+    const mines = race.mines as { id: number; x: number; z: number; owner: number; armTick: number; expireTick: number }[];
+    const k = race.karts[1]! as { x: number; z: number; shieldTicks: number; spinTicks: number };
+    mines.push({ id: 99, x: k.x, z: k.z, owner: 0, armTick: 0, expireTick: 1e9 });
+    race.step(race.karts.map(() => IDLE));
+    expect(k.spinTicks).toBeGreaterThan(0);
+    expect(race.mines).toHaveLength(0);
+
+    k.spinTicks = 0;
+    k.shieldTicks = 100;
+    mines.push({ id: 100, x: k.x, z: k.z, owner: 0, armTick: 0, expireTick: 1e9 });
+    race.step(race.karts.map(() => IDLE));
+    expect(k.spinTicks).toBe(0);
+    expect(k.shieldTicks).toBe(0);
+    expect(race.takeEvents()).toContainEqual({ type: "hit", kart: 1, by: 0, item: "mine", blocked: true });
+  });
+
+  it("uses an item only once the roulette has stopped, on a fresh press", () => {
+    const race = withItems();
+    toRacing(race);
+    const k = race.karts[0]! as { item: string | null; itemRoll: number; shieldTicks: number };
+    k.item = "shield";
+    k.itemRoll = 5;
+    const press = race.karts.map((_, i) => (i === 0 ? { ...IDLE, item: true } : IDLE));
+    race.step(press);
+    expect(k.item).toBe("shield");
+    for (let t = 0; t < 6; t++) race.step(press);
+    expect(k.item).toBe("shield");
+    race.step(race.karts.map(() => IDLE));
+    race.step(press);
+    expect(k.item).toBeNull();
+    expect(k.shieldTicks).toBeGreaterThan(0);
+  });
+
+  it("lets AI racers pick up and use every kind of item over a full race", () => {
+    const race = withItems(11);
+    const log = run(race, (r) => r.karts.map((_, i) => aiInput(r, i, AI_PROFILES[i]!)), 60 * 400);
+    const picked = log.filter((e) => e.type === "item" && e.action === "pickup");
+    const used = new Set(log.flatMap((e) => (e.type === "item" && e.action === "use" ? [e.item] : [])));
+    expect(race.phase).toBe("finished");
+    expect(picked.length).toBeGreaterThan(10);
+    expect([...used].sort()).toEqual(["drone", "mine", "shield", "turbo"]);
+    expect(log.some((e) => e.type === "hit")).toBe(true);
+  });
+
+  it("sends a drone at the kart just ahead", () => {
+    const race = withItems();
+    toRacing(race);
+    const order = race.standings();
+    const chaser = order[3]!;
+    const ahead = order[2]!;
+    const k = race.karts[chaser]! as { item: string | null; itemRoll: number };
+    k.item = "drone";
+    k.itemRoll = 0;
+    race.step(race.karts.map((_, i) => (i === chaser ? { ...IDLE, item: true } : IDLE)));
+    expect(race.drones).toHaveLength(1);
+    expect(race.drones[0]!.target).toBe(ahead);
+    let hit = false;
+    for (let t = 0; t < 600 && !hit; t++) {
+      race.step(race.karts.map(() => IDLE));
+      hit = race.takeEvents().some((e) => e.type === "hit" && e.kart === ahead && e.item === "drone");
+    }
+    expect(hit).toBe(true);
+  });
+});

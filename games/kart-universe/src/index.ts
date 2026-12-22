@@ -13,3 +13,4 @@ export {
   type KartState,
 } from "./game";
 export type { TouchControls } from "./input";
+export { ITEM_NAMES, type ItemKind } from "./race";

@@ -41,5 +41,17 @@ export function aiInput(race: Race, kart: number, profile: AiProfile): KartInput
   for (let i = 0; i < span; i++) kmax = Math.max(kmax, track.curvature[(from + i) % track.count]!);
   const target2 = kmax > 1e-4 ? Math.sqrt(profile.grip / kmax) : 1e9;
   const throttle: KartInput["throttle"] = speed < target2 ? 1 : speed > target2 + 2.5 ? -1 : 0;
-  return { throttle, steer, drift: false };
+  return { throttle, steer, drift: false, item: wantsItem(race, kart, kmax, speed) };
+}
+
+/** Turbo en ligne droite, mine quand quelqu'un colle, bouclier et drone sans attendre. */
+function wantsItem(race: Race, kart: number, kmax: number, speed: number): boolean {
+  const k = race.karts[kart]!;
+  if (!k.item || k.itemRoll > 0) return false;
+  if (k.item === "turbo") return kmax < 0.015 && speed > 14;
+  if (k.item === "mine") {
+    const me = race.progress(kart);
+    return race.karts.some((_, j) => j !== kart && me - race.progress(j) > 3 && me - race.progress(j) < 25);
+  }
+  return true;
 }
