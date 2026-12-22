@@ -1,3 +1,4 @@
+import { TRACKS } from "@nexus/kart-universe/tracks";
 import { COURSES, coursePar } from "@nexus/mini-golf-world/courses";
 import type { GameGenre, GameManifest, GameSlug } from "@nexus/shared-types";
 
@@ -118,5 +119,11 @@ export const PLAY_TRACKS: Partial<Record<GameSlug, readonly { id: string; name: 
     name: c.name,
     summary: `${c.holes.length} trous · par ${coursePar(c)}`,
     href: `/games/mini-golf-world/play?parcours=${c.id}`,
+  })),
+  "kart-universe": TRACKS.map((t) => ({
+    id: t.id,
+    name: t.name,
+    summary: `${t.laps} tours · ${t.tagline}`,
+    href: `/games/kart-universe/play?circuit=${t.id}`,
   })),
 };

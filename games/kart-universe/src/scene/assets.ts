@@ -25,7 +25,10 @@ export interface KartAssets {
 }
 
 /** Charge les modèles et textures du kart ; un asset manquant vaut null et le rendu retombe sur la géométrie du code. */
-export async function loadKartAssets(base: string, opts: { anisotropy: number; lite: boolean; characters: readonly string[] }): Promise<KartAssets> {
+export async function loadKartAssets(
+  base: string,
+  opts: { anisotropy: number; lite: boolean; characters: readonly string[]; style: "neon" | "day" },
+): Promise<KartAssets> {
   const disposables: { dispose(): void }[] = [];
   const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const textures = new THREE.TextureLoader();
@@ -75,21 +78,27 @@ export async function loadKartAssets(base: string, opts: { anisotropy: number; l
     }
   };
 
-  const characterList = await Promise.all(opts.characters.map((id) => model(`characters/${id}.glb`)));
-  const characters = Object.fromEntries(opts.characters.map((id, i) => [id, characterList[i] ?? null]));
-  const [drone, mine] = await Promise.all([model("items/scifi_drone.glb"), model("items/thorned_mine.glb")]);
-  const extras = ["scifi_tower", "scifi_laser_barrier", "scifi_terminal", "scifi_gate", "quad_drone"] as const;
-  const [karts, atomic, kaykit, asphalt, ground, ...sketchfab] = await Promise.all([
+  // Seul le décor du circuit choisi est téléchargé ; tout part en parallèle.
+  const decor = opts.style === "day" ? (["kenney_racing_kit"] as const) : (["kaykit_space_base_bits", "scifi_tower", "scifi_laser_barrier", "scifi_terminal", "scifi_gate", "quad_drone"] as const);
+  const [karts, atomic, asphalt, ground, drone, mine, characterList, decorList] = await Promise.all([
     model("vehicles/kenney_car_kit.glb"),
     model("vehicles/atomic_go_kart.glb"),
-    model("props/kaykit_space_base_bits.glb"),
     pbr("asphalt_track"),
-    pbr("cracked_red_ground"),
-    ...extras.map((id) => model(`props/${id}.glb`)),
+    opts.style === "day" ? Promise.resolve(null) : pbr("cracked_red_ground"),
+    model("items/scifi_drone.glb"),
+    model("items/thorned_mine.glb"),
+    Promise.all(opts.characters.map((id) => model(`characters/${id}.glb`))),
+    Promise.all(decor.map((id) => model(`props/${id}.glb`))),
   ]);
+  const characters = Object.fromEntries(opts.characters.map((id, i) => [id, characterList[i] ?? null]));
   // Une seule racine de décor : le monde y cherche chaque modèle par son nom.
-  const loaded = [kaykit, ...sketchfab.map((scene, i) => scene && Object.assign(scene, { name: extras[i] }))];
-  const props = loaded.some(Boolean) ? new THREE.Group().add(...loaded.filter((o): o is THREE.Group => o !== null)) : null;
+  const loaded: THREE.Object3D[] = [];
+  decorList.forEach((scene, i) => {
+    if (!scene) return;
+    scene.name = decor[i]!;
+    loaded.push(scene);
+  });
+  const props = loaded.length ? new THREE.Group().add(...loaded) : null;
   return {
     karts,
     atomic,

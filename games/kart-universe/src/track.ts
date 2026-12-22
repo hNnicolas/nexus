@@ -15,11 +15,15 @@ export interface TrackTheme {
   /** Néon principal (bords de piste, barrières) et secondaire (vibreurs, portique). */
   accent: string;
   glow: string;
+  /** "neon" : colonie spatiale de nuit ; "day" : circuit côtier en plein soleil. */
+  style?: "neon" | "day";
 }
 
 export interface TrackDef {
   id: string;
   name: string;
+  /** Une phrase pour la page du jeu. */
+  tagline: string;
   /** Points de contrôle de la ligne médiane, dans l'ordre de course ; le premier est sur la ligne de départ. */
   points: readonly (readonly [number, number])[];
   width: number;

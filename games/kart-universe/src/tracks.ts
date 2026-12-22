@@ -3,6 +3,7 @@ import type { TrackDef } from "./track";
 export const AURORA_LOOP: TrackDef = {
   id: "aurora-loop",
   name: "Boucle Aurora",
+  tagline: "Nuit martienne, colonie spatiale et néons sous l'aurore.",
   points: [
     [0, 0],
     [60, 0],
@@ -37,7 +38,51 @@ export const AURORA_LOOP: TrackDef = {
   },
 };
 
-export const TRACKS: readonly TrackDef[] = [AURORA_LOOP];
+export const CLIFF_CIRCUIT: TrackDef = {
+  id: "circuit-des-falaises",
+  name: "Circuit des Falaises",
+  tagline: "Plein soleil sur une île : tribunes, épingles et lacets au bord de la mer.",
+  points: [
+    [0, 0],
+    [70, 0],
+    [112, 8],
+    [132, 38],
+    [118, 70],
+    [84, 78],
+    [58, 96],
+    [62, 128],
+    [96, 140],
+    [126, 164],
+    [114, 204],
+    [70, 214],
+    [26, 200],
+    [-6, 170],
+    [-44, 160],
+    [-78, 136],
+    [-88, 96],
+    [-66, 62],
+    [-78, 30],
+    [-50, 4],
+  ],
+  width: 12,
+  laps: 3,
+  boostPads: [
+    { s: 30, offset: 0 },
+    { s: 330, offset: 2.5 },
+    { s: 600, offset: -2.5 },
+  ],
+  theme: {
+    sky: { top: "#3f8fe0", horizon: "#d6ecf7" },
+    ground: "#6cbf3f",
+    asphalt: "#3a3c42",
+    curbs: ["#f4f4f4", "#e02a2f"],
+    accent: "#ffffff",
+    glow: "#2f6bff",
+    style: "day",
+  },
+};
+
+export const TRACKS: readonly TrackDef[] = [AURORA_LOOP, CLIFF_CIRCUIT];
 
 export function getTrack(id: string | null | undefined): TrackDef | undefined {
   return TRACKS.find((t) => t.id === id);

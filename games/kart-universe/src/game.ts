@@ -12,6 +12,7 @@ import { loadKartAssets, type KartAssets } from "./scene/assets";
 import { buildItemsVisual, type ItemsVisual } from "./scene/items-mesh";
 import { buildAtomicKart, buildKart, buildModelKart, type KartVisual } from "./scene/kart-mesh";
 import { buildTrackVisual } from "./scene/track-mesh";
+import { buildCoastWorld } from "./scene/coast-world";
 import { buildWorld } from "./scene/world";
 import { TRACKS, getTrack } from "./tracks";
 
@@ -161,7 +162,10 @@ export function mountKart(container: HTMLElement, opts: KartMountOptions): KartH
     assets = a;
     trackVisual = buildTrackVisual(race.track, { asphalt: a.asphalt });
     scene.add(trackVisual.group);
-    world = buildWorld(scene, race.track, { shadows: !lowPower, props: a.props, ground: a.ground, lite: lowPower });
+    world =
+      def.theme.style === "day"
+        ? buildCoastWorld(scene, race.track, { shadows: !lowPower, props: a.props, lite: lowPower })
+        : buildWorld(scene, race.track, { shadows: !lowPower, props: a.props, ground: a.ground, lite: lowPower });
     items = buildItemsVisual(scene, race, a.items);
     karts = DRIVERS.map((d, i) => {
       // La scène du pack porte le nom du premier kart : on cherche parmi ses enfants directs.
@@ -408,6 +412,7 @@ export function mountKart(container: HTMLElement, opts: KartMountOptions): KartH
     anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()),
     lite: lowPower,
     characters: DRIVERS.map((d) => d.pilot),
+    style: def.theme.style ?? "neon",
   }).then((a) => {
     if (disposed) a.dispose();
     else start(a);

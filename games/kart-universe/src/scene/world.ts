@@ -48,7 +48,7 @@ interface Part {
 }
 
 /** Pièces d'un modèle nommé, avec leur matrice relative à sa racine (pour l'instanciation). */
-function partsOf(root: THREE.Object3D, name: string): { parts: Part[]; box: THREE.Box3 } | null {
+export function partsOf(root: THREE.Object3D, name: string): { parts: Part[]; box: THREE.Box3 } | null {
   const node = root.getObjectByName(name);
   if (!node) return null;
   node.updateWorldMatrix(true, true);

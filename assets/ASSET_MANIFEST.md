@@ -50,6 +50,7 @@ Licences acceptées : CC0 1.0 (domaine public) et CC BY 4.0 (attribution obligat
 | Thorned Mine | kart-universe | items | Sketchfab | https://sketchfab.com/3d-models/thorned-mine-5d5c6e83f8da422b934d07201d22a50c | CC BY 4.0 | Trockk | glb | 18 Ko | TESTED | GLB meshopt, textures WebP 512 px | Mine gravitique |
 | Sci-Fi Gate | kart-universe | props | Sketchfab | https://sketchfab.com/3d-models/sci-fi-gate-55ad2b304153453db562e493c04f798f | CC BY 4.0 | Stan | glb | 113 Ko | TESTED | GLB meshopt, textures WebP 512 px | Hangars des stands près du départ |
 | Drone Low Poly | kart-universe | props | Sketchfab | https://sketchfab.com/3d-models/drone-low-poly-1898e02633f94722b9ee91e0c208ad3c | CC BY 4.0 | Batuhan13 | glb | 71 Ko | TESTED | GLB meshopt, textures WebP 512 px | Drones caméra au-dessus de la piste |
+| Racing Kit | kart-universe | props | Kenney (miroir GitHub) | https://kenney.nl/assets/racing-kit | CC0 1.0 | Kenney | glb | 124 Ko | TESTED | GLB unique meshopt (22 modèles), texture WebP 512 px | Tribunes, stands, banderoles, drapeaux et arbres du Circuit des Falaises |
 
 ## Éléments générés par le code (pas des substituts)
 

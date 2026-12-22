@@ -39,7 +39,8 @@ function strip(track: TrackGeometry, from: number, to: number, y: number, color?
   const index: number[] = [];
   for (let k = 0; k < n; k++) {
     const a = k * 2;
-    index.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+    // Sens trigonométrique vu du dessus : normale vers le haut, la face visible est celle qu'on voit depuis la caméra.
+    index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
@@ -93,6 +94,7 @@ function neonMaterial(color: string, uv: "u" | "v", period: number): THREE.Shade
 
 export function buildTrackVisual(track: TrackGeometry, assets: { asphalt: PbrSet | null }): TrackVisual {
   const { theme } = track.def;
+  const day = theme.style === "day";
   const group = new THREE.Group();
   const disposables: { dispose(): void }[] = [];
   const add = (geo: THREE.BufferGeometry, mat: THREE.Material, receive = true) => {
@@ -109,7 +111,7 @@ export function buildTrackVisual(track: TrackGeometry, assets: { asphalt: PbrSet
   if (assets.asphalt) {
     const { map, normalMap, roughnessMap } = assets.asphalt;
     for (const t of [map, normalMap, roughnessMap]) t?.repeat.set(width / 6.5, 1);
-    asphaltMat = new THREE.MeshStandardMaterial({ map, color: "#9aa0b4", roughness: 1, ...(normalMap && { normalMap }), ...(roughnessMap && { roughnessMap }) });
+    asphaltMat = new THREE.MeshStandardMaterial({ map, color: day ? "#b4b7bf" : "#9aa0b4", roughness: 1, ...(normalMap && { normalMap }), ...(roughnessMap && { roughnessMap }) });
   } else {
     const t = asphaltTexture(theme.asphalt);
     disposables.push(t);
@@ -119,21 +121,23 @@ export function buildTrackVisual(track: TrackGeometry, assets: { asphalt: PbrSet
 
   // Vibreurs dans les virages marqués, bandes de 2 m.
   const [c1, c2] = theme.curbs.map((c) => new THREE.Color(c)) as [THREE.Color, THREE.Color];
-  const ground = new THREE.Color(theme.ground).multiplyScalar(0.35);
+  const ground = new THREE.Color(theme.ground).multiplyScalar(day ? 0.8 : 0.35);
   const curbColor = (i: number) => (track.curvature[i]! > CURB_CURVATURE ? (Math.floor(track.s[i]! / 2) % 2 ? c1 : c2) : ground);
   const curbMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.2 });
   add(strip(track, track.halfWidth + NEON_WIDTH, track.halfWidth + 1.2, 0.02, curbColor), curbMat);
   add(strip(track, -track.halfWidth - 1.2, -track.halfWidth - NEON_WIDTH, 0.02, curbColor), curbMat.clone());
 
-  // Liserés néon au bord de l'asphalte.
-  const edge = neonMaterial(theme.accent, "v", 3);
+  // Bords de l'asphalte : liserés néon de nuit, ligne blanche peinte de jour.
+  const edge = day ? new THREE.MeshStandardMaterial({ color: "#f2f2f2", roughness: 0.7 }) : neonMaterial(theme.accent, "v", 3);
   add(strip(track, track.halfWidth, track.halfWidth + NEON_WIDTH, 0.025, undefined, 1), edge, false);
   add(strip(track, -track.halfWidth - NEON_WIDTH, -track.halfWidth, 0.025, undefined, 1), edge, false);
 
   // Barrières : panneau métallique sombre, bandeau lumineux en haut.
   const wallOffset = track.halfWidth + track.shoulder + KART_RADIUS;
-  const panelMat = new THREE.MeshStandardMaterial({ color: "#1b2030", roughness: 0.35, metalness: 0.7, side: THREE.DoubleSide });
-  const topMat = neonMaterial(theme.glow, "v", 24);
+  const panelMat = day
+    ? new THREE.MeshStandardMaterial({ color: "#eef2f7", roughness: 0.5, metalness: 0.1, side: THREE.DoubleSide })
+    : new THREE.MeshStandardMaterial({ color: "#1b2030", roughness: 0.35, metalness: 0.7, side: THREE.DoubleSide });
+  const topMat = day ? new THREE.MeshStandardMaterial({ color: theme.glow, roughness: 0.4, side: THREE.DoubleSide }) : neonMaterial(theme.glow, "v", 24);
   for (const side of [-1, 1]) {
     const panel = add(wall(track, side * wallOffset, 0, WALL_HEIGHT - 0.12), panelMat, false);
     panel.castShadow = true;
@@ -152,10 +156,10 @@ export function buildTrackVisual(track: TrackGeometry, assets: { asphalt: PbrSet
   // Portique de départ : deux pylônes et une poutre, liserés néon.
   const span = wallOffset + 0.8;
   const towerHeight = 8;
-  const pylonMat = new THREE.MeshStandardMaterial({ color: "#151a28", metalness: 0.8, roughness: 0.3 });
+  const pylonMat = new THREE.MeshStandardMaterial(day ? { color: "#f4f6fa", roughness: 0.5 } : { color: "#151a28", metalness: 0.8, roughness: 0.3 });
   const pylonGeo = new THREE.BoxGeometry(0.7, towerHeight, 0.7).translate(0, towerHeight / 2, 0);
   const stripeGeo = new THREE.BoxGeometry(0.12, towerHeight - 0.6, 0.74).translate(0, towerHeight / 2, 0);
-  const stripeMat = neonMaterial(theme.glow, "u", 1);
+  const stripeMat = day ? new THREE.MeshStandardMaterial({ color: theme.glow, roughness: 0.4 }) : neonMaterial(theme.glow, "u", 1);
   disposables.push(pylonMat, pylonGeo, stripeGeo, stripeMat);
   for (const side of [-1, 1]) {
     const pylon = new THREE.Mesh(pylonGeo, pylonMat);
@@ -170,14 +174,18 @@ export function buildTrackVisual(track: TrackGeometry, assets: { asphalt: PbrSet
     stripe.translateX(side * 0.36);
   }
   const beamGeo = new THREE.BoxGeometry(span * 2, 0.8, 0.8);
-  const beam = add(beamGeo, new THREE.MeshStandardMaterial({ color: "#151a28", metalness: 0.8, roughness: 0.3 }), false);
+  const beam = add(beamGeo, new THREE.MeshStandardMaterial(day ? { color: "#f4f6fa", roughness: 0.5 } : { color: "#151a28", metalness: 0.8, roughness: 0.3 }), false);
   beam.rotation.y = heading;
   beam.position.set(track.x[0]!, towerHeight - 0.4, track.z[0]!);
-  const beamNeon = add(new THREE.BoxGeometry(span * 2, 0.14, 0.84), neonMaterial(theme.accent, "u", 0.25), false);
+  const beamNeon = add(
+    new THREE.BoxGeometry(span * 2, day ? 0.3 : 0.14, 0.84),
+    day ? new THREE.MeshStandardMaterial({ color: "#e02a2f", roughness: 0.4 }) : neonMaterial(theme.accent, "u", 0.25),
+    false,
+  );
   beamNeon.rotation.copy(beam.rotation);
   beamNeon.position.copy(beam.position).setY(towerHeight - 0.85);
 
-  const chevrons = chevronTexture(theme.accent);
+  const chevrons = chevronTexture(day ? "#3fd0ff" : theme.accent);
   chevrons.repeat.set(1, 2);
   disposables.push(chevrons);
   const padMat = new THREE.MeshBasicMaterial({ map: chevrons, toneMapped: false, color: new THREE.Color(1.6, 1.6, 1.6) });
@@ -194,7 +202,7 @@ export function buildTrackVisual(track: TrackGeometry, assets: { asphalt: PbrSet
     group.add(m);
   }
 
-  const neons = [edge, topMat, beamNeon.material as THREE.ShaderMaterial];
+  const neons = [edge, topMat, beamNeon.material].filter((m): m is THREE.ShaderMaterial => m instanceof THREE.ShaderMaterial);
   return {
     group,
     update(time) {
