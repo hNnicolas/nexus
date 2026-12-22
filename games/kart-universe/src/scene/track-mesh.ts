@@ -106,7 +106,21 @@ function neonMaterial(color: string, uv: "u" | "v", period: number): THREE.Shade
   });
 }
 
-export function buildTrackVisual(track: TrackGeometry, assets: { asphalt: PbrSet | null }): TrackVisual {
+/** Emplacements des piles du viaduc : tous les 9 m sous le tablier, jamais sur une route du dessous. */
+export function bridgePillars(track: TrackGeometry): { x: number; z: number; heading: number; height: number }[] {
+  const out: { x: number; z: number; heading: number; height: number }[] = [];
+  for (let i = 0; i < track.count; i += 9) {
+    const height = track.y[i]! - 0.9;
+    if (height < 1) continue;
+    let below = false;
+    for (let j = 0; j < track.count && !below; j += 3)
+      below = track.y[j]! < 0.3 && Math.hypot(track.x[j]! - track.x[i]!, track.z[j]! - track.z[i]!) < track.halfWidth + track.shoulder + 2;
+    if (!below) out.push({ x: track.x[i]!, z: track.z[i]!, heading: Math.atan2(track.tx[i]!, track.tz[i]!), height });
+  }
+  return out;
+}
+
+export function buildTrackVisual(track: TrackGeometry, assets: { asphalt: PbrSet | null; modelPillars?: boolean }): TrackVisual {
   const { theme } = track.def;
   const day = theme.style === "day";
   const group = new THREE.Group();
@@ -195,19 +209,16 @@ export function buildTrackVisual(track: TrackGeometry, assets: { asphalt: PbrSet
     const deckMat = new THREE.MeshStandardMaterial({ color: day ? "#c9ccd3" : "#2a3045", roughness: 0.85, side: THREE.DoubleSide });
     const deckWidth = wallOffset + 0.4;
     add(strip(track, -deckWidth, deckWidth, -0.03, undefined, 8, { skip: (i) => !elevated(i), clampToCurve: true }), deckMat);
-    add(strip(track, -deckWidth, deckWidth, -0.9, undefined, 8, { skip: (i) => !elevated(i), clampToCurve: true }), deckMat, false);
+    // Dessous du tablier : éclairé par le sol (vert) il paraît sale ; une lueur propre lui rend sa teinte béton.
+    const undersideMat = deckMat.clone();
+    undersideMat.emissive.set(day ? "#6b7078" : "#1a2030");
+    disposables.push(undersideMat);
+    add(strip(track, -deckWidth, deckWidth, -0.9, undefined, 8, { skip: (i) => !elevated(i), clampToCurve: true }), undersideMat, false);
     for (const side of [-1, 1]) add(wall(track, side * deckWidth, -0.9, -0.03, (i) => !elevated(i)), deckMat, false);
-    const pillars: THREE.Matrix4[] = [];
-    for (let i = 0; i < track.count; i += 9) {
-      const h = track.y[i]! - 0.9;
-      if (h < 1) continue;
-      // Une pile ne se pose jamais sur une route du dessous.
-      let below = false;
-      for (let j = 0; j < track.count && !below; j += 3)
-        below = track.y[j]! < 0.3 && Math.hypot(track.x[j]! - track.x[i]!, track.z[j]! - track.z[i]!) < track.halfWidth + track.shoulder + 2;
-      if (below) continue;
-      pillars.push(new THREE.Matrix4().compose(new THREE.Vector3(track.x[i]!, h / 2, track.z[i]!), new THREE.Quaternion(), new THREE.Vector3(1.4, h, 1.4)));
-    }
+    // Piles en géométrie simple seulement si le monde ne pose pas celles du kit Roads.
+    const pillars = assets.modelPillars
+      ? []
+      : bridgePillars(track).map((p) => new THREE.Matrix4().compose(new THREE.Vector3(p.x, p.height / 2, p.z), new THREE.Quaternion(), new THREE.Vector3(1.4, p.height, 1.4)));
     if (pillars.length) {
       const pillarGeo = new THREE.BoxGeometry(1, 1, 1);
       const inst = new THREE.InstancedMesh(pillarGeo, deckMat, pillars.length);

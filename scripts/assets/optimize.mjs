@@ -55,16 +55,7 @@ async function optimizeModel(asset, src, out) {
   // Fichier d'origine pour un modèle GitHub (`files`), nommé d'après l'identifiant sinon.
   const glb = join(src, asset.files?.[0] ?? `${asset.id}.glb`);
   const doc = await io.read((await exists(glb)) ? glb : join(src, `${asset.id}.gltf`));
-  // Personnages animés : on ne garde que les animations jouées en jeu.
-  if (asset.keepAnimations)
-    for (const anim of doc.getRoot().listAnimations()) {
-      if (asset.keepAnimations.includes(anim.getName())) continue;
-      // Canaux et échantillonneurs d'abord : sinon leurs données restent référencées et échappent au prune.
-      for (const channel of anim.listChannels()) channel.dispose();
-      // Les données de temps sont souvent partagées entre animations : prune ne retire que celles devenues orphelines.
-      for (const sampler of anim.listSamplers()) sampler.dispose();
-      anim.dispose();
-    }
+  keepAnimations(doc, asset.keepAnimations);
   const foliage = await restoreAlpha(doc, join(src, `${asset.id}_alpha.jpg`));
   const before = triangleCount(doc);
   // Les feuillages sont des cartes à découpe alpha : les simplifier détruit UV et silhouettes.
@@ -83,6 +74,19 @@ async function optimizeModel(asset, src, out) {
   const file = join(out, `${asset.id}.glb`);
   await io.write(file, doc);
   return { files: [file], triangles: { before, after: triangleCount(doc) } };
+}
+
+/** Personnages : on ne garde que les animations jouées en jeu (liste vide : aucune). */
+function keepAnimations(doc, keep) {
+  if (!keep) return;
+  for (const anim of doc.getRoot().listAnimations()) {
+    if (keep.includes(anim.getName())) continue;
+    // Canaux et échantillonneurs d'abord : sinon leurs données restent référencées et échappent au prune.
+    for (const channel of anim.listChannels()) channel.dispose();
+    // Les données de temps sont souvent partagées entre animations : prune ne retire que celles devenues orphelines.
+    for (const sampler of anim.listSamplers()) sampler.dispose();
+    anim.dispose();
+  }
 }
 
 function freezeFirstFrame(anim) {
@@ -116,6 +120,7 @@ async function optimizeBundle(asset, src, out) {
     for (const child of merged.listChildren()) scene.addChild(child);
     merged.dispose();
   }
+  keepAnimations(doc, asset.keepAnimations);
   const before = triangleCount(doc);
   await doc.transform(
     unpartition(),

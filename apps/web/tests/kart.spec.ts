@@ -67,9 +67,13 @@ test("the coastal circuit loads its Racing Kit decor and is listed on the game p
   const link = page.getByRole("link", { name: "Jouer : Circuit des Falaises" });
   await expect(link).toBeVisible();
   const decor = page.waitForResponse((r) => new URL(r.url()).pathname === "/assets/kart-universe/props/kenney_racing_kit.glb" && r.ok());
+  const crowd = page.waitForResponse((r) => new URL(r.url()).pathname === "/assets/kart-universe/props/kenney_mini_characters.glb" && r.ok());
+  const boats = page.waitForResponse((r) => new URL(r.url()).pathname === "/assets/kart-universe/props/kenney_watercraft.glb" && r.ok());
   await link.click();
   await expect(page).toHaveURL(/circuit=circuit-des-falaises/);
   await decor;
+  await crowd;
+  await boats;
   await expect(page.getByText("Tour 1/3")).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText(/Circuit des Falaises · Course/)).toBeVisible();
 });

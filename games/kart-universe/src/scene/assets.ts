@@ -79,7 +79,8 @@ export async function loadKartAssets(
   };
 
   // Seul le décor du circuit choisi est téléchargé ; tout part en parallèle.
-  const decor = opts.style === "day" ? (["kenney_racing_kit", "track_cones", "track_safety_rail", "track_fence"] as const) : (["kaykit_space_base_bits", "scifi_tower", "scifi_laser_barrier", "scifi_terminal", "scifi_gate", "quad_drone", "track_cones", "track_safety_rail", "track_fence"] as const);
+  const decor = opts.style === "day"
+      ? (["kenney_racing_kit", "track_cones", "track_safety_rail", "track_fence", "kenney_mini_characters", "kenney_city_roads", "kenney_watercraft", "kenney_nature_rocks"] as const) : (["kaykit_space_base_bits", "scifi_tower", "scifi_laser_barrier", "scifi_terminal", "scifi_gate", "quad_drone", "track_cones", "track_safety_rail", "track_fence", "kenney_racing_kit", "kenney_mini_characters", "kenney_city_roads"] as const);
   const [karts, atomic, asphalt, ground, drone, mine, characterList, decorList] = await Promise.all([
     model("vehicles/kenney_car_kit.glb"),
     model("vehicles/atomic_go_kart.glb"),

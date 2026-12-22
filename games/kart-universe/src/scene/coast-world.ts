@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { KART_RADIUS } from "../race";
 import { pointAt, project, type TrackGeometry } from "../track";
+import { batchPlacements } from "./batch";
+import { bridgePillars } from "./track-mesh";
 import { dressTrackside } from "./trackside";
 import { partsOf, type World } from "./world";
 
@@ -179,40 +181,10 @@ export function buildCoastWorld(
   const clear = (x: number, z: number, r: number) => Math.abs(project(track, x, z).offset) > wallOffset + 3 + r;
   const onIsland = (x: number, z: number, r: number) => Math.hypot(x - cx, z - cz) < island - r;
 
-  // Rochers low-poly : falaises en bord d'île et îlots au large, une seule InstancedMesh.
-  // Déformation fonction de la position : les sommets partagés bougent ensemble, les faces restent soudées.
-  const rockGeo = new THREE.IcosahedronGeometry(1, 1);
-  const pos = rockGeo.getAttribute("position");
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const y = pos.getY(i);
-    const z = pos.getZ(i);
-    const k = 0.8 + 0.4 * (0.5 + 0.5 * Math.sin(x * 12.9898 + y * 78.233 + z * 37.719));
-    pos.setXYZ(i, x * k, Math.max(y * k, -0.25), z * k);
-  }
-  rockGeo.computeVertexNormals();
-  // Île : falaises de calcaire ; vallée : collines herbeuses qui ferment l'horizon.
-  const rockMat = new THREE.MeshStandardMaterial({ color: valley ? "#6f9447" : "#d8c9a6", roughness: 0.95, flatShading: true });
-  const rockCount = opts.lite ? 50 : 90;
-  const rocks = new THREE.InstancedMesh(rockGeo, rockMat, rockCount);
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
-  const e = new THREE.Euler();
   const v = new THREE.Vector3();
   const sc = new THREE.Vector3();
-  for (let i = 0; i < rockCount; i++) {
-    const far = i > rockCount * 0.7;
-    const a = rand() * Math.PI * 2;
-    const r = valley ? island * (0.95 + rand() * 0.6) : far ? island * (1.6 + rand() * 1.6) : island + 4 + rand() * 16;
-    const size = valley ? 30 + rand() * 45 : far ? 18 + rand() * 30 : 5 + rand() * 9;
-    v.set(cx + Math.cos(a) * r, size * (far ? 0.05 : 0.2), cz + Math.sin(a) * r);
-    q.setFromEuler(e.set(0, rand() * Math.PI * 2, 0));
-    rocks.setMatrixAt(i, m.compose(v, q, sc.set(size * (1 + rand() * 0.6), size * (0.7 + rand() * 0.9), size)));
-  }
-  rocks.receiveShadow = true;
-  scene.add(rocks);
-  instanced.push(rocks);
-  disposables.push(rockGeo, rockMat);
 
   // Modèles du Racing Kit (Kenney), posés à leur hauteur réelle et recentrés sur leur emprise.
   const placements = new Map<string, THREE.Matrix4[]>();
@@ -239,11 +211,58 @@ export function buildCoastWorld(
     const p = pointAt(track, s);
     return { x: p.x - p.tz * off, z: p.z + p.tx * off, heading: Math.atan2(p.tx, p.tz) };
   };
+  const placeMatrix = (name: string, matrix: THREE.Matrix4) => {
+    const list = placements.get(name) ?? [];
+    list.push(matrix);
+    placements.set(name, list);
+  };
+  /** Pose un modèle centré sur (x, z) avec une échelle par axe (largeur, hauteur, profondeur en m), posé à `y`. */
+  const placeSized = (name: string, x: number, y: number, z: number, rotY: number, size: THREE.Vector3) => {
+    const info = opts.props && partsOf(opts.props, name);
+    if (!info) return;
+    const dims = info.box.getSize(new THREE.Vector3());
+    const c = info.box.getCenter(new THREE.Vector3());
+    placeMatrix(
+      name,
+      new THREE.Matrix4()
+        .makeTranslation(x, y, z)
+        .multiply(new THREE.Matrix4().makeRotationY(rotY))
+        .multiply(new THREE.Matrix4().makeScale(size.x / (dims.x || 1), size.y / (dims.y || 1), size.z / (dims.z || 1)))
+        .multiply(new THREE.Matrix4().makeTranslation(-c.x, -info.box.min.y, -c.z)),
+    );
+  };
 
-  // Ligne droite des stands : tribunes couvertes à gauche, garages à droite.
+  // Rochers du Nature Kit (Kenney) : falaises en bord d'île et îlots au large, ou montagnes autour de la vallée.
+  const rockNames = ["rock_largeA", "rock_largeB", "rock_largeC", "rock_largeD", "rock_largeE", "rock_largeF", "rock_tallA", "rock_tallE"];
+  const rockCount = opts.lite ? 50 : 90;
+  for (let i = 0; i < rockCount; i++) {
+    const far = i > rockCount * 0.7;
+    const a = rand() * Math.PI * 2;
+    const r = valley ? island * (0.95 + rand() * 0.6) : far ? island * (1.6 + rand() * 1.6) : island + 4 + rand() * 16;
+    const size = valley ? 30 + rand() * 45 : far ? 18 + rand() * 30 : 5 + rand() * 9;
+    const tall = !far && !valley && rand() < 0.5;
+    const name = tall ? rockNames[6 + Math.floor(rand() * 2)]! : rockNames[Math.floor(rand() * 6)]!;
+    placeSized(name, cx + Math.cos(a) * r, far ? -1 : -0.4, cz + Math.sin(a) * r, rand() * Math.PI * 2, new THREE.Vector3(size * (1 + rand() * 0.5), size * (tall ? 1.4 : valley ? 0.8 : 0.45 + rand() * 0.5), size));
+  }
+
+  // Bateaux et bouées autour de l'île (Watercraft Kit) ; dans la vallée, la mer est trop loin pour en voir.
+  if (!valley) {
+    const boats = ["boat-sail-a", "boat-sail-b", "boat-speed-a", "boat-speed-e", "boat-fishing-small", "boat-row-small"];
+    for (let i = 0; i < (opts.lite ? 6 : 12); i++) {
+      const a = rand() * Math.PI * 2;
+      const r = island + 30 + rand() * 120;
+      const name = boats[i % boats.length]!;
+      placeFit(name, cx + Math.cos(a) * r, cz + Math.sin(a) * r, rand() * Math.PI * 2, name.startsWith("boat-sail") ? 9 : 3);
+    }
+    for (let i = 0; i < (opts.lite ? 6 : 14); i++) {
+      const a = (i / 14) * Math.PI * 2 + rand() * 0.2;
+      const r = island + 22;
+      placeFit(i % 3 ? "buoy" : "buoy-flag", cx + Math.cos(a) * r, cz + Math.sin(a) * r, rand() * 6, i % 3 ? 1.6 : 2.6);
+    }
+  }
+
+  // Ligne droite des stands : garages à droite ; les tribunes garnies de public viennent de l'habillage commun.
   for (let k = -3; k <= 3; k++) {
-    const left = beside(k * 9.5, -(wallOffset + 7));
-    placeFit(k % 3 === 0 ? "grandStandAwning" : "grandStandCovered", left.x, left.z, left.heading - Math.PI / 2, 9);
     const right = beside(k * 8.5 + 4, wallOffset + 6.5);
     placeFit(k === 0 ? "pitsOffice" : k % 2 ? "pitsGarageClosed" : "pitsGarage", right.x, right.z, right.heading + Math.PI / 2, 5.5);
   }
@@ -265,14 +284,11 @@ export function buildCoastWorld(
     return Math.sign(track.tx[i]! * track.tz[j]! - track.tz[i]! * track.tx[j]!) || 1;
   };
 
-  // Virages : piles de pneus derrière le mur extérieur, panneau fléché et ballons à l'entrée.
-  const tires: THREE.Matrix4[] = [];
-  const tireColors: THREE.Color[] = [];
+  // Virages : barrières rouges et blanches du Racing Kit derrière le mur extérieur, panneau fléché à l'entrée.
   const signs: { x: number; z: number; rot: number }[] = [];
-  const red = new THREE.Color("#e02a2f");
-  const white = new THREE.Color("#f4f4f4");
   let inCurve = false;
-  for (let i = 0; i < track.count; i += 4) {
+  let barrier = 0;
+  for (let i = 0; i < track.count; i += 3) {
     const curved = track.curvature[i]! > 0.018;
     if (!curved) {
       inCurve = false;
@@ -280,42 +296,22 @@ export function buildCoastWorld(
     }
     const side = turn(i);
     const outer = -side;
-    const p = beside(track.s[i]!, outer * (wallOffset + 1.4));
-    for (let h = 0; h < 3; h++) {
-      tires.push(new THREE.Matrix4().compose(new THREE.Vector3(p.x, 0.17 + h * 0.34, p.z), q.identity(), sc.setScalar(1)));
-      tireColors.push((h + i / 4) % 2 ? red : white);
-    }
+    const p = beside(track.s[i]!, outer * (wallOffset + 1.2));
+    placeSized(barrier++ % 2 ? "barrierRed" : "barrierWhite", p.x, 0, p.z, Math.atan2(-track.tz[i]!, track.tx[i]!), new THREE.Vector3(3.1, 1, 0.9));
     if (!inCurve) {
       inCurve = true;
       const at = beside(track.s[i]! - 8, outer * (wallOffset + 2.2));
       signs.push({ x: at.x, z: at.z, rot: at.heading + Math.PI + (side > 0 ? 0 : Math.PI) });
     }
   }
-  const tireGeo = new THREE.TorusGeometry(0.34, 0.16, 8, 14).rotateX(Math.PI / 2);
-  const tireMat = new THREE.MeshStandardMaterial({ roughness: 0.7 });
-  const tireMesh = new THREE.InstancedMesh(tireGeo, tireMat, Math.max(1, tires.length));
-  tires.forEach((t, i) => {
-    tireMesh.setMatrixAt(i, t);
-    tireMesh.setColorAt(i, tireColors[i]!);
-  });
-  tireMesh.count = tires.length;
-  tireMesh.castShadow = opts.shadows;
-  tireMesh.receiveShadow = true;
-  scene.add(tireMesh);
-  instanced.push(tireMesh);
-  disposables.push(tireGeo, tireMat);
 
   const signTex = signTexture();
   const boardGeo = new THREE.PlaneGeometry(4.2, 1.6);
   const boardMat = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.6, side: THREE.DoubleSide });
   const postGeo = new THREE.CylinderGeometry(0.08, 0.08, 3, 6).translate(0, 1.5, 0);
   const postMat = new THREE.MeshStandardMaterial({ color: "#c7ccd6", metalness: 0.5, roughness: 0.4 });
-  const balloonGeo = new THREE.SphereGeometry(0.38, 12, 8).scale(1, 1.2, 1);
-  const balloonMat = new THREE.MeshStandardMaterial({ roughness: 0.35 });
   const boards = new THREE.InstancedMesh(boardGeo, boardMat, Math.max(1, signs.length));
   const posts = new THREE.InstancedMesh(postGeo, postMat, Math.max(1, signs.length * 2));
-  const balloons = new THREE.InstancedMesh(balloonGeo, balloonMat, Math.max(1, signs.length * 3));
-  const balloonColors = ["#ff4d6d", "#3fa7ff", "#ffd23f", "#4cd964"].map((c) => new THREE.Color(c));
   signs.forEach((s, i) => {
     q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), s.rot);
     boards.setMatrixAt(i, m.compose(v.set(s.x, 2.4, s.z), q, sc.setScalar(1)));
@@ -324,19 +320,16 @@ export function buildCoastWorld(
       const dz = -Math.sin(s.rot) * 1.8 * k;
       posts.setMatrixAt(i * 2 + (k > 0 ? 1 : 0), m.compose(v.set(s.x + dx, 0, s.z + dz), q, sc.setScalar(1)));
     }
-    for (let b = 0; b < 3; b++) {
-      const dx = Math.cos(s.rot) * (2.1 + b * 0.25);
-      const dz = -Math.sin(s.rot) * (2.1 + b * 0.25);
-      balloons.setMatrixAt(i * 3 + b, m.compose(v.set(s.x + dx, 3.6 + b * 0.35 + (b === 1 ? 0.4 : 0), s.z + dz), q, sc.setScalar(1)));
-      balloons.setColorAt(i * 3 + b, balloonColors[(i + b) % balloonColors.length]!);
-    }
   });
-  for (const mesh of [boards, posts, balloons]) {
+  for (const mesh of [boards, posts]) {
     mesh.castShadow = opts.shadows;
     scene.add(mesh);
     instanced.push(mesh);
   }
-  disposables.push(signTex, boardGeo, boardMat, postGeo, postMat, balloonGeo, balloonMat);
+  disposables.push(signTex, boardGeo, boardMat, postGeo, postMat);
+
+  // Piles du viaduc (City Kit Roads), jamais posées sur une route du dessous.
+  for (const pillar of bridgePillars(track)) placeSized("bridge-pillar-wide", pillar.x, 0, pillar.z, pillar.heading, new THREE.Vector3(2.2, pillar.height, 2.2));
 
   // Arbres et lampadaires sur l'herbe, hors des murs.
   const treeCount = opts.lite ? 40 : 75;
@@ -365,36 +358,47 @@ export function buildCoastWorld(
     shadows: opts.shadows,
     wallOffset,
     rand,
+    props: opts.props,
     free: (x, z, r) => onIsland(x, z, Math.max(r, 2)) && clear(x, z, r),
     beside,
     placeFit,
+    placeMatrix,
     instanced,
     disposables,
   });
 
-  for (const [name, matrices] of placements) {
-    const info = partsOf(opts.props!, name);
-    if (!info) continue;
-    for (const part of info.parts) {
-      // Transparence par mélange (grillage) : découpe alpha, sans tri par instance.
-      let material = part.material;
-      if (material instanceof THREE.MeshStandardMaterial && material.transparent && material.map) {
-        material = material.clone();
-        material.transparent = false;
-        material.alphaTest = 0.5;
-        material.side = THREE.DoubleSide;
-        disposables.push(material);
-      }
-      const inst = new THREE.InstancedMesh(part.geometry, material, matrices.length);
-      const tmp = new THREE.Matrix4();
-      matrices.forEach((placement, i) => inst.setMatrixAt(i, tmp.multiplyMatrices(placement, part.local)));
-      inst.castShadow = opts.shadows;
-      inst.receiveShadow = true;
-      inst.computeBoundingSphere();
-      scene.add(inst);
-      instanced.push(inst);
-    }
-  }
+  // Décor statique regroupé par matériau : quelques draw calls pour tout le bord de piste.
+  const overrides = new Map<string, THREE.Material>();
+  const batch = opts.props
+    ? batchPlacements(scene, opts.props, placements, {
+        castShadow: (name) => opts.shadows && !name.startsWith("rock_") && !name.startsWith("buoy"),
+        material: (name, material) => {
+          if (!(material instanceof THREE.MeshStandardMaterial)) return material;
+          const rock = name.startsWith("rock_");
+          if (!rock && !(material.transparent && material.map)) return material;
+          const key = `${rock ? "rock" : "cut"}:${material.uuid}`;
+          let out = overrides.get(key);
+          if (!out) {
+            const m = material.clone();
+            if (rock) {
+              // Rochers du Nature Kit : palette orangée remplacée par une couleur de pierre adaptée au décor.
+              m.color.set(valley ? "#8b8f7a" : "#c4bba8");
+              m.map = null;
+            } else {
+              // Transparence par mélange (grillage) : découpe alpha, sans tri.
+              m.transparent = false;
+              m.alphaTest = 0.5;
+              m.side = THREE.DoubleSide;
+            }
+            overrides.set(key, m);
+            disposables.push(m);
+            out = m;
+          }
+          return out;
+        },
+      })
+    : null;
+  if (batch) disposables.push(batch);
 
   const hemi = valley ? new THREE.HemisphereLight("#ffd2b0", "#4f6f2f", 1.1) : new THREE.HemisphereLight("#cfe9ff", "#5f8f3a", 1.25);
   const sun = new THREE.DirectionalLight(valley ? "#ffc58a" : "#fff1d6", valley ? 2.8 : 3.2);

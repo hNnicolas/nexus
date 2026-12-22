@@ -472,7 +472,7 @@
     "url": "https://kenney.nl/assets/racing-kit",
     "source": "Kenney (miroir GitHub)",
     "game": "kart-universe",
-    "use": "Tribunes, stands, banderoles, drapeaux et arbres du Circuit des Falaises"
+    "use": "Tribunes, stands, barrières, feux de départ, voitures de course, banderoles, drapeaux et arbres des circuits"
   },
   {
     "name": "Conus (Single Model From Asset Pack)",
@@ -616,5 +616,49 @@
     "source": "Kenney (miroir GitHub)",
     "game": "mini-golf-world",
     "use": "Champignons, troncs, souches, fleurs, buissons et rochers de la Forêt Enchantée"
+  },
+  {
+    "name": "Mini Characters 1.0",
+    "authors": [
+      "Kenney"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://kenney.nl/assets/mini-characters",
+    "source": "Kenney (miroir GitHub)",
+    "game": "kart-universe",
+    "use": "Spectateurs dans les tribunes et le long des grillages"
+  },
+  {
+    "name": "City Kit (Roads)",
+    "authors": [
+      "Kenney"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://kenney.nl/assets/city-kit-roads",
+    "source": "Kenney (miroir GitHub)",
+    "game": "kart-universe",
+    "use": "Piles du viaduc, barrières et plots de chantier, lampadaires"
+  },
+  {
+    "name": "Watercraft Kit",
+    "authors": [
+      "Kenney"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://kenney.nl/assets/watercraft-kit",
+    "source": "Kenney (miroir GitHub)",
+    "game": "kart-universe",
+    "use": "Voiliers, hors-bords, barques et bouées autour des îles"
+  },
+  {
+    "name": "Nature Kit 2.1",
+    "authors": [
+      "Kenney"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://kenney.nl/assets/nature-kit",
+    "source": "Kenney (miroir GitHub)",
+    "game": "kart-universe",
+    "use": "Falaises, îlots et collines rocheuses des circuits"
   }
 ]
