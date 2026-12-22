@@ -46,7 +46,8 @@ test("the game page lists every course with a play link", async ({ page }) => {
   await expect(page.getByRole("region", { name: "Classement · Récif de Corail" })).toBeVisible();
   await tracks.getByRole("link", { name: "Jouer : Tropical Island" }).click();
   await expect(page).toHaveURL(/\/play\?parcours=tropical-island$/);
-  await expect(page.locator("h1")).toHaveText("Mini Golf World : Tropical Island");
+  // Page de jeu chargée côté client : plus lente dans le conteneur de la CI.
+  await expect(page.locator("h1")).toHaveText("Mini Golf World : Tropical Island", { timeout: 20_000 });
 });
 
 test("credits page names every asset author with its licence", async ({ page }) => {

@@ -162,7 +162,7 @@ export function mountKart(container: HTMLElement, opts: KartMountOptions): KartH
 
   const start = (a: KartAssets) => {
     assets = a;
-    trackVisual = buildTrackVisual(race.track, { asphalt: a.asphalt });
+    trackVisual = buildTrackVisual(race.track, { asphalt: a.asphalt, modelPillars: !!a.props?.getObjectByName("kenney_city_roads") });
     scene.add(trackVisual.group);
     world =
       def.theme.style === "day"
@@ -292,14 +292,42 @@ export function mountKart(container: HTMLElement, opts: KartMountOptions): KartH
     }
   };
 
+  /** Dessous du tablier le plus bas au-dessus de (x, z), plus haut que le kart d'au moins 1 m ; Infinity s'il n'y en a pas. */
+  let ceilingBlend = 0;
+  const deckAbove = (x: number, z: number, groundY: number, s: number) => {
+    const t = race.track;
+    // Seul un autre tronçon fait plafond : la rampe que le kart vient de descendre n'est pas un pont au-dessus de lui.
+    const reach = t.halfWidth + 1.5;
+    let best = Infinity;
+    for (let j = 0; j < t.count; j += 2) {
+      const under = t.y[j]! - 0.9;
+      if (under < groundY + 1 || under >= best) continue;
+      const ds = Math.abs(t.s[j]! - s);
+      if (Math.min(ds, t.length - ds) < 40) continue;
+      const dx = t.x[j]! - x;
+      const dz = t.z[j]! - z;
+      if (dx * dx + dz * dz < reach * reach) best = under;
+    }
+    return best;
+  };
+
   const updateCamera = (dt: number) => {
     const k = race.karts[PLAYER]!;
     const v = karts[PLAYER]!.group;
     const f = new THREE.Vector3(k.fx, 0, k.fz);
     // En portrait, recul et champ plus larges : le kart ne doit pas masquer la piste.
     const portrait = camera.aspect < 1;
-    const pos = v.position.clone().addScaledVector(f, portrait ? -9.5 : -7.2).add(new THREE.Vector3(0, portrait ? 4.6 : 3.6, 0));
-    const look = v.position.clone().addScaledVector(f, 6).add(new THREE.Vector3(0, 1.3, 0));
+    let back = portrait ? 9.5 : 7.2;
+    let height = portrait ? 4.6 : 3.6;
+    // Sous un pont, la caméra passe sous le tablier et se rapproche du kart au lieu de le traverser.
+    const ceiling = Math.min(deckAbove(v.position.x, v.position.z, k.y, k.s), deckAbove(v.position.x - f.x * back, v.position.z - f.z * back, k.y, k.s));
+    if (ceiling < Infinity) {
+      height = Math.max(1.2, Math.min(height, ceiling - k.y - 0.6));
+      back = Math.min(back, 5.2);
+    }
+    ceilingBlend += ((ceiling < Infinity ? 1 : 0) - ceilingBlend) * (1 - Math.exp(-dt * 5));
+    const pos = v.position.clone().addScaledVector(f, -back).add(new THREE.Vector3(0, height, 0));
+    const look = v.position.clone().addScaledVector(f, 6).add(new THREE.Vector3(0, 1.3 - ceilingBlend * 0.5, 0));
     const t = snap ? 1 : 1 - Math.exp(-dt * 6);
     snap = false;
     camPos.lerp(pos, t);

@@ -1,5 +1,7 @@
 import * as THREE from "three";
 import type { TrackGeometry } from "../track";
+import { createCrowd, SEAT_DROP } from "./crowd";
+import { partsOf } from "./parts";
 
 /** Ce que le monde partage avec l'habillage du bord de piste. */
 export interface TracksideContext {
@@ -7,90 +9,62 @@ export interface TracksideContext {
   track: TrackGeometry;
   lite: boolean;
   shadows: boolean;
-  /** Circuit de nuit : panneaux lumineux, gradins en métal sombre, pas de montgolfières. */
+  /** Circuit de nuit (colonie spatiale) plutôt que circuit de jour. */
   neon?: boolean;
   wallOffset: number;
+  /** Racine des modèles de décor chargés (packs Kenney, KayKit…). */
+  props: THREE.Object3D | null;
   rand(): number;
   /** Faux si le point (rayon r compris) empiète sur la piste ou sort du terrain. */
   free(x: number, z: number, r: number): boolean;
   /** Point à `off` m à droite (négatif : à gauche) de la ligne médiane, à l'abscisse s. */
   beside(s: number, off: number): { x: number; z: number; heading: number };
   placeFit(name: string, x: number, z: number, rotY: number, height: number): void;
+  /** Pose un modèle avec une matrice complète (origine du modèle d'origine). */
+  placeMatrix(name: string, matrix: THREE.Matrix4): void;
   instanced: THREE.InstancedMesh[];
   disposables: { dispose(): void }[];
 }
 
-const SHIRTS = ["#e63946", "#f1fa8c", "#2a9df4", "#ffffff", "#ff9f1c", "#7bd389", "#9a75ff", "#ff5a8a", "#1d3557", "#f4a261"];
+const STAND = "grandStand";
+const STAND_HEIGHT = 7.5;
 
-/** Spectateur low-poly : buste, tête ; une seule géométrie pour toute la foule. */
-function spectatorGeometry(): THREE.BufferGeometry {
-  const body = new THREE.CylinderGeometry(0.2, 0.26, 0.75, 6).translate(0, 0.375, 0);
-  const head = new THREE.IcosahedronGeometry(0.15, 0).translate(0, 0.92, 0);
-  // Couleur de tête (peau) dans un attribut à part : le buste prend la couleur d'instance.
-  const skin = (g: THREE.BufferGeometry, v: number) => g.setAttribute("skin", new THREE.Float32BufferAttribute(new Array(g.getAttribute("position").count).fill(v), 1));
-  const b = body.index ? body.toNonIndexed() : body.clone();
-  const h = head.index ? head.toNonIndexed() : head.clone();
-  skin(b, 0);
-  skin(h, 1);
-  const out = new THREE.BufferGeometry();
-  for (const name of ["position", "normal", "skin"]) {
-    const a = b.getAttribute(name);
-    const c = h.getAttribute(name);
-    const arr = new Float32Array(a.array.length + c.array.length);
-    arr.set(a.array as Float32Array);
-    arr.set(c.array as Float32Array, a.array.length);
-    out.setAttribute(name, new THREE.BufferAttribute(arr, a.itemSize));
+/** Sièges d'une tribune, trouvés en lançant des rayons sur le modèle, et direction vers laquelle elle regarde. */
+function standSeats(props: THREE.Object3D): { seats: THREE.Vector3[]; front: number; box: THREE.Box3 } | null {
+  const info = partsOf(props, STAND);
+  if (!info) return null;
+  const probe = new THREE.Group();
+  for (const part of info.parts) {
+    const m = new THREE.Mesh(part.geometry);
+    m.applyMatrix4(part.local);
+    probe.add(m);
   }
-  for (const g of [body, head, b, h]) g.dispose();
-  return out;
-}
-
-/** Foule qui sautille : décalage vertical par instance, calculé dans le shader (aucun coût CPU). */
-function crowdMaterial(time: { value: number }): THREE.MeshStandardMaterial {
-  const mat = new THREE.MeshStandardMaterial({ roughness: 0.8 });
-  mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uTime = time;
-    shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nuniform float uTime;\nattribute float skin;\nvarying float vSkin;")
-      .replace(
-        "#include <begin_vertex>",
-        `#include <begin_vertex>
-        vSkin = skin;
-        float phase = instanceMatrix[3].x * 1.7 + instanceMatrix[3].z * 2.3;
-        transformed.y += max(0.0, sin(uTime * 7.0 + phase)) * 0.18 * step(0.6, fract(phase * 0.37));`,
-      );
-    shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying float vSkin;")
-      .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.74, 0.55), vSkin);");
-  };
-  return mat;
-}
-
-/** Panneau publicitaire fictif, dessiné en canvas. */
-function adTexture(i: number): THREE.CanvasTexture {
-  const brands = [
-    ["NEXUS", "#2fc4d6", "#0b1020"],
-    ["TURBO COLA", "#e63946", "#ffffff"],
-    ["ORBIT FM", "#ffd166", "#1d1d1d"],
-    ["KIWI TYRES", "#7bd389", "#0f2d16"],
-    ["NOVA MOTORS", "#ff5a8a", "#ffffff"],
-    ["ZEPHYR AIR", "#9a75ff", "#ffffff"],
-  ] as const;
-  const [name, bg, fg] = brands[i % brands.length]!;
-  const c = document.createElement("canvas");
-  c.width = 512;
-  c.height = 128;
-  const g = c.getContext("2d")!;
-  g.fillStyle = bg;
-  g.fillRect(0, 0, 512, 128);
-  g.fillStyle = fg;
-  g.font = "bold 64px system-ui, sans-serif";
-  g.textAlign = "center";
-  g.textBaseline = "middle";
-  g.fillText(name, 256, 68);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
+  probe.updateMatrixWorld(true);
+  const { box } = info;
+  const size = box.getSize(new THREE.Vector3());
+  const step = 0.75 / (STAND_HEIGHT / size.y);
+  const ray = new THREE.Raycaster();
+  const down = new THREE.Vector3(0, -1, 0);
+  const seats: THREE.Vector3[] = [];
+  for (let x = box.min.x + step / 2; x < box.max.x; x += step)
+    for (let z = box.min.z + step / 2; z < box.max.z; z += step) {
+      ray.set(new THREE.Vector3(x, box.max.y + 1, z), down);
+      const hit = ray.intersectObject(probe, true)[0];
+      // Ni le socle ni l'arête du sommet : seulement les gradins.
+      if (!hit?.face || hit.point.y < box.min.y + size.y * 0.08 || hit.point.y > box.max.y - size.y * 0.14) continue;
+      const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+      if (n.y > 0.8) seats.push(hit.point.clone());
+    }
+  if (seats.length < 4) return null;
+  // La tribune regarde du côté où les gradins descendent.
+  const mean = seats.reduce((a, p) => a.add(p), new THREE.Vector3()).divideScalar(seats.length);
+  let cx = 0;
+  let cz = 0;
+  for (const p of seats) {
+    cx += (p.x - mean.x) * (p.y - mean.y);
+    cz += (p.z - mean.z) * (p.y - mean.y);
+  }
+  return { seats, front: Math.atan2(-cx, -cz), box };
 }
 
 /** Abscisses des lignes droites (courbure faible sur au moins `min` m). */
@@ -113,126 +87,91 @@ export interface Trackside {
 }
 
 export function dressTrackside(ctx: TracksideContext): Trackside {
-  const { scene, track, lite, wallOffset, rand, free, beside, placeFit } = ctx;
+  const { scene, track, lite, wallOffset, rand, free, beside, placeFit, placeMatrix } = ctx;
   const time = { value: 0 };
-  const m = new THREE.Matrix4();
-  const q = new THREE.Quaternion();
-  const v = new THREE.Vector3();
-  const one = new THREE.Vector3(1, 1, 1);
   const yAxis = new THREE.Vector3(0, 1, 0);
+  // La foule ne projette pas d'ombre : des centaines de silhouettes doubleraient le coût de la passe d'ombre.
+  const crowd = createCrowd(scene, ctx.props, { variants: lite ? 6 : 8, shadows: false, time }, ctx.instanced, ctx.disposables);
+  // Places candidates, tirées ensuite jusqu'au plafond pour répartir le public sur toutes les tribunes.
+  const spots: { pose: "sit" | "idle"; matrix: THREE.Matrix4 }[] = [];
+  const maxPeople = lite ? 160 : 420;
+  const stand = ctx.props && standSeats(ctx.props);
 
-  // Gradins en béton face à la piste, côté opposé aux stands, et foule dessus.
-  const steps: THREE.Matrix4[] = [];
-  const people: THREE.Matrix4[] = [];
-  const shirts: THREE.Color[] = [];
-  const bleacher = (s: number, side: number, length: number) => {
-    const rows = 5;
+  /** Matrice d'un spectateur à (x, y, z), tourné vers `face` (angle de cap). */
+  const person = (x: number, y: number, z: number, face: number) =>
+    new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(yAxis, face + (rand() - 0.5) * 0.4), new THREE.Vector3(1, 1, 1).multiplyScalar(0.95 + rand() * 0.15));
+
+  // Tribunes du Racing Kit côte à côte le long des lignes droites, garnies de spectateurs assis.
+  const runs = straights(track, 45);
+  const standAt = (s: number, side: number) => {
+    if (!stand) return;
+    const scale = STAND_HEIGHT / (stand.box.max.y - stand.box.min.y);
+    const depth = (stand.box.max.z - stand.box.min.z) * scale;
+    const width = (stand.box.max.x - stand.box.min.x) * scale;
+    const p = beside(s, side * (wallOffset + 2 + depth / 2));
     // Toute l'emprise doit être libre : sur un circuit qui se croise, une autre route peut traverser la ligne droite.
-    for (let r = 0; r < rows; r += 2)
-      for (let k = -length / 2; k <= length / 2; k += 3) {
-        const p = beside(s + k, side * (wallOffset + 2.2 + r * 0.9));
-        if (!free(p.x, p.z, -2.5)) return;
+    for (const k of [-0.5, 0, 0.5])
+      for (const d of [-0.4, 0, 0.4]) {
+        const q = beside(s + k * width, side * (wallOffset + 2 + depth / 2 + d * depth));
+        if (!free(q.x, q.z, -2.5)) return;
       }
-    for (let r = 0; r < rows; r++) {
-      const p = beside(s, side * (wallOffset + 2.2 + r * 0.9));
-      if (!free(p.x, p.z, -2.5)) return;
-      q.setFromAxisAngle(yAxis, p.heading);
-      const top = 0.5 * (r + 1);
-      steps.push(new THREE.Matrix4().compose(v.set(p.x, top, p.z), q, new THREE.Vector3(0.9, top, length)));
-      for (let k = -length / 2 + 0.4; k < length / 2; k += 0.62) {
-        if (rand() < 0.14) continue;
-        const along = beside(s + k, side * (wallOffset + 2.2 + r * 0.9 + (rand() - 0.5) * 0.2));
-        q.setFromAxisAngle(yAxis, along.heading + (side > 0 ? -Math.PI / 2 : Math.PI / 2) + (rand() - 0.5) * 0.5);
-        people.push(new THREE.Matrix4().compose(v.set(along.x, 0.5 * (r + 1), along.z), q, one.clone().multiplyScalar(0.9 + rand() * 0.25)));
-        shirts.push(new THREE.Color(SHIRTS[Math.floor(rand() * SHIRTS.length)]!));
-      }
+    // Cap vers la piste : la tribune est à droite (side > 0) ou à gauche de la ligne médiane.
+    const toward = p.heading + (side > 0 ? Math.PI / 2 : -Math.PI / 2);
+    const rot = toward - stand.front;
+    const c = stand.box.getCenter(new THREE.Vector3());
+    const m = new THREE.Matrix4()
+      .makeTranslation(p.x, 0, p.z)
+      .multiply(new THREE.Matrix4().makeRotationY(rot))
+      .multiply(new THREE.Matrix4().makeScale(scale, scale, scale))
+      .multiply(new THREE.Matrix4().makeTranslation(-c.x, -stand.box.min.y, -c.z));
+    placeMatrix(STAND, m);
+    if (!crowd) return;
+    for (const seat of stand.seats) {
+      if (rand() < 0.12) continue;
+      const w = seat.clone().applyMatrix4(m);
+      spots.push({ pose: "sit", matrix: person(w.x, w.y - SEAT_DROP, w.z, toward) });
     }
   };
-
-  const runs = straights(track, 45);
   runs.forEach((run, i) => {
-    const length = Math.min(30, run.to - run.from - 10);
-    if (length < 14) return;
-    const mid = (run.from + run.to) / 2;
-    // Les stands occupent la droite de la ligne de départ : gradins à gauche, ailleurs en alternance.
+    const length = run.to - run.from - 12;
+    if (length < 16 || !stand) return;
+    const scale = STAND_HEIGHT / (stand.box.max.y - stand.box.min.y);
+    const width = (stand.box.max.x - stand.box.min.x) * scale;
+    const count = Math.min(lite ? 2 : 3, Math.floor(length / width));
+    // Les stands occupent la droite de la ligne de départ : tribunes à gauche, ailleurs en alternance.
     const side = run.from < 5 || run.to > track.length - 5 ? -1 : i % 2 ? 1 : -1;
-    bleacher(mid, side, length);
+    const mid = (run.from + run.to) / 2;
+    for (let k = 0; k < count; k++) standAt(mid + (k - (count - 1) / 2) * width, side);
   });
 
   // Public debout le long du grillage, aux sorties de virage.
-  for (let i = 0; i < track.count; i += 3) {
-    if (track.curvature[i]! < 0.025 || rand() > (lite ? 0.25 : 0.5)) continue;
-    const side = rand() < 0.5 ? 1 : -1;
-    const p = beside(track.s[i]!, side * (wallOffset + 3.8 + rand() * 1.5));
-    if (!free(p.x, p.z, -3)) continue;
-    q.setFromAxisAngle(yAxis, p.heading + (side > 0 ? -Math.PI / 2 : Math.PI / 2) + (rand() - 0.5) * 0.8);
-    people.push(new THREE.Matrix4().compose(v.set(p.x, 0, p.z), q, one.clone().multiplyScalar(0.9 + rand() * 0.25)));
-    shirts.push(new THREE.Color(SHIRTS[Math.floor(rand() * SHIRTS.length)]!));
+  if (crowd)
+    for (let i = 0; i < track.count; i += 3) {
+      if (track.curvature[i]! < 0.025 || rand() > (lite ? 0.25 : 0.5)) continue;
+      const side = rand() < 0.5 ? 1 : -1;
+      const p = beside(track.s[i]!, side * (wallOffset + 3.8 + rand() * 1.5));
+      if (!free(p.x, p.z, -3)) continue;
+      spots.push({ pose: "idle", matrix: person(p.x, 0, p.z, p.heading + (side > 0 ? Math.PI / 2 : -Math.PI / 2)) });
+    }
+  if (crowd) {
+    for (let i = spots.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      [spots[i], spots[j]] = [spots[j]!, spots[i]!];
+    }
+    for (const spot of spots.slice(0, maxPeople)) crowd.add(spot.pose, spot.matrix);
+    crowd.finish();
   }
 
-  const stepGeo = new THREE.BoxGeometry(1, 1, 1).translate(0, -0.5, 0);
-  const stepMat = ctx.neon
-    ? new THREE.MeshStandardMaterial({ color: "#2a3045", roughness: 0.4, metalness: 0.6 })
-    : new THREE.MeshStandardMaterial({ color: "#c9ccd3", roughness: 0.9 });
-  const stepMesh = new THREE.InstancedMesh(stepGeo, stepMat, Math.max(1, steps.length));
-  steps.forEach((s, i) => stepMesh.setMatrixAt(i, s));
-  stepMesh.count = steps.length;
-  stepMesh.receiveShadow = true;
-  stepMesh.castShadow = ctx.shadows;
-
-  const personGeo = spectatorGeometry();
-  const personMat = crowdMaterial(time);
-  const crowd = new THREE.InstancedMesh(personGeo, personMat, Math.max(1, people.length));
-  people.forEach((p, i) => {
-    crowd.setMatrixAt(i, p);
-    crowd.setColorAt(i, shirts[i]!);
-  });
-  crowd.count = people.length;
-  crowd.castShadow = ctx.shadows && !lite;
-  scene.add(stepMesh, crowd);
-  ctx.instanced.push(stepMesh, crowd);
-  ctx.disposables.push(stepGeo, stepMat, personGeo, personMat);
-
-  // Panneaux publicitaires sur poteaux, tous les 45 m des lignes droites, côtés alternés.
-  const ads: { x: number; z: number; rot: number; tex: number }[] = [];
+  // Panneaux publicitaires du Racing Kit, tous les 45 m des lignes droites, côtés alternés.
   let adIndex = 0;
   for (const run of runs)
     for (let s = run.from + 12; s < run.to - 12; s += 45) {
-      const side = adIndex % 2 ? 1 : -1;
-      const p = beside(s, side * (wallOffset + 1.2));
-      if (free(p.x, p.z, -2.2)) ads.push({ x: p.x, z: p.z, rot: p.heading + (side > 0 ? Math.PI / 2 : -Math.PI / 2), tex: adIndex });
-      adIndex++;
+      const side = adIndex++ % 2 ? 1 : -1;
+      const p = beside(s, side * (wallOffset + 1.6));
+      if (free(p.x, p.z, -2.2)) placeFit(adIndex % 3 ? "billboardLow" : "billboard", p.x, p.z, p.heading + (side > 0 ? Math.PI / 2 : -Math.PI / 2), adIndex % 3 ? 3 : 5);
     }
-  const adGeo = new THREE.PlaneGeometry(6, 1.4);
-  const textures = Array.from({ length: 6 }, (_, i) => adTexture(i));
-  const adMats = textures.map((map) =>
-    ctx.neon ? new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: "#ffffff", emissiveIntensity: 1.3, roughness: 0.6 }) : new THREE.MeshStandardMaterial({ map, roughness: 0.6 }),
-  );
-  const backMat = new THREE.MeshStandardMaterial({ color: "#2b2f3a", roughness: 0.7 });
-  const frameGeo = new THREE.BoxGeometry(6.2, 1.6, 0.12);
-  ctx.disposables.push(adGeo, frameGeo, backMat, ...textures, ...adMats);
-  const frames = new THREE.InstancedMesh(frameGeo, backMat, Math.max(1, ads.length));
-  frames.count = ads.length;
-  const byTexture = adMats.map((mat) => {
-    const inst = new THREE.InstancedMesh(adGeo, mat, Math.max(1, ads.length));
-    inst.count = 0;
-    return inst;
-  });
-  ads.forEach((ad, i) => {
-    q.setFromAxisAngle(yAxis, ad.rot);
-    frames.setMatrixAt(i, m.compose(v.set(ad.x, 1.25, ad.z), q, one));
-    const inst = byTexture[ad.tex % byTexture.length]!;
-    const fwd = new THREE.Vector3(0, 0, 0.07).applyQuaternion(q);
-    inst.setMatrixAt(inst.count++, m.compose(v.set(ad.x + fwd.x, 1.25, ad.z + fwd.z), q, one));
-  });
-  frames.castShadow = ctx.shadows;
-  for (const inst of [frames, ...byTexture]) {
-    inst.instanceMatrix.needsUpdate = true;
-    scene.add(inst);
-    ctx.instanced.push(inst);
-  }
 
-  // Modèles du bord de piste : grillages, rails, plots, drapeaux.
+  // Drapeaux, grillages aux grands virages, rails des stands, plots.
   for (const [k, run] of runs.entries())
     for (let s = run.from + 6; s < run.to - 6; s += lite ? 16 : 8) {
       const side = k % 2 ? 1 : -1;
@@ -257,41 +196,44 @@ export function dressTrackside(ctx: TracksideContext): Trackside {
       placeFit("track_cones", p.x, p.z, p.heading + rand(), 0.7);
     }
 
-  // Montgolfières au loin : enveloppe et nacelle, dérive lente.
-  const balloonGeo = new THREE.SphereGeometry(1, 16, 12).scale(1, 1.15, 1);
-  const basketGeo = new THREE.BoxGeometry(0.5, 0.4, 0.5).translate(0, -1.7, 0);
-  const balloonMat = new THREE.MeshStandardMaterial({ roughness: 0.6 });
-  const basketMat = new THREE.MeshStandardMaterial({ color: "#7a4f2a", roughness: 0.9 });
-  const count = ctx.neon ? 0 : lite ? 3 : 6;
-  const envelopes = new THREE.InstancedMesh(balloonGeo, balloonMat, count);
-  const baskets = new THREE.InstancedMesh(basketGeo, basketMat, count);
-  const colors = ["#e63946", "#ffd166", "#2a9df4", "#7bd389", "#ff9f1c", "#9a75ff"];
-  const orbits = Array.from({ length: count }, (_, i) => ({ r: 260 + rand() * 160, a: rand() * Math.PI * 2, h: 45 + rand() * 50, size: 7 + rand() * 4, speed: 0.004 + rand() * 0.004, i }));
-  orbits.forEach((o) => envelopes.setColorAt(o.i, new THREE.Color(colors[o.i % colors.length]!)));
-  scene.add(envelopes, baskets);
-  ctx.instanced.push(envelopes, baskets);
-  ctx.disposables.push(balloonGeo, basketGeo, balloonMat, basketMat);
-  let cx = 0;
-  let cz = 0;
-  for (let i = 0; i < track.count; i++) {
-    cx += track.x[i]! / track.count;
-    cz += track.z[i]! / track.count;
+  // Feux de départ de part et d'autre de la grille, tournés vers les pilotes.
+  for (const side of [-1, 1]) {
+    const p = beside(-4, side * (wallOffset + 0.8));
+    placeFit("lightRedDouble", p.x, p.z, p.heading + Math.PI, 4.5);
   }
-  const placeBalloons = (t: number) => {
-    for (const o of orbits) {
-      const a = o.a + t * o.speed;
-      m.compose(v.set(cx + Math.cos(a) * o.r, o.h + Math.sin(t * 0.2 + o.i) * 2, cz + Math.sin(a) * o.r), q.identity(), new THREE.Vector3(o.size, o.size, o.size));
-      envelopes.setMatrixAt(o.i, m);
-      baskets.setMatrixAt(o.i, m);
+
+  // Voitures de course garées devant les garages, zone de chantier à l'entrée des stands.
+  const cars = ["raceCarRed", "raceCarGreen", "raceCarOrange", "raceCarWhite"];
+  for (let k = -2; k <= 2; k++) {
+    const p = beside(k * 8.5 + 4, wallOffset + 3.6);
+    if (free(p.x, p.z, -3)) placeFit(cars[(k + 2) % cars.length]!, p.x, p.z, p.heading + Math.PI / 2 + (rand() - 0.5) * 0.3, 1.1);
+  }
+  for (let k = 0; k < 5; k++) {
+    const p = beside(track.length - 40 + k * 4, wallOffset + 2.4);
+    if (!free(p.x, p.z, -2.6)) continue;
+    placeFit(k % 2 ? "construction-cone" : "construction-barrier", p.x, p.z, p.heading + Math.PI / 2, k % 2 ? 0.8 : 1.1);
+  }
+  const lightAt = beside(track.length - 46, wallOffset + 2.4);
+  if (free(lightAt.x, lightAt.z, -2.6)) placeFit("construction-light", lightAt.x, lightAt.z, lightAt.heading, 2.6);
+
+  // Lampadaires le long des lignes droites, équipes de caméra aux sorties de virage.
+  for (const run of runs)
+    for (let s = run.from + 20; s < run.to - 10; s += 30) {
+      const p = beside(s, -(wallOffset + 1.1));
+      if (free(p.x, p.z, -2.4)) placeFit(ctx.neon ? "light-square-double" : "light-curved", p.x, p.z, p.heading - Math.PI / 2, 6);
     }
-    envelopes.instanceMatrix.needsUpdate = baskets.instanceMatrix.needsUpdate = true;
-  };
-  placeBalloons(0);
+  let crews = 0;
+  for (let i = 0; i < track.count && crews < (lite ? 2 : 4); i += 40) {
+    if (track.curvature[i]! < 0.02) continue;
+    const p = beside(track.s[i]!, wallOffset + 4.5);
+    if (!free(p.x, p.z, -3.5)) continue;
+    placeFit(crews % 2 ? "radarEquipment" : "camera_exclusive", p.x, p.z, p.heading + Math.PI / 2, crews % 2 ? 2.2 : 1.8);
+    crews++;
+  }
 
   return {
     update(t) {
       time.value = t;
-      placeBalloons(t);
     },
   };
 }

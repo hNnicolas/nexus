@@ -2,7 +2,12 @@ import * as THREE from "three";
 import { KART_RADIUS } from "../race";
 import { pointAt, project, type TrackGeometry } from "../track";
 import type { PbrSet } from "./assets";
+import { batchPlacements } from "./batch";
+import { partsOf } from "./parts";
+import { bridgePillars } from "./track-mesh";
 import { dressTrackside, type Trackside } from "./trackside";
+
+export { partsOf };
 
 export interface World {
   update(time: number, focus: THREE.Vector3): void;
@@ -41,30 +46,6 @@ void main(){
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
-
-interface Part {
-  geometry: THREE.BufferGeometry;
-  material: THREE.Material;
-  local: THREE.Matrix4;
-}
-
-/** Pièces d'un modèle nommé, avec leur matrice relative à sa racine (pour l'instanciation). */
-export function partsOf(root: THREE.Object3D, name: string): { parts: Part[]; box: THREE.Box3 } | null {
-  const node = root.getObjectByName(name);
-  if (!node) return null;
-  node.updateWorldMatrix(true, true);
-  const inv = node.matrixWorld.clone().invert();
-  const parts: Part[] = [];
-  const box = new THREE.Box3();
-  node.traverse((o) => {
-    if (!(o instanceof THREE.Mesh)) return;
-    const local = inv.clone().multiply(o.matrixWorld);
-    parts.push({ geometry: o.geometry, material: o.material as THREE.Material, local });
-    o.geometry.computeBoundingBox();
-    box.union(o.geometry.boundingBox!.clone().applyMatrix4(local));
-  });
-  return { parts, box };
-}
 
 /** Ciel étoilé avec aurore, sol martien, falaises et colonie KayKit hors de la piste. */
 export function buildWorld(
@@ -259,6 +240,23 @@ export function buildWorld(
     }
   }
 
+  // Piles du viaduc (City Kit Roads), à la hauteur du tablier.
+  const pillarInfo = opts.props && partsOf(opts.props, "bridge-pillar-wide");
+  if (pillarInfo)
+    for (const p of bridgePillars(track)) {
+      const dims = pillarInfo.box.getSize(new THREE.Vector3());
+      const c = pillarInfo.box.getCenter(new THREE.Vector3());
+      const list = placements.get("bridge-pillar-wide") ?? [];
+      list.push(
+        new THREE.Matrix4()
+          .makeTranslation(p.x, 0, p.z)
+          .multiply(new THREE.Matrix4().makeRotationY(p.heading))
+          .multiply(new THREE.Matrix4().makeScale(2.2 / dims.x, p.height / dims.y, 2.2 / dims.z))
+          .multiply(new THREE.Matrix4().makeTranslation(-c.x, -pillarInfo.box.min.y, -c.z)),
+      );
+      placements.set("bridge-pillar-wide", list);
+    }
+
   const instanced: THREE.InstancedMesh[] = [];
   let trackside: Trackside | null = null;
   if (opts.props) {
@@ -277,24 +275,31 @@ export function buildWorld(
         return { x: p.x - p.tz * off, z: p.z + p.tx * off, heading: Math.atan2(p.tx, p.tz) };
       },
       placeFit,
+      placeMatrix: (name: string, matrix: THREE.Matrix4) => {
+        const list = placements.get(name) ?? [];
+        list.push(matrix);
+        placements.set(name, list);
+      },
+      props: opts.props,
       instanced,
       disposables,
     });
   }
-  for (const [name, matrices] of placements) {
-    const info = partsOf(opts.props!, name);
-    if (!info) continue;
-    const big = name.startsWith("terrain");
-    for (const part of info.parts) {
-      const inst = new THREE.InstancedMesh(part.geometry, part.material, matrices.length);
-      const m = new THREE.Matrix4();
-      matrices.forEach((placement, i) => inst.setMatrixAt(i, m.multiplyMatrices(placement, part.local)));
-      inst.castShadow = opts.shadows && !big && !name.startsWith("rock");
-      inst.receiveShadow = !big;
-      inst.computeBoundingSphere();
-      scene.add(inst);
-      instanced.push(inst);
-    }
+  // Décor statique regroupé par matériau : quelques draw calls pour la colonie et le bord de piste.
+  if (opts.props) {
+    const batch = batchPlacements(scene, opts.props, placements, {
+      castShadow: (name) => opts.shadows && !name.startsWith("terrain") && !name.startsWith("rock"),
+      material: (_name, material) => {
+        if (!(material instanceof THREE.MeshStandardMaterial) || !(material.transparent && material.map)) return material;
+        const m = material.clone();
+        m.transparent = false;
+        m.alphaTest = 0.5;
+        m.side = THREE.DoubleSide;
+        disposables.push(m);
+        return m;
+      },
+    });
+    disposables.push(batch);
   }
 
   if (!opts.props) {
