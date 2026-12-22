@@ -68,9 +68,16 @@ function mergeByMaterial(parts: Part[]): Part[] {
   });
 }
 
-/** Feuillages : découpe alpha plutôt que transparence (pas de tri par instance) ; cristaux : lueur émissive. */
+/** Rochers repeints ; feuillages : découpe alpha plutôt que transparence (pas de tri par instance) ; cristaux : lueur émissive. */
 function decorMaterial(spec: DecorSpec, material: THREE.Material | THREE.Material[]) {
   if (Array.isArray(material) || !(material instanceof THREE.MeshStandardMaterial)) return material;
+  if (spec.recolor) {
+    const plain = material.clone();
+    plain.map = null;
+    plain.color.set(spec.recolor);
+    plain.roughness = 0.95;
+    return plain;
+  }
   if (spec.emissive) {
     const glow = material.clone();
     glow.emissive.set(spec.emissive);
@@ -172,7 +179,7 @@ export function loadDecor(
         const inst = new THREE.InstancedMesh(part.geometry, material, matrices.length);
         matrices.forEach((m, i) => inst.setMatrixAt(i, m));
         // Les plantes basses ne portent pas d'ombre lisible : autant d'économisé sur la passe d'ombre.
-        inst.castShadow = !lamp && (spec.shadow ? !lowPower : (!spec.file.startsWith("vegetation/") && !spec.file.includes("branches")));
+        inst.castShadow = !lamp && (spec.shadow === false ? false : spec.shadow ? !lowPower : (!spec.file.startsWith("vegetation/") && !spec.file.includes("branches")));
         inst.receiveShadow = true;
         inst.computeBoundingSphere();
         inst.name = lamp ? "lamp-head" : spec.file;

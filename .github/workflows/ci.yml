@@ -70,8 +70,23 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @nexus/web build
-      - run: pnpm --filter @nexus/web exec playwright install --with-deps chromium firefox webkit
-        timeout-minutes: 8
+      - name: Version de Playwright
+        id: playwright
+        run: echo "version=$(pnpm --filter @nexus/web exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+      # Navigateurs en cache : leur téléchargement a déjà dépassé le délai plusieurs fois.
+      - uses: actions/cache@v4
+        id: browsers
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - name: Navigateurs Playwright
+        if: steps.browsers.outputs.cache-hit != 'true'
+        run: for i in 1 2; do timeout 300 pnpm --filter @nexus/web exec playwright install chromium firefox webkit && exit 0; done; exit 1
+        timeout-minutes: 11
+      # Un seul essai, sans interruption : couper apt en cours laisse le verrou de dpkg à la tentative suivante.
+      - name: Dépendances système des navigateurs
+        run: pnpm --filter @nexus/web exec playwright install-deps chromium firefox webkit
+        timeout-minutes: 15
       - run: pnpm test:e2e
       - if: failure()
         uses: actions/upload-artifact@v4
