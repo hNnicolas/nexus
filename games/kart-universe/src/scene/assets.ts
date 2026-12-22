@@ -15,6 +15,8 @@ export interface KartAssets {
   atomic: THREE.Object3D | null;
   /** Modules KayKit (basemodule_A, landingpad_large…) et modèles Sketchfab (scifi_tower, scifi_laser_barrier, scifi_terminal). */
   props: THREE.Object3D | null;
+  /** Modèles des objets lancés : drone traqueur et mine. */
+  items: { drone: THREE.Object3D | null; mine: THREE.Object3D | null };
   /** Pilotes glTF par identifiant de fichier (characters/<id>.glb). */
   characters: Record<string, THREE.Object3D | null>;
   asphalt: PbrSet | null;
@@ -75,7 +77,8 @@ export async function loadKartAssets(base: string, opts: { anisotropy: number; l
 
   const characterList = await Promise.all(opts.characters.map((id) => model(`characters/${id}.glb`)));
   const characters = Object.fromEntries(opts.characters.map((id, i) => [id, characterList[i] ?? null]));
-  const extras = ["scifi_tower", "scifi_laser_barrier", "scifi_terminal"] as const;
+  const [drone, mine] = await Promise.all([model("items/scifi_drone.glb"), model("items/thorned_mine.glb")]);
+  const extras = ["scifi_tower", "scifi_laser_barrier", "scifi_terminal", "scifi_gate", "quad_drone"] as const;
   const [karts, atomic, kaykit, asphalt, ground, ...sketchfab] = await Promise.all([
     model("vehicles/kenney_car_kit.glb"),
     model("vehicles/atomic_go_kart.glb"),
@@ -91,6 +94,7 @@ export async function loadKartAssets(base: string, opts: { anisotropy: number; l
     karts,
     atomic,
     characters,
+    items: { drone, mine },
     props,
     asphalt,
     ground,

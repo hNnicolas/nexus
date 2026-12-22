@@ -162,7 +162,7 @@ export function mountKart(container: HTMLElement, opts: KartMountOptions): KartH
     trackVisual = buildTrackVisual(race.track, { asphalt: a.asphalt });
     scene.add(trackVisual.group);
     world = buildWorld(scene, race.track, { shadows: !lowPower, props: a.props, ground: a.ground, lite: lowPower });
-    items = buildItemsVisual(scene, race);
+    items = buildItemsVisual(scene, race, a.items);
     karts = DRIVERS.map((d, i) => {
       // La scène du pack porte le nom du premier kart : on cherche parmi ses enfants directs.
       const model = a.karts?.children.find((c) => c.name === d.model);

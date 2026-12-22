@@ -230,6 +230,15 @@ export function buildWorld(
       placeFit("scifi_terminal", start.x - start.tz * off * side, start.z + start.tx * off * side, Math.atan2(-start.tz, start.tx) + (side > 0 ? Math.PI : 0), 2.8);
     }
 
+    // Hangars des stands, en retrait des terminaux, portes tournées vers la piste.
+    for (const side of [1, -1]) {
+      const along = 16 * side;
+      const off = wallOffset + 13;
+      const x = start.x + start.tx * along - start.tz * off * side;
+      const z = start.z + start.tz * along + start.tx * off * side;
+      placeFit("scifi_gate", x, z, Math.atan2(-start.tz, start.tx) + (side > 0 ? Math.PI : 0), 6.5);
+    }
+
     // Éoliennes et rochers épars.
     for (let i = 0, n = 0; n < 14 && i < 400; i++) {
       const x = cx + (rand() - 0.5) * span * 1.5;
@@ -286,6 +295,33 @@ export function buildWorld(
     disposables.push(hillGeo, hillMat);
   }
 
+  // Drones caméra qui survolent la piste, à hauteur de tribune.
+  const camDrones = opts.props && partsOf(opts.props, "quad_drone");
+  const droneCount = opts.lite ? 4 : 7;
+  const droneMeshes: THREE.InstancedMesh[] = [];
+  const droneFit = new THREE.Matrix4();
+  if (camDrones) {
+    const dims = camDrones.box.getSize(new THREE.Vector3());
+    const scale = 1.8 / (Math.max(dims.x, dims.z) || 1);
+    const c = camDrones.box.getCenter(new THREE.Vector3());
+    droneFit.makeScale(scale, scale, scale).multiply(new THREE.Matrix4().makeTranslation(-c.x, -c.y, -c.z));
+    for (const part of camDrones.parts) {
+      const inst = new THREE.InstancedMesh(part.geometry, part.material, droneCount);
+      inst.castShadow = opts.shadows;
+      inst.frustumCulled = false;
+      inst.userData.local = droneFit.clone().multiply(part.local);
+      scene.add(inst);
+      droneMeshes.push(inst);
+      instanced.push(inst);
+    }
+  }
+  const dm = new THREE.Matrix4();
+  const dtmp = new THREE.Matrix4();
+  const dq = new THREE.Quaternion();
+  const dp = new THREE.Vector3();
+  const one = new THREE.Vector3(1, 1, 1);
+  const yAxis = new THREE.Vector3(0, 1, 0);
+
   const hemi = new THREE.HemisphereLight("#a9b6ff", "#7a4a36", 1.6);
   const moon = new THREE.DirectionalLight("#eef1ff", 2.8);
   moon.castShadow = opts.shadows;
@@ -306,6 +342,19 @@ export function buildWorld(
       moon.target.position.copy(focus);
       sky.position.copy(focus);
       skyMat.uniforms.uTime!.value = time;
+      if (droneMeshes.length) {
+        for (let d = 0; d < droneCount; d++) {
+          // Chaque drone balaie un tronçon de piste en va-et-vient, légèrement décalé sur le côté.
+          const base = (d / droneCount) * track.length;
+          const p = pointAt(track, base + Math.sin(time * 0.25 + d) * 18);
+          const off = (d % 2 === 0 ? 1 : -1) * (track.halfWidth + 1.5);
+          dp.set(p.x - p.tz * off, 7.5 + Math.sin(time * 1.7 + d * 2) * 0.5, p.z + p.tx * off);
+          dq.setFromAxisAngle(yAxis, Math.atan2(p.tx, p.tz) + Math.sin(time * 0.6 + d) * 0.4);
+          dm.compose(dp, dq, one);
+          for (const inst of droneMeshes) inst.setMatrixAt(d, dtmp.multiplyMatrices(dm, inst.userData.local as THREE.Matrix4));
+        }
+        for (const inst of droneMeshes) inst.instanceMatrix.needsUpdate = true;
+      }
     },
     dispose() {
       for (const d of disposables) d.dispose();

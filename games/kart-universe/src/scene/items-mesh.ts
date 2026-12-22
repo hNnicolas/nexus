@@ -55,6 +55,52 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
+interface ModelInstances {
+  meshes: THREE.InstancedMesh[];
+  set(i: number, m: THREE.Matrix4): void;
+  setCount(n: number): void;
+}
+
+/** Instancie un modèle glTF ramené à `size` mètres (plus grande dimension), centré sur son origine. */
+function modelInstances(root: THREE.Object3D, size: number, max: number): ModelInstances {
+  root.updateMatrixWorld(true);
+  const inv = root.matrixWorld.clone().invert();
+  const parts: { geometry: THREE.BufferGeometry; material: THREE.Material; local: THREE.Matrix4 }[] = [];
+  const box = new THREE.Box3();
+  root.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    const local = inv.clone().multiply(o.matrixWorld);
+    parts.push({ geometry: o.geometry, material: o.material as THREE.Material, local });
+    o.geometry.computeBoundingBox();
+    box.union(o.geometry.boundingBox!.clone().applyMatrix4(local));
+  });
+  const dims = box.getSize(new THREE.Vector3());
+  const scale = size / (Math.max(dims.x, dims.y, dims.z) || 1);
+  const center = box.getCenter(new THREE.Vector3());
+  const fit = new THREE.Matrix4().makeScale(scale, scale, scale).multiply(new THREE.Matrix4().makeTranslation(-center.x, -center.y, -center.z));
+  const locals = parts.map((p) => fit.clone().multiply(p.local));
+  const meshes = parts.map((p) => {
+    const inst = new THREE.InstancedMesh(p.geometry, p.material, max);
+    inst.castShadow = true;
+    inst.frustumCulled = false;
+    inst.count = 0;
+    return inst;
+  });
+  const tmp = new THREE.Matrix4();
+  return {
+    meshes,
+    set(i, m) {
+      meshes.forEach((mesh, k) => mesh.setMatrixAt(i, tmp.multiplyMatrices(m, locals[k]!)));
+    },
+    setCount(n) {
+      for (const mesh of meshes) {
+        mesh.count = n;
+        mesh.instanceMatrix.needsUpdate = true;
+      }
+    },
+  };
+}
+
 export interface ItemsVisual {
   /** `positions` : position rendue de chaque kart (interpolée), pour y accrocher les boucliers. */
   update(race: Race, time: number, positions: readonly THREE.Vector3[]): void;
@@ -62,7 +108,7 @@ export interface ItemsVisual {
 }
 
 /** Boîtes d'objets, mines, drones et boucliers : tout est instancié, quelques draw calls au total. */
-export function buildItemsVisual(scene: THREE.Scene, race: Race): ItemsVisual {
+export function buildItemsVisual(scene: THREE.Scene, race: Race, models: { drone: THREE.Object3D | null; mine: THREE.Object3D | null }): ItemsVisual {
   const disposables: { dispose(): void }[] = [];
   const group = new THREE.Group();
   scene.add(group);
@@ -94,7 +140,11 @@ export function buildItemsVisual(scene: THREE.Scene, race: Race): ItemsVisual {
   const mineLights = new THREE.InstancedMesh(lightGeo, lightMat, MAX_MINES);
   mines.castShadow = true;
   mines.frustumCulled = mineLights.frustumCulled = false;
-  group.add(mines, mineLights);
+  // Modèle glTF quand il est chargé, géométrie du code sinon.
+  const mineModel = models.mine ? modelInstances(models.mine, 1.3, MAX_MINES) : null;
+  if (mineModel) group.add(...mineModel.meshes);
+  else group.add(mines);
+  group.add(mineLights);
   disposables.push(mineGeo, mineMat, lightGeo, lightMat);
 
   const droneGeo = new THREE.ConeGeometry(0.35, 1.1, 6).rotateX(Math.PI / 2);
@@ -105,7 +155,10 @@ export function buildItemsVisual(scene: THREE.Scene, race: Race): ItemsVisual {
   const droneRings = new THREE.InstancedMesh(ringGeo, ringMat, MAX_DRONES);
   drones.castShadow = true;
   drones.frustumCulled = droneRings.frustumCulled = false;
-  group.add(drones, droneRings);
+  const droneModel = models.drone ? modelInstances(models.drone, 1.6, MAX_DRONES) : null;
+  if (droneModel) group.add(...droneModel.meshes);
+  else group.add(drones);
+  group.add(droneRings);
   disposables.push(droneGeo, droneMat, ringGeo, ringMat);
 
   const bubbleGeo = new THREE.SphereGeometry(1.75, 24, 16);
@@ -158,9 +211,11 @@ export function buildItemsVisual(scene: THREE.Scene, race: Race): ItemsVisual {
         p.set(mine.x, 0.5, mine.z);
         q.setFromEuler(e.set(0, time * 1.5 + mine.id, 0));
         mines.setMatrixAt(i, m.compose(p, q, sc.setScalar(1)));
+        mineModel?.set(i, m);
         mineLights.setMatrixAt(i, m.compose(p, q, sc.setScalar(armed ? 1 : 0.6)));
       }
       mines.count = mineLights.count = mineCount;
+      mineModel?.setCount(mineCount);
       mines.instanceMatrix.needsUpdate = mineLights.instanceMatrix.needsUpdate = true;
 
       const droneCount = Math.min(MAX_DRONES, r.drones.length);
@@ -171,10 +226,12 @@ export function buildItemsVisual(scene: THREE.Scene, race: Race): ItemsVisual {
         p.set(drone.x, 1.6 + Math.sin(time * 9 + drone.id) * 0.12, drone.z);
         q.setFromEuler(e.set(0, yaw, 0));
         drones.setMatrixAt(i, m.compose(p, q, sc.setScalar(1)));
+        droneModel?.set(i, m);
         q.setFromEuler(e.set(0, time * 12, 0));
         droneRings.setMatrixAt(i, m.compose(p, q, sc.setScalar(1)));
       }
       drones.count = droneRings.count = droneCount;
+      droneModel?.setCount(droneCount);
       drones.instanceMatrix.needsUpdate = droneRings.instanceMatrix.needsUpdate = true;
 
       r.karts.forEach((k, i) => {
@@ -191,6 +248,7 @@ export function buildItemsVisual(scene: THREE.Scene, race: Race): ItemsVisual {
     },
     dispose() {
       scene.remove(group);
+      for (const mesh of [...(mineModel?.meshes ?? []), ...(droneModel?.meshes ?? [])]) mesh.dispose();
       for (const d of disposables) d.dispose();
     },
   };
