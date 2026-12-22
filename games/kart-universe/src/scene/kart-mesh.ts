@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
 
 export interface KartVisual {
   group: THREE.Group;
@@ -52,8 +54,97 @@ function findDriver(root: THREE.Object3D): THREE.Object3D | undefined {
   return found;
 }
 
+/** Personnage glTF à installer dans un kart ; "seated" s'il est déjà modélisé assis. */
+export interface Pilot {
+  model: THREE.Object3D;
+  seated: boolean;
+}
+
+/** Fige la première pose du personnage et l'assied : bassin au siège (x, y, z), jambes masquées sous la caisse. */
+function seatPilot(pilot: Pilot, seat: THREE.Vector3, disposables: { dispose(): void }[]): THREE.Group {
+  const figure = cloneSkinned(pilot.model);
+  const clip = pilot.model.animations[0];
+  if (clip) {
+    const mixer = new THREE.AnimationMixer(figure);
+    mixer.clipAction(clip).play();
+    mixer.update(0);
+  }
+  figure.traverse((o) => {
+    if (o instanceof THREE.Mesh) o.castShadow = true;
+  });
+  const pivot = new THREE.Group();
+  pivot.add(figure);
+  pivot.updateMatrixWorld(true);
+  const raw = new THREE.Box3().setFromObject(pivot, true);
+  const height = pilot.seated ? 1.05 : 1.45;
+  pivot.scale.setScalar(height / (raw.max.y - raw.min.y || 1));
+  pivot.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(pivot, true);
+  const hips = pilot.seated ? 0.08 : 0.42;
+  pivot.position.set(seat.x - (box.min.x + box.max.x) / 2, seat.y - box.min.y - hips * height, seat.z - (box.min.z + box.max.z) / 2);
+  if (!pilot.seated) dropBelow(pivot, seat.y - 0.1, disposables);
+  mergeStatic(pivot, disposables);
+  return pivot;
+}
+
+/** Un maillage par matériau pour les pilotes non animés : quelques draw calls au lieu d'une quinzaine. */
+function mergeStatic(pivot: THREE.Group, disposables: { dispose(): void }[]) {
+  let skinned = false;
+  const groups = new Map<THREE.Material, THREE.BufferGeometry[]>();
+  pivot.updateMatrixWorld(true);
+  const toPivot = pivot.matrixWorld.clone().invert();
+  pivot.traverse((o) => {
+    if (o instanceof THREE.SkinnedMesh) skinned = true;
+    if (!(o instanceof THREE.Mesh) || Array.isArray(o.material)) return;
+    const g = new THREE.BufferGeometry();
+    const source = o.geometry as THREE.BufferGeometry;
+    // Attributs quantifiés (meshopt) : repassés en float avant transformation, sinon ils sont écrêtés.
+    for (const name of ["position", "normal", "uv"]) {
+      const attr = source.getAttribute(name);
+      if (!attr) continue;
+      const out = new Float32Array(attr.count * attr.itemSize);
+      for (let i = 0; i < attr.count; i++) for (let k = 0; k < attr.itemSize; k++) out[i * attr.itemSize + k] = attr.getComponent(i, k);
+      g.setAttribute(name, new THREE.BufferAttribute(out, attr.itemSize));
+    }
+    if (source.index) g.setIndex(source.index.clone());
+    g.applyMatrix4(toPivot.clone().multiply(o.matrixWorld));
+    groups.set(o.material, [...(groups.get(o.material) ?? []), g]);
+  });
+  if (skinned || groups.size === 0) return;
+  const merged = [...groups].map(([material, geometries]) => [material, mergeGeometries(geometries)] as const);
+  if (merged.some(([, g]) => !g)) return;
+  pivot.clear();
+  for (const [material, geometry] of merged) {
+    const mesh = new THREE.Mesh(geometry!, material);
+    mesh.castShadow = true;
+    pivot.add(mesh);
+    disposables.push(geometry!);
+  }
+}
+
+/** Retire les triangles entièrement sous le plancher : les jambes ne passent plus à travers le châssis ouvert. */
+function dropBelow(root: THREE.Object3D, cutY: number, disposables: { dispose(): void }[]) {
+  root.updateMatrixWorld(true);
+  const v = new THREE.Vector3();
+  root.traverse((o) => {
+    if (!(o instanceof THREE.Mesh) || o instanceof THREE.SkinnedMesh) return;
+    const geometry = (o.geometry as THREE.BufferGeometry).clone();
+    const position = geometry.getAttribute("position");
+    const index = geometry.getIndex();
+    const count = index ? index.count : position.count;
+    const kept: number[] = [];
+    for (let i = 0; i < count; i += 3) {
+      const tri = [0, 1, 2].map((k) => (index ? index.getX(i + k) : i + k));
+      if (tri.some((vi) => v.fromBufferAttribute(position, vi).applyMatrix4(o.matrixWorld).y >= cutY)) kept.push(...tri);
+    }
+    geometry.setIndex(kept);
+    o.geometry = geometry;
+    disposables.push(geometry);
+  });
+}
+
 /** Kart Kenney (glTF) : roues et pilote sont des nœuds nommés du modèle ; la carrosserie prend la couleur de l'écurie. */
-export function buildModelKart(source: THREE.Object3D, color: string): KartVisual {
+export function buildModelKart(source: THREE.Object3D, color: string, pilot?: Pilot | null): KartVisual {
   const group = new THREE.Group();
   const body = new THREE.Group();
   const model = source.clone(true);
@@ -86,7 +177,15 @@ export function buildModelKart(source: THREE.Object3D, color: string): KartVisua
     wheels.push(o);
     if (o.name.startsWith("wheel-front")) front.push(o);
   });
-  const driver = findDriver(model);
+  let driver = findDriver(model);
+  if (driver && pilot) {
+    model.updateMatrixWorld(true);
+    const seat = new THREE.Box3().setFromObject(driver);
+    const pivot = seatPilot(pilot, new THREE.Vector3((seat.min.x + seat.max.x) / 2, seat.min.y, (seat.min.z + seat.max.z) / 2), disposables);
+    driver.visible = false;
+    body.add(pivot);
+    driver = pivot;
+  }
   const wheelRadius = 0.21 * scale;
   const fx = effects(group, box.min.z * scale - 0.25, 0.45 * scale, 0.42 * scale, disposables);
   let spin = 0;
@@ -107,7 +206,7 @@ export function buildModelKart(source: THREE.Object3D, color: string): KartVisua
 }
 
 /** Kart Atomic (une seule pièce, avant vers -Z) avec le pilote Kenney assis dedans. */
-export function buildAtomicKart(source: THREE.Object3D, kenney: THREE.Object3D, color: string): KartVisual {
+export function buildAtomicKart(source: THREE.Object3D, kenney: THREE.Object3D, color: string, pilot?: Pilot | null): KartVisual {
   const group = new THREE.Group();
   const body = new THREE.Group();
   const disposables: { dispose(): void }[] = [];
@@ -129,9 +228,12 @@ export function buildAtomicKart(source: THREE.Object3D, kenney: THREE.Object3D, 
   });
   body.add(kart);
 
-  // Pilote Kenney réduit à la largeur du siège.
-  const driver = findDriver(kenney)?.clone(true);
-  if (driver) {
+  // Pilote glTF assis au milieu du siège, sinon pilote Kenney réduit à la largeur du siège.
+  let driver = pilot ? null : findDriver(kenney)?.clone(true);
+  if (pilot) {
+    driver = seatPilot(pilot, new THREE.Vector3(0, 0.42 * scale + 0.05, -0.44 * scale), disposables);
+    body.add(driver);
+  } else if (driver) {
     const pivot = new THREE.Group();
     driver.position.set(0, 0, 0);
     const tint = new THREE.Color("#ffffff").lerp(accent, 0.6).multiplyScalar(1.2);

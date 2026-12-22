@@ -363,5 +363,60 @@
     "source": "Sketchfab",
     "game": "kart-universe",
     "use": "Terminaux holographiques près du départ"
+  },
+  {
+    "name": "Moon Walk",
+    "authors": [
+      "EvgenyS"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/moon-walk-4a6955a4df8449b5af8ef4c3cd9d0e03",
+    "source": "Sketchfab",
+    "game": "kart-universe",
+    "use": "Pilote du joueur"
+  },
+  {
+    "name": "Lost Astronaut",
+    "authors": [
+      "marsilainen"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/lost-astronaut-cbc3b79b90a54f76be0fe1324505183c",
+    "source": "Sketchfab",
+    "game": "kart-universe",
+    "use": "Pilote Nova"
+  },
+  {
+    "name": "Low-poly Robot",
+    "authors": [
+      "Daniel Darko"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/low-poly-robot-19ccf1fa9c5f47ba8e7a1703a7c0d7ae",
+    "source": "Sketchfab",
+    "game": "kart-universe",
+    "use": "Pilote Rivet"
+  },
+  {
+    "name": "Low-poly Sci-fi Pilot (Animated)",
+    "authors": [
+      "Jungle Jim"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/low-poly-sci-fi-pilot-animated-09f2ef270158451f9f3427c54df84d5c",
+    "source": "Sketchfab",
+    "game": "kart-universe",
+    "use": "Pilote Zéphyr"
+  },
+  {
+    "name": "Low Poly Character",
+    "authors": [
+      "W3DGEx"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/low-poly-character-f035eaae3f544ef18cdf66785ff25734",
+    "source": "Sketchfab",
+    "game": "kart-universe",
+    "use": "Pilote Kiwi"
   }
 ]

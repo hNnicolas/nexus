@@ -33,6 +33,11 @@
     {"id": "crystal_rudolfs", "source": "sketchfab", "uid": "d85fe6b4d16a4703879f6924c0cfd227", "kind": "model", "game": "mini-golf-world", "category": "props", "use": "Cristaux de la Forêt Enchantée"},
     {"id": "scifi_tower", "source": "sketchfab", "uid": "c271103cd2f84ed3992baeda6416bbb0", "kind": "model", "game": "kart-universe", "category": "props", "use": "Tours de la colonie autour du circuit"},
     {"id": "scifi_laser_barrier", "source": "sketchfab", "uid": "cc22080d871f4dd5b1c16d4228e25a37", "kind": "model", "game": "kart-universe", "category": "props", "use": "Barrières laser en bord de piste"},
-    {"id": "scifi_terminal", "source": "sketchfab", "uid": "9a1a7f78cd4e4f709b59f070ac5bd48a", "kind": "model", "game": "kart-universe", "category": "props", "use": "Terminaux holographiques près du départ"}
+    {"id": "scifi_terminal", "source": "sketchfab", "uid": "9a1a7f78cd4e4f709b59f070ac5bd48a", "kind": "model", "game": "kart-universe", "category": "props", "use": "Terminaux holographiques près du départ"},
+    {"id": "moon_walk_astronaut", "source": "sketchfab", "uid": "4a6955a4df8449b5af8ef4c3cd9d0e03", "kind": "model", "game": "kart-universe", "category": "characters", "use": "Pilote du joueur", "pose": true},
+    {"id": "lost_astronaut", "source": "sketchfab", "uid": "cbc3b79b90a54f76be0fe1324505183c", "kind": "model", "game": "kart-universe", "category": "characters", "use": "Pilote Nova"},
+    {"id": "low_poly_robot", "source": "sketchfab", "uid": "19ccf1fa9c5f47ba8e7a1703a7c0d7ae", "kind": "model", "game": "kart-universe", "category": "characters", "use": "Pilote Rivet"},
+    {"id": "scifi_pilot", "source": "sketchfab", "uid": "09f2ef270158451f9f3427c54df84d5c", "kind": "model", "game": "kart-universe", "category": "characters", "use": "Pilote Zéphyr", "pose": true},
+    {"id": "low_poly_character", "source": "sketchfab", "uid": "f035eaae3f544ef18cdf66785ff25734", "kind": "model", "game": "kart-universe", "category": "characters", "use": "Pilote Kiwi"}
   ]
 }
