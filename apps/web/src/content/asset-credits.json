@@ -506,5 +506,16 @@
     "source": "Sketchfab",
     "game": "kart-universe",
     "use": "Grillages derrière les tribunes"
+  },
+  {
+    "name": "Medieval Hexagon Pack 1.0",
+    "authors": [
+      "Kay Lousberg"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://kaylousberg.itch.io/kaykit-medieval-hexagon",
+    "source": "KayKit (GitHub officiel)",
+    "game": "hub",
+    "use": "Île flottante et château au-dessus de la Cité des portails"
   }
 ]
