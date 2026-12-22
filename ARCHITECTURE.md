@@ -39,6 +39,7 @@ Les colliders et les maillages viennent des mêmes fonctions (`floorBox`, `rampB
 - **Tours** : deux points de passage aux tiers du tour ; repasser la ligne à reculons annule le tour.
 - **IA** : vise un point devant elle sur sa trajectoire et vise la vitesse √(adhérence / courbure max à venir). Profils différents par pilote, aucun hasard.
 - **Preuve** : seuls les changements d'entrée sont enregistrés `{tick, throttle, steer, drift}` ; `replayTimeTrial` rejoue un contre-la-montre et donne le temps qui fait foi. Le test de déterminisme multi-moteurs couvre le golf et le kart.
+- **Deux circuits**, chacun avec son monde : la Boucle Aurora (style `neon`, colonie KayKit de nuit) et le Circuit des Falaises (style `day` : île au soleil, mer animée, falaises low-poly, tribunes, stands et banderoles du Racing Kit de Kenney, piles de pneus, panneaux fléchés et ballons dans les virages). Seul le décor du circuit choisi est téléchargé. Un test vérifie pour chaque circuit que deux portions de piste ne se touchent jamais et que les IA terminent la course.
 - **Objets** (course contre l'IA uniquement, option `items` de `createRace`) :
   - 12 boîtes holographiques en trois rangées, réapparition après 4 s ;
   - tirage pondéré par la place, avec un générateur à graine : même graine et mêmes entrées, même course ;

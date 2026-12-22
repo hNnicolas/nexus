@@ -462,5 +462,16 @@
     "source": "Sketchfab",
     "game": "kart-universe",
     "use": "Drones caméra au-dessus de la piste"
+  },
+  {
+    "name": "Racing Kit",
+    "authors": [
+      "Kenney"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://kenney.nl/assets/racing-kit",
+    "source": "Kenney (miroir GitHub)",
+    "game": "kart-universe",
+    "use": "Tribunes, stands, banderoles, drapeaux et arbres du Circuit des Falaises"
   }
 ]

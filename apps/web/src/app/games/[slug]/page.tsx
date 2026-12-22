@@ -92,7 +92,9 @@ export default async function GamePage({ params }: { params: Promise<{ slug: str
 
         {PLAY_TRACKS[game.slug] && (
           <section aria-labelledby="tracks-title" className="mx-auto max-w-7xl px-5 pb-16 sm:px-8">
-            <h2 id="tracks-title" className="font-display text-4xl">Parcours</h2>
+            <h2 id="tracks-title" className="font-display text-4xl">
+              {game.slug === "kart-universe" ? "Circuits" : "Parcours"}
+            </h2>
             <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {PLAY_TRACKS[game.slug]!.map((t) => (
                 <li key={t.id} className="flex flex-col justify-between gap-4 rounded-2xl border border-line bg-coal p-6">

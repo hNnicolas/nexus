@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { AI_PROFILES, aiInput } from "./ai";
 import { COUNTDOWN_TICKS, IDLE, createRace, type KartInput, type Race, type RaceEvent } from "./race";
 import { buildTrack, project } from "./track";
-import { AURORA_LOOP } from "./tracks";
+import { AURORA_LOOP, TRACKS } from "./tracks";
 
 function run(race: Race, input: (race: Race) => KartInput[], maxTicks = 60 * 400): RaceEvent[] {
   const log: RaceEvent[] = [];
@@ -223,5 +223,26 @@ describe("items", () => {
       hit = race.takeEvents().some((e) => e.type === "hit" && e.kart === ahead && e.item === "drone");
     }
     expect(hit).toBe(true);
+  });
+});
+
+describe.each(TRACKS)("circuit $name", (def) => {
+  it("never brings two stretches of track (walls included) into contact", () => {
+    const t = buildTrack(def);
+    const wall = t.halfWidth + t.shoulder + 1;
+    let closest = Infinity;
+    for (let i = 0; i < t.count; i += 2)
+      for (let j = i + 2; j < t.count; j += 2) {
+        const along = Math.min(t.s[j]! - t.s[i]!, t.length - (t.s[j]! - t.s[i]!));
+        if (along < 60) continue;
+        closest = Math.min(closest, Math.hypot(t.x[i]! - t.x[j]!, t.z[i]! - t.z[j]!));
+      }
+    expect(closest).toBeGreaterThan(2 * wall + 2);
+  });
+
+  it("lets every AI racer finish all laps", () => {
+    const race = createRace(def, { karts: 5, items: true, seed: 5 });
+    run(race, allAi, 60 * 360);
+    expect(race.karts.every((k) => k.finishTick !== null)).toBe(true);
   });
 });
