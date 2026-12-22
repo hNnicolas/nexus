@@ -31,6 +31,7 @@ export type CityModels = Record<
   | "stoneLantern"
   | "paperLantern"
   | "sakura"
+  | "maple"
   | "pole"
   | "flower"
   | "truck"
@@ -48,6 +49,9 @@ export interface City {
   vending: { x: number; z: number }[];
   /** Matériaux des lanternes, allumés au crépuscule. */
   glow: THREE.MeshStandardMaterial[];
+  /** Matériaux des arbres, que le vent fait onduler. */
+  wind: THREE.Material[];
+  trees: { x: number; z: number }[];
   districts: { name: string; x: number; z: number }[];
   /** Fait avancer la rame de métro. */
   update(time: number): void;
@@ -107,6 +111,17 @@ export function buildCity(root: THREE.Object3D, models: CityModels, lowPower: bo
     });
     root.add(pivot);
     return pivot;
+  };
+
+  /** Arbre : sa position sert aux pétales, ses matériaux au vent. */
+  const trees: { x: number; z: number }[] = [];
+  const wind = new Set<THREE.Material>();
+  const tree = (gltf: GLTF | null, o: PutOptions) => {
+    const p = put(gltf, o);
+    if (!p) return null;
+    trees.push({ x: o.x, z: o.z });
+    p.traverse((m) => m instanceof THREE.Mesh && wind.add(m.material as THREE.Material));
+    return p;
   };
 
   /** Lanterne qui s'allume le soir : ses matériaux deviennent émissifs (partagés entre toutes les copies). */
@@ -285,14 +300,14 @@ export function buildCity(root: THREE.Object3D, models: CityModels, lowPower: bo
   put(models.bellHall, { x: 22, z: 98, length: 24, rot: Math.PI / 2 });
   put(models.kakigori, { x: 11, z: 64, height: 2.8, rot: -Math.PI / 2 });
   for (const [x, z] of [[-14, 62], [-24, 70], [-22, 86], [-34, 96], [18, 74], [28, 84], [34, 110], [-8, 116], [10, 118], [-36, 112]] as const)
-    put(models.sakura, { x, z, height: 7, rot: x * 0.3, tint: "#ff8a5c" });
+    models.maple ? tree(models.maple, { x, z, height: 6, rot: x * 0.3 }) : tree(models.sakura, { x, z, height: 7, rot: x * 0.3, tint: "#ff8a5c" });
   for (const [x, z] of [[-26, 56], [26, 56]] as const) put(models.stoneLantern, { x, z, height: 1.8 });
 
   // Vieille ville à l'ouest (+x) : maisons et canal, restaurant Kawazuya.
   put(models.oldTown, { x: 64, z: 4, length: 48, level: true });
   put(models.kawazuya, { x: 44, z: SOUTH_ROAD + 13, length: 14, rot: Math.PI, level: true });
   plane(18, 10, 64, 32, 0.008, lawn);
-  for (const [x, z] of [[40, 26], [52, 30], [74, 30], [86, 26]] as const) put(models.sakura, { x, z, height: 6.5, rot: x });
+  for (const [x, z] of [[40, 26], [52, 30], [74, 30], [86, 26]] as const) tree(models.sakura, { x, z, height: 6.5, rot: x });
   for (const x of [44, 58, 72, 86]) lantern(models.andon, { x, z: SOUTH_ROAD + ROAD / 2 + 1, height: 1.2 });
 
   // Quartier des néons à l'est (−x) : boutiques, soba Inakaya, enseignes lumineuses.
@@ -310,7 +325,7 @@ export function buildCity(root: THREE.Object3D, models: CityModels, lowPower: bo
     if (Math.abs(x) > 14) put(models.pole, { x, z: SOUTH_ROAD + ROAD / 2 + 1, height: 7, shadow: false });
     if (Math.abs(x + 11) > 10) put(models.pole, { x: x + 11, z: NORTH_ROAD + ROAD / 2 + 1, height: 7, shadow: false });
   }
-  for (const z of [-24, -8, 8, 24]) for (const x of [SIDE_ROAD - ROAD / 2 - 2, -SIDE_ROAD + ROAD / 2 + 2]) put(models.sakura, { x, z, height: 6, rot: z });
+  for (const z of [-24, -8, 8, 24]) for (const x of [SIDE_ROAD - ROAD / 2 - 2, -SIDE_ROAD + ROAD / 2 + 2]) tree(models.sakura, { x, z, height: 6, rot: z });
   for (const z of [-20, 0, 20]) for (const x of [SIDE_ROAD + ROAD / 2 + 1, -SIDE_ROAD - ROAD / 2 - 1]) lantern(models.andon, { x, z, height: 1.2 });
   const vending = [
     { x: -20, z: 34 },
@@ -369,12 +384,12 @@ export function buildCity(root: THREE.Object3D, models: CityModels, lowPower: bo
 
   // Lisière : rangée de cerisiers tout autour de la ville.
   for (let x = AREA.minX + 4; x <= AREA.maxX - 4; x += 9) {
-    put(models.sakura, { x, z: AREA.minZ + 3, height: 6, rot: x });
-    put(models.sakura, { x, z: AREA.maxZ - 3, height: 6, rot: -x, tint: "#ff8a5c" });
+    tree(models.sakura, { x, z: AREA.minZ + 3, height: 6, rot: x });
+    tree(models.sakura, { x, z: AREA.maxZ - 3, height: 6, rot: -x, tint: "#ff8a5c" });
   }
   for (let z = AREA.minZ + 12; z <= AREA.maxZ - 12; z += 9) {
-    put(models.sakura, { x: AREA.minX + 3, z, height: 6, rot: z });
-    put(models.sakura, { x: AREA.maxX - 3, z, height: 6, rot: -z });
+    tree(models.sakura, { x: AREA.minX + 3, z, height: 6, rot: z });
+    tree(models.sakura, { x: AREA.maxX - 3, z, height: 6, rot: -z });
   }
 
   return {
@@ -396,6 +411,8 @@ export function buildCity(root: THREE.Object3D, models: CityModels, lowPower: bo
     ],
     vending,
     glow,
+    wind: [...wind],
+    trees,
     districts: [
       { name: "Gare", x: 0, z: -66 },
       { name: "Shōtengai", x: 0, z: 0 },

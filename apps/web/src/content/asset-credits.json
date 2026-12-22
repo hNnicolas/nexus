@@ -990,5 +990,27 @@
     "source": "Sketchfab",
     "game": "kawaii-town",
     "use": "Lampes andon des rues"
+  },
+  {
+    "name": "Japanese Maple Tree",
+    "authors": [
+      "OliverMatheGames"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/japanese-maple-tree-b6eb627413ed40fdb8b0a1e1c9038fa9",
+    "source": "Sketchfab",
+    "game": "kawaii-town",
+    "use": "Érables momiji du sanctuaire"
+  },
+  {
+    "name": "Cube Pets 2.0",
+    "authors": [
+      "Kenney"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://kenney.nl/assets/cube-pets",
+    "source": "Kenney (miroir GitHub)",
+    "game": "kawaii-town",
+    "use": "Animaux de Sakura World : chat, renard, chien, lapins, oiseaux, cerfs"
   }
 ]

@@ -39,17 +39,17 @@ export const GAMES: readonly GameManifest[] = [
   },
   {
     slug: "kawaii-town",
-    title: "Kawaii Town",
-    tagline: "Une journée de matsuri dans une ville japonaise : servez les stands, collectez les tampons, méritez le feu d'artifice.",
+    title: "Sakura World",
+    tagline: "Un village japonais à explorer : habitants, missions, animaux, et le défi Matsuri pour les plus pressés.",
     description:
-      "Une vraie petite ville japonaise à parcourir : gare et métro, statue de Hachikō, shōtengai couverte de lanternes, vieille ville au bord du canal, carrefour des néons et colline du sanctuaire avec son grand torii, sa pagode et une allée de stands de fête. De 10 h à 19 h, trois des cinq stands de la ville passent commande à la fois : ramassez fraises, avocats, bols de ramen et takoyaki, puis servez avant que la patience ne s'épuise. Combo jusqu'à ×3, pourboires, rush de midi, turbo aux distributeurs. Trois étoiles à décrocher pour le feu d'artifice du soir, et un carnet de cinq tampons de lieux célèbres qui débloque de nouveaux personnages.",
+      "Sakura World est un petit monde ouvert japonais : gare et métro, place de Hachikō, shōtengai, vieille ville et jardin, carrefour des néons, colline du sanctuaire avec son torii, sa pagode et ses érables. Momo, Hana, Kaito, Yuki et Ren vivent leur journée et vous confient six missions : retrouver le chat fugueur, livrer un bento au temple, suivre un renard jusqu'à sa cachette… Ramassez pétales, fleurs et pièces, faites vos courses, débloquez de nouveaux personnages, et reprenez votre partie quand vous voulez. Le jour se lève et se couche, les lanternes s'allument le soir. Pour un défi chronométré, le mode Matsuri vous laisse quatre minutes pour servir les stands du festival.",
     genre: "casual",
     availability: "playable",
     modes: ["solo"],
     players: { min: 1, max: 1 },
     controls: ["keyboard", "touch", "gamepad"],
     palette: { from: "#ff9ec7", via: "#ffd6e7", to: "#9fe3d0", accent: "#ff7eb6" },
-    features: ["5 quartiers, 5 stands", "3 étoiles et feu d'artifice", "Carnet de tampons et 12 personnages", "Carte et mini-carte"],
+    features: ["Monde ouvert et 5 habitants", "6 missions, sac et boutique", "Cycle jour/nuit, sauvegarde", "Défi Matsuri chronométré"],
     sdkVersion: "0.1.0",
   },
   {
