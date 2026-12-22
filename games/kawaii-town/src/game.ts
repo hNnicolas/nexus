@@ -1,12 +1,9 @@
 import * as THREE from "three";
-import { GLTFLoader, type GLTF } from "three/addons/loaders/GLTFLoader.js";
-import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
-import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
 import type { NexusGameSDK } from "@nexus/game-sdk";
-import { AREA, buildCity, type City, type CityModels } from "./scene/city";
+import { AREA } from "./scene/city";
 import { createFireworks } from "./scene/fireworks";
 import { createMinimap, type MinimapMarker } from "./scene/minimap";
-import { buildWalkGrid } from "./scene/walkgrid";
+import { CHARACTER_COUNT, createAudio, createStage, hasWebGL2, playClip as play, type Actor, type SkyKey } from "./scene/stage";
 import {
   CARRY_MAX,
   GAME_SECONDS,
@@ -30,7 +27,7 @@ import {
 } from "./sim";
 
 const STEP = 1 / SIM_HZ;
-export const CHARACTER_COUNT = 12;
+export { CHARACTER_COUNT };
 
 export type KawaiiPhase = "loading" | "ready" | "playing" | "finished";
 
@@ -112,154 +109,34 @@ function direction(from: { x: number; z: number }, to: { x: number; z: number })
   return DIRECTIONS[(Math.round(a / (Math.PI / 4)) + 8) % 8]!;
 }
 
-function hasWebGL2(): boolean {
-  try {
-    return !!document.createElement("canvas").getContext("webgl2");
-  } catch {
-    return false;
-  }
-}
-
-const SKY_FRAG = /* glsl */ `
-varying vec3 vDir;
-uniform float uTime;
-uniform vec3 uTop;
-uniform vec3 uHorizon;
-uniform float uNight;
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float noise(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y);
-}
-void main() {
-  vec3 d = normalize(vDir);
-  float h = clamp(d.y, 0.0, 1.0);
-  vec3 col = mix(uHorizon, uTop, pow(h, 0.55));
-  vec2 uv = d.xz / (d.y + 0.3) * 1.4 + vec2(uTime * 0.008, 0.0);
-  float c = noise(uv) * 0.6 + noise(uv * 2.3) * 0.4;
-  col = mix(col, mix(vec3(1.0, 0.97, 0.99), uHorizon * 1.1, uNight), smoothstep(0.55, 0.78, c) * smoothstep(0.03, 0.3, d.y) * 0.8);
-  float stars = step(0.997, hash(floor(d.xz / (d.y + 0.2) * 220.0))) * uNight * smoothstep(0.15, 0.5, d.y);
-  gl_FragColor = vec4(col + stars, 1.0);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
-}`;
-
 /** Couleurs du ciel et de la lumière au fil de la journée : matin, midi, heure dorée, crépuscule. */
-const DAY_KEYS = [
-  { p: 0, top: "#8fc8ff", horizon: "#ffe1ea", sun: "#fff1dc", sunI: 2.4, hemi: 1.5, night: 0 },
-  { p: 0.45, top: "#6fb7ff", horizon: "#fff0f4", sun: "#fff6e8", sunI: 2.8, hemi: 1.6, night: 0 },
-  { p: 0.78, top: "#7a9cf0", horizon: "#ffc28f", sun: "#ffb46b", sunI: 2.1, hemi: 1.2, night: 0.1 },
-  { p: 1, top: "#25275e", horizon: "#ff8a7a", sun: "#ff8a5c", sunI: 0.7, hemi: 0.6, night: 1 },
+const DAY_KEYS: SkyKey[] = [
+  { p: 0, top: "#8fc8ff", horizon: "#ffe1ea", sun: "#fff1dc", sunI: 2.4, hemi: 1.5, night: 0, lamps: 0, elevation: 1 },
+  { p: 0.45, top: "#6fb7ff", horizon: "#fff0f4", sun: "#fff6e8", sunI: 2.8, hemi: 1.6, night: 0, lamps: 0, elevation: 0.55 },
+  { p: 0.78, top: "#7a9cf0", horizon: "#ffc28f", sun: "#ffb46b", sunI: 2.1, hemi: 1.2, night: 0.1, lamps: 0.15, elevation: 0.22 },
+  { p: 1, top: "#25275e", horizon: "#ff8a7a", sun: "#ff8a5c", sunI: 0.7, hemi: 0.6, night: 1, lamps: 1, elevation: 0 },
 ];
-
-/** Sons de carillon synthétisés : rien à télécharger. */
-function createAudio() {
-  let ctx: AudioContext | null = null;
-  let muted = false;
-  const tone = (freq: number, at: number, dur: number, gain = 0.08, type: OscillatorType = "triangle") => {
-    if (muted) return;
-    ctx ??= new AudioContext();
-    const t = ctx.currentTime + at;
-    const o = ctx.createOscillator();
-    const g = ctx.createGain();
-    o.type = type;
-    o.frequency.setValueAtTime(freq, t);
-    g.gain.setValueAtTime(gain, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g).connect(ctx.destination);
-    o.start(t);
-    o.stop(t + dur);
-  };
-  return {
-    set muted(m: boolean) {
-      muted = m;
-    },
-    pickup: () => [880, 1320].forEach((f, i) => tone(f, i * 0.07, 0.18)),
-    full: () => tone(220, 0, 0.25, 0.06),
-    deliver: () => [660, 880, 1100, 1320].forEach((f, i) => tone(f, i * 0.09, 0.3)),
-    stamp: () => [523, 784, 1047, 1568].forEach((f, i) => tone(f, i * 0.08, 0.4, 0.07, "sine")),
-    star: () => [784, 988, 1175, 1568, 1976].forEach((f, i) => tone(f, i * 0.1, 0.6, 0.07, "sine")),
-    boom: () => tone(70 + Math.random() * 40, 0, 0.6, 0.12, "sawtooth"),
-    end: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.16, 0.5)),
-    dispose: () => void ctx?.close(),
-  };
-}
-
-type Actor = { root: THREE.Object3D; mixer: THREE.AnimationMixer; actions: Record<string, THREE.AnimationAction>; current: string };
 
 export function mountKawaii(container: HTMLElement, opts: KawaiiMountOptions): KawaiiHandle | null {
   if (!hasWebGL2()) {
     opts.onError("webgl");
     return null;
   }
-  const lowPower = matchMedia("(pointer: coarse)").matches || Math.min(screen.width, screen.height) < 700;
-  const renderer = new THREE.WebGLRenderer({ antialias: !lowPower, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, lowPower ? 1.5 : 2));
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
-  renderer.shadowMap.enabled = !lowPower;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
-  renderer.domElement.style.display = "block";
-  renderer.domElement.style.touchAction = "none";
-  container.appendChild(renderer.domElement);
-
-  const scene = new THREE.Scene();
-  const fog = new THREE.Fog("#ffe6ef", 90, 230);
-  scene.fog = fog;
-  const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 600);
-  const disposables: { dispose(): void }[] = [];
-  const keep = <T extends { dispose(): void }>(d: T) => (disposables.push(d), d);
+  let loaded = 0;
+  const stage = createStage(container, {
+    assetBase: opts.assetBase,
+    extra: ["items/kawaii_strawberry.glb", "items/kawaii_avocado.glb", "items/kawaii_takoyaki.glb"],
+    wind: !opts.reducedMotion,
+    onProgress: (v) => {
+      loaded = v;
+      emit("loading");
+    },
+  });
+  const { scene, camera, dynamic, keep, lowPower, makeActor, groundY, randomWalkable, normalized } = stage;
   const audio = createAudio();
 
-  const skyMat = keep(
-    new THREE.ShaderMaterial({
-      side: THREE.BackSide,
-      depthWrite: false,
-      fog: false,
-      uniforms: { uTime: { value: 0 }, uTop: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() }, uNight: { value: 0 } },
-      vertexShader: "varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
-      fragmentShader: SKY_FRAG,
-    }),
-  );
-  const sky = new THREE.Mesh(keep(new THREE.SphereGeometry(400, 32, 16)), skyMat);
-  sky.renderOrder = -1;
-  sky.userData.noWalkProbe = true;
-  scene.add(sky);
-  const hemi = new THREE.HemisphereLight("#fff0f6", "#a6d98c", 1.5);
-  scene.add(hemi);
-  const sun = new THREE.DirectionalLight("#fff4e0", 2.6);
-  sun.castShadow = !lowPower;
-  sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -32, right: 32, top: 32, bottom: -32, near: 1, far: 160 });
-  sun.shadow.bias = -0.0005;
-  sun.shadow.normalBias = 0.04;
-  scene.add(sun, sun.target);
-
-  const world = new THREE.Group();
-  scene.add(world);
-  const dynamic = new THREE.Group();
-  dynamic.userData.noWalkProbe = true;
-  scene.add(dynamic);
-
-  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  let loadedCount = 0;
-  let totalCount = 1;
-  const load = (path: string) =>
-    loader
-      .loadAsync(`${opts.assetBase}/${path}`)
-      .catch(() => null)
-      .finally(() => {
-        loadedCount++;
-        emit("loading");
-      });
-
-  let city: City | null = null;
   let town: Town | null = null;
-  let grid: WalkGrid | null = null;
   let spots: { x: number; z: number }[] = [];
-  let pack: GLTF | null = null;
   let player: Actor | null = null;
   const townsfolk: (Actor & { home: { x: number; z: number }; target: THREE.Vector2; wait: number })[] = [];
   const itemMeshes: THREE.Object3D[] = [];
@@ -361,7 +238,7 @@ export function mountKawaii(container: HTMLElement, opts: KawaiiMountOptions): K
     const target = phase === "playing" ? pickTarget() : null;
     const state: KawaiiState = {
       phase,
-      loaded: Math.min(1, loadedCount / totalCount),
+      loaded,
       clock: clockAt(town?.progress() ?? 0),
       secondsLeft: town?.secondsLeft() ?? GAME_SECONDS,
       yen: town?.yen ?? 0,
@@ -385,7 +262,7 @@ export function mountKawaii(container: HTMLElement, opts: KawaiiMountOptions): K
         distance: Math.round(Math.hypot(st.x - p.x, st.z - p.z) / 5) * 5,
         direction: direction(p, st),
       })),
-      stamps: (city?.stamps ?? []).map((s, i) => ({ id: s.id, name: STAMP_NAMES[s.id], taken: town?.stamps[i]?.taken ?? false })),
+      stamps: (stage.city?.stamps ?? []).map((s, i) => ({ id: s.id, name: STAMP_NAMES[s.id], taken: town?.stamps[i]?.taken ?? false })),
       target: target ? { label: target.label, distance: Math.round(Math.hypot(target.x - p.x, target.z - p.z) / 5) * 5, direction: direction(p, target) } : null,
       mapView,
       announcement,
@@ -395,57 +272,6 @@ export function mountKawaii(container: HTMLElement, opts: KawaiiMountOptions): K
       lastEmitted = key;
       opts.onState(state);
     }
-  };
-
-  const play = (who: Actor, name: string) => {
-    if (who.current === name || !who.actions[name]) return;
-    who.actions[who.current]?.fadeOut(0.2);
-    who.actions[name]!.reset().fadeIn(0.2).play();
-    who.current = name;
-  };
-
-  let clips: THREE.AnimationClip[] | null = null;
-  const rigClips = (gltf: GLTF) =>
-    (clips ??= [...new Map(gltf.animations.map((c) => [c.name, c])).values()].map((c) => {
-      const copy = c.clone();
-      for (const t of copy.tracks) t.name = t.name.replace(/_\d+\./, ".");
-      return copy;
-    }));
-
-  const makeActor = (index: number): Actor | null => {
-    if (!pack) return null;
-    const roots = pack.scene.children.filter((c) => c.name.startsWith("character-"));
-    const src = roots[index % roots.length];
-    if (!src) return null;
-    const root = cloneSkinned(src);
-    root.traverse((o) => {
-      if (o instanceof THREE.Mesh) o.castShadow = !lowPower;
-      // Le loader suffixe les os homonymes des 12 personnages (torso_3…) : on ramène tout au même rig.
-      o.name = o.name.replace(/_\d+$/, "");
-    });
-    const box = new THREE.Box3().setFromObject(root);
-    root.scale.setScalar(1.7 / (box.max.y - box.min.y || 1));
-    const mixer = new THREE.AnimationMixer(root);
-    const actions: Record<string, THREE.AnimationAction> = {};
-    for (const clip of rigClips(pack)) actions[clip.name] = mixer.clipAction(clip);
-    actions.idle?.play();
-    dynamic.add(root);
-    return { root, mixer, actions, current: "idle" };
-  };
-
-  const randomWalkable = (rand: () => number, around?: { x: number; z: number }, radius = 14) => {
-    for (let k = 0; k < 400 && grid; k++) {
-      const x = around ? around.x + (rand() * 2 - 1) * radius : grid.minX + rand() * grid.cols * grid.cell;
-      const z = around ? around.z + (rand() * 2 - 1) * radius : grid.minZ + rand() * grid.rows * grid.cell;
-      if (walkable(grid, x, z)) return new THREE.Vector2(x, z);
-    }
-    return new THREE.Vector2(around?.x ?? 0, around?.z ?? 0);
-  };
-  const groundY = (x: number, z: number) => {
-    if (!grid) return 0;
-    const c = Math.floor((x - grid.minX) / grid.cell);
-    const r = Math.floor((z - grid.minZ) / grid.cell);
-    return c >= 0 && r >= 0 && c < grid.cols && r < grid.rows ? grid.height[r * grid.cols + c]! : 0;
   };
 
   /** Enseigne flottante au-dessus d'un stand : la commande en emojis et la patience restante. */
@@ -483,6 +309,7 @@ export function mountKawaii(container: HTMLElement, opts: KawaiiMountOptions): K
   };
 
   const spawnTownsfolk = () => {
+    const city = stage.city;
     if (!city) return;
     const rand = Math.random;
     for (let i = 0; i < (lowPower ? 7 : 14); i++) {
@@ -515,6 +342,7 @@ export function mountKawaii(container: HTMLElement, opts: KawaiiMountOptions): K
   const ringMat = keep(new THREE.MeshBasicMaterial({ color: "#ff8fc7", transparent: true, opacity: 0.85 }));
 
   const newTown = () => {
+    const { grid, city } = stage;
     if (!grid || !city) return;
     town = createTown({ grid, spawn: city.spawn, stalls: city.stalls, stamps: city.stamps, vending: city.vending, spots, seed: seed++ });
     announcement = null;
@@ -529,65 +357,17 @@ export function mountKawaii(container: HTMLElement, opts: KawaiiMountOptions): K
     camLook.set(city.spawn.x, 1, city.spawn.z + 2);
   };
 
-  /** Ramène un modèle à une taille donnée, posé au sol et centré, dans un groupe neutre réutilisable. */
-  const normalized = (obj: THREE.Object3D | undefined, height: number) => {
-    if (!obj) return undefined;
-    const o = obj.clone(true);
-    o.position.set(0, 0, 0);
-    o.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(o);
-    const s = height / (box.max.y - box.min.y || 1);
-    const c = box.getCenter(new THREE.Vector3());
-    o.scale.multiplyScalar(s);
-    o.position.set(-c.x * s, -box.min.y * s, -c.z * s);
-    const g = new THREE.Group();
-    g.add(o);
-    return g;
-  };
-
   const build = async () => {
-    const paths = {
-      street: "environment/kawaii_town_street.glb",
-      oldTown: "environment/kawaii_old_town.glb",
-      station: "environment/kawaii_station.glb",
-      pagoda: "environment/kawaii_pagoda.glb",
-      bellHall: "environment/kawaii_bell_hall.glb",
-      torii: "environment/kawaii_great_torii.glb",
-      shrineBridge: "props/kawaii_shrine_bridge.glb",
-      kawazuya: "environment/kawaii_restaurant_kawazuya.glb",
-      inakaya: "environment/kawaii_restaurant_inakaya.glb",
-      shibuya: "environment/kawaii_shibuya_shops.glb",
-      neon: "props/kawaii_neon_billboard.glb",
-      neonLettering: "props/kawaii_neon_lettering.glb",
-      hachiko: "props/kawaii_hachiko.glb",
-      train: "props/kawaii_metro_train.glb",
-      toro: "props/kawaii_toro.glb",
-      andon: "props/kawaii_andon.glb",
-      stoneLantern: "props/japanese_stone_lantern.glb",
-      paperLantern: "props/japanese_paper_lantern.glb",
-      sakura: "vegetation/sakura_tree_low_poly.glb",
-      pole: "props/japanese_electric_pole.glb",
-      flower: "props/japanese_flower_store.glb",
-      truck: "props/kawaii_food_truck.glb",
-      yatai: "props/kawaii_yatai.glb",
-      kakigori: "props/kawaii_kakigori_stall.glb",
-      vending: "props/kawaii_vending_machine.glb",
-      restaurantBits: "props/kaykit_restaurant_bits.glb",
-    } satisfies Record<keyof CityModels, string>;
-    const extra = ["items/kawaii_strawberry.glb", "items/kawaii_avocado.glb", "items/kawaii_takoyaki.glb", "characters/kawaii_mini_characters.glb"];
-    totalCount = Object.keys(paths).length + extra.length;
-    const entries = await Promise.all(Object.entries(paths).map(async ([k, p]) => [k, await load(p)] as const));
-    const [strawberry, avocado, takoyaki, characters] = await Promise.all(extra.map(load));
+    const ok = await stage.load();
     if (disposed) return;
-    const models = Object.fromEntries(entries) as CityModels;
-    if (!models.street || !characters) {
+    const city = stage.city;
+    const grid = stage.grid;
+    if (!ok || !city || !grid) {
       opts.onError("assets");
       return;
     }
-    pack = characters;
-    city = buildCity(world, models, lowPower, keep);
-    world.updateMatrixWorld(true);
-    grid = buildWalkGrid(renderer, scene, AREA, city.spawn);
+    const [strawberry, avocado, takoyaki] = stage.extras;
+    const models = stage.models!;
 
     // Emplacements des friandises : cases praticables bien réparties, loin des stands et bornes.
     const rand = (() => {
@@ -669,43 +449,8 @@ export function mountKawaii(container: HTMLElement, opts: KawaiiMountOptions): K
 
   const camPos = new THREE.Vector3();
   const camLook = new THREE.Vector3();
-  const resize = () => {
-    const w = container.clientWidth || 1;
-    const h = container.clientHeight || 1;
-    renderer.setSize(w, h, false);
-    renderer.domElement.style.width = "100%";
-    renderer.domElement.style.height = "100%";
-    camera.aspect = w / h;
-    camera.fov = camera.aspect < 1 ? 64 : 50;
-    camera.updateProjectionMatrix();
-  };
-  const ro = new ResizeObserver(resize);
-  ro.observe(container);
-  resize();
-
-  /** Lumière, ciel et lanternes selon l'avancée de la journée. */
-  const tmp = new THREE.Color();
-  const applyDaylight = (p: number) => {
-    let i = 0;
-    while (i < DAY_KEYS.length - 2 && p > DAY_KEYS[i + 1]!.p) i++;
-    const a = DAY_KEYS[i]!;
-    const b = DAY_KEYS[i + 1]!;
-    const t = THREE.MathUtils.clamp((p - a.p) / (b.p - a.p), 0, 1);
-    const mix = (x: string, y: string, out: THREE.Color) => out.set(x).lerp(tmp.set(y), t);
-    mix(a.top, b.top, skyMat.uniforms.uTop!.value);
-    mix(a.horizon, b.horizon, skyMat.uniforms.uHorizon!.value);
-    skyMat.uniforms.uNight!.value = THREE.MathUtils.lerp(a.night, b.night, t);
-    mix(a.sun, b.sun, sun.color);
-    sun.intensity = THREE.MathUtils.lerp(a.sunI, b.sunI, t);
-    hemi.intensity = THREE.MathUtils.lerp(a.hemi, b.hemi, t);
-    fog.color.copy(skyMat.uniforms.uHorizon!.value);
-    const night = THREE.MathUtils.smoothstep(p, 0.72, 0.98);
-    for (const m of city?.glow ?? []) m.emissiveIntensity = night * 2.2;
-  };
 
   let raf = 0;
-  let mapRendered = false;
-  let mapRenderedAt = 0;
   let last = performance.now();
   let acc = 0;
   let time = 0;
@@ -713,6 +458,7 @@ export function mountKawaii(container: HTMLElement, opts: KawaiiMountOptions): K
     raf = requestAnimationFrame(frame);
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
+    const { city, grid } = stage;
     if (paused || !town || !player || !city) return;
     time += dt;
     const playing = phase === "playing";
@@ -783,7 +529,7 @@ export function mountKawaii(container: HTMLElement, opts: KawaiiMountOptions): K
       }
     }
     city.update(time);
-    applyDaylight(phase === "ready" ? 0 : town.progress());
+    stage.applySky(DAY_KEYS, phase === "ready" ? 0 : town.progress());
     fireworks.update(time, dt);
     if (phase === "finished" && town.stars() > 0 && Math.random() < dt * 1.6) audio.boom();
 
@@ -791,7 +537,6 @@ export function mountKawaii(container: HTMLElement, opts: KawaiiMountOptions): K
     const portrait = camera.aspect < 1;
     let want: THREE.Vector3;
     let look: THREE.Vector3;
-    scene.fog = mapView ? null : fog;
     if (mapView) {
       const span = Math.max(AREA.maxX - AREA.minX, AREA.maxZ - AREA.minZ);
       want = new THREE.Vector3(0, span * (portrait ? 1.6 : 1), (AREA.minZ + AREA.maxZ) / 2 - 20);
@@ -807,24 +552,8 @@ export function mountKawaii(container: HTMLElement, opts: KawaiiMountOptions): K
     camLook.lerp(look, 1 - Math.exp(-dt * 5));
     camera.position.copy(camPos);
     camera.lookAt(camLook);
-    const shadowSpan = mapView ? 110 : 32;
-    if (sun.shadow.camera.right !== shadowSpan) {
-      Object.assign(sun.shadow.camera, { left: -shadowSpan, right: shadowSpan, top: shadowSpan, bottom: -shadowSpan, far: mapView ? 400 : 160 });
-      sun.shadow.camera.updateProjectionMatrix();
-    }
     const focus = mapView ? new THREE.Vector3(0, 0, (AREA.minZ + AREA.maxZ) / 2) : new THREE.Vector3(p.x, 0, p.z);
-    sun.position.set(focus.x + 30 * (mapView ? 3 : 1), (50 - town.progress() * 30) * (mapView ? 3 : 1), focus.z - 18 * (mapView ? 3 : 1));
-    sun.target.position.copy(focus);
-    sky.position.copy(camera.position);
-    skyMat.uniforms.uTime!.value = time;
-    // Vue carte : la ville entière à l'écran. Ombres calculées une seule fois et 10 images/s suffisent, la scène bouge peu.
-    renderer.shadowMap.autoUpdate = !mapView;
-    if (mapView && !mapRendered) renderer.shadowMap.needsUpdate = true;
-    if (!mapView || time - mapRenderedAt > 0.1 || !mapRendered) {
-      renderer.render(scene, camera);
-      mapRenderedAt = time;
-    }
-    mapRendered = mapView;
+    stage.render(focus, time, mapView ? 110 : 32, mapView);
 
     if (minimap && Math.floor(time * 10) !== Math.floor((time - dt) * 10)) {
       const markers: MinimapMarker[] = [];
@@ -917,21 +646,12 @@ export function mountKawaii(container: HTMLElement, opts: KawaiiMountOptions): K
     dispose() {
       disposed = true;
       cancelAnimationFrame(raf);
-      ro.disconnect();
       container.removeEventListener("keydown", onKeyDown);
       container.removeEventListener("keyup", onKeyUp);
       container.removeEventListener("blur", onBlur);
       audio.dispose();
       fireworks.dispose();
-      scene.traverse((o) => {
-        if (o instanceof THREE.Mesh) {
-          o.geometry.dispose();
-          for (const m of [o.material].flat()) (m as THREE.Material).dispose();
-        }
-      });
-      for (const d of disposables) d.dispose();
-      renderer.dispose();
-      renderer.domElement.remove();
+      stage.dispose();
     },
   };
 }

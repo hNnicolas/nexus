@@ -58,6 +58,30 @@ Les colliders et les maillages viennent des mêmes fonctions (`floorBox`, `rampB
 - **Budget GPU** : bloom (`UnrealBloomPass`, seuil 1, seuls les néons le dépassent) et ombres réservés aux écrans non tactiles ; si le framerate passe sous 45 i/s deux secondes de suite, le bloom est coupé, puis la résolution baisse. Mesuré en local : 186 draw calls et 277 k triangles par frame sur desktop (ombres et bloom compris), 70 à 91 draw calls et 112 k triangles sur mobile. Chaque pilote est un personnage glTF (Sketchfab, CC BY) : pose figée sur la première image de son animation (`pose` dans `sources.json` ne garde qu'elle), bassin calé sur le siège, triangles sous le plancher retirés, maillages non animés fusionnés par matériau. Tours, barrières laser et terminaux (Sketchfab) sont posés au sol à une hauteur imposée et recentrés sur leur emprise, leur origine d'export étant arbitraire. Le kart du joueur est l'Atomic Go-Kart (Sketchfab, CC BY), une seule pièce sans roues séparées, avec le pilote Kenney assis dessus.
 - L'interface React (HUD, pause, résultats) ne reçoit qu’un état résumé, publié seulement quand il change.
 
+## Sakura World (exploration)
+
+Le paquet `games/kawaii-town` contient deux modes sur un socle commun (`scene/stage.ts` : rendu, ciel, lumières, chargement de la ville et des personnages, grille praticable). `/games/kawaii-town/play` lance l'exploration, `?mode=matsuri` le défi chronométré.
+
+```
+world/        logique pure, testée sans rendu
+  controller  marche, course, saut et gravité sur la grille praticable
+  pathfind    A* 8-connexe, lissage par lignes de vue
+  walker      suivi de chemin des habitants et des animaux
+  quests      six missions : étapes, validation automatique, récompenses, déblocages
+  npcs        habitants : routine horaire (travail, place du soir, maison), répliques selon les missions
+  items       objets : icône, catégorie, rareté, prix, effet
+  progress    sac, économie, personnages, sauvegarde versionnée (v1) et relecture défensive
+scene/        rendu : orbit (caméra 3e personne), petals, city, minimap, walkgrid
+explore.ts    boucle de jeu : entrées, interactions (E), animaux, objets à ramasser, journée de 18 min
+```
+
+- **Collisions** : le contrôleur reste sur la grille praticable déjà calculée pour le matsuri (rendu de hauteurs vu de dessus). Murs, eau et toits sont hors d'atteinte, même en sautant ; une marche de plus de 50 cm demande un saut. Rapier n'est pas utilisé ici : des colliders en maillage pour des dioramas de plusieurs centaines de milliers de triangles coûteraient plus cher pour le même résultat.
+- **Caméra** : orbite à la souris, au doigt, au stick droit ou au clavier (U, O, C pour recentrer), rapprochée quand un mur s'interpose.
+- **Habitants** : Momo, Hana, Kaito, Yuki et Ren suivent un chemin A* selon l'heure et rentrent chez eux la nuit. Animaux Cube Pets de Kenney (CC0) animés : Mochi le chat suit le joueur pendant sa mission, le renard le guide jusqu'à sa tanière.
+- **Sauvegarde** : `localStorage` (`nexus:sakura:save`), automatique toutes les 30 s, à chaque étape de mission et à la pause, ou manuelle. Le JSON reste sous quelques kilooctets, IndexedDB n'apporterait rien. Une version future ou un fichier corrompu sont ignorés, chaque champ invalide reprend sa valeur par défaut.
+- **Diagnostic** (F3) : images/s, durée d'image, temps CPU de mise à jour, appels de dessin, triangles, géométries et textures relevés par le moteur. La mémoire GPU n'est pas affichée : WebGL ne l'expose pas.
+- **Qualité** basse, moyenne ou haute : densité de pixels et ombres.
+
 ## Kawaii Town
 
 - **Matsuri** : une journée de 10 h à 19 h (4 min). Trois des cinq stands de la ville (food truck, yatai, kakigōri, restaurant Kawazuya, soba Inakaya) passent commande à la fois ; la patience tient compte de la distance à parcourir. Le joueur ramasse les friandises demandées (six au plus) et sert à temps : combo jusqu'à ×3, pourboire, rush de midi ×1,5 ; commande perdue, le combo retombe. Distributeurs : 7 s de turbo. Objectifs : trois étoiles (2 500, 5 000, 8 000 ¥), feu d'artifice dès la première. Cinq tampons de lieux célèbres (300 ¥ chacun) remplissent un carnet gardé dans le navigateur, qui débloque des personnages.

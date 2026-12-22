@@ -9,7 +9,7 @@ test("kawaii town loads the city, starts the matsuri day and keeps keyboard cont
     const path = new URL(r.url()).pathname;
     if (path.startsWith("/assets/kawaii-town/") && r.ok()) assets.add(path);
   });
-  await page.goto("/games/kawaii-town/play");
+  await page.goto("/games/kawaii-town/play?mode=matsuri");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Kawaii Town : le matsuri");
   await expect(page.getByRole("list", { name: "Objectifs de la journée" })).toBeVisible();
   const start = page.getByRole("button", { name: "Commencer la journée" });

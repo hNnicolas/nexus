@@ -98,6 +98,8 @@ Licences acceptées : CC0 1.0 (domaine public) et CC BY 4.0 (attribution obligat
 | Japan Train Tokyo Metro Ginza Line  (low poly) | kawaii-town | props | Sketchfab | https://sketchfab.com/3d-models/japan-train-tokyo-metro-ginza-line-low-poly-dc622d519f8d4b7ab1fd478815d129f8 | CC BY 4.0 | ditovirnantio | glb | 135 Ko | INTEGRATED | GLB meshopt, textures WebP 512 px | Rame de métro qui traverse la gare |
 | Japanese Toro | kawaii-town | props | Sketchfab | https://sketchfab.com/3d-models/japanese-toro-afe883adeab045348b7dc9a038975feb | CC BY 4.0 | André Bernardo | glb | 222 Ko | INTEGRATED | GLB meshopt, textures WebP 512 px | Lanternes tōrō du sanctuaire |
 | Old Japanese Lamp : Andon | kawaii-town | props | Sketchfab | https://sketchfab.com/3d-models/old-japanese-lamp-andon-0f5cff9fb78b4657b26ddefff4e10fcf | CC BY 4.0 | K | glb | 57 Ko | INTEGRATED | GLB meshopt, textures WebP 256 px | Lampes andon des rues |
+| Japanese Maple Tree | kawaii-town | vegetation | Sketchfab | https://sketchfab.com/3d-models/japanese-maple-tree-b6eb627413ed40fdb8b0a1e1c9038fa9 | CC BY 4.0 | OliverMatheGames | glb | 1443 Ko | TESTED | GLB meshopt, textures WebP 256 px | Érables momiji du sanctuaire |
+| Cube Pets 2.0 | kawaii-town | characters | Kenney (miroir GitHub) | https://kenney.nl/assets/cube-pets | CC0 1.0 | Kenney | glb | 208 Ko | TESTED | GLB unique meshopt (6 modèles), texture WebP 512 px | Animaux de Sakura World : chat, renard, chien, lapins, oiseaux, cerfs |
 
 ## Éléments générés par le code (pas des substituts)
 

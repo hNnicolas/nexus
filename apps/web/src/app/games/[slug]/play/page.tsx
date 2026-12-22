@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { KartPlayer } from "@/components/game/kart-player";
-import { KawaiiPlayer } from "@/components/game/kawaii-player";
+import { KawaiiEntry } from "@/components/game/kawaii-entry";
 import { MiniGolfPlayer } from "@/components/game/mini-golf-player";
 import { GAMES, getGame } from "@/content/games";
 
@@ -21,6 +21,6 @@ export default async function PlayPage({ params }: { params: Promise<{ slug: str
   const game = getGame((await params).slug);
   if (!game || game.availability !== "playable") notFound();
   return (
-    <Suspense>{game.slug === "kart-universe" ? <KartPlayer /> : game.slug === "kawaii-town" ? <KawaiiPlayer /> : <MiniGolfPlayer />}</Suspense>
+    <Suspense>{game.slug === "kart-universe" ? <KartPlayer /> : game.slug === "kawaii-town" ? <KawaiiEntry /> : <MiniGolfPlayer />}</Suspense>
   );
 }
