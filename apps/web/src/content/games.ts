@@ -3,7 +3,7 @@ import { COURSES, coursePar } from "@nexus/mini-golf-world/courses";
 import type { GameGenre, GameManifest, GameSlug } from "@nexus/shared-types";
 
 /**
- * Catalogue statique en attendant l'API : deux jeux sont jouables aujourd'hui,
+ * Catalogue statique en attendant l'API : trois jeux sont jouables aujourd'hui,
  * les autres sont annoncés avec leur statut réel.
  */
 export const GAMES: readonly GameManifest[] = [
@@ -35,6 +35,21 @@ export const GAMES: readonly GameManifest[] = [
     controls: ["keyboard", "touch", "gamepad"],
     palette: { from: "#2a0f45", via: "#9A75FF", to: "#ff6a3d", accent: "#ffb347" },
     features: ["Drift & mini-turbo", "4 pilotes IA", "Boucle Aurora · 3 tours"],
+    sdkVersion: "0.1.0",
+  },
+  {
+    slug: "kawaii-town",
+    title: "Kawaii Town",
+    tagline: "Rush street food dans une ruelle japonaise : servez yatai, food truck et kakigōri avant qu'ils ne s'impatientent.",
+    description:
+      "Une petite ville japonaise aux maisons pastel, un canal, un pont de bois et des cerisiers en fleurs. Trois stands passent commande en même temps (le yatai à ramen, le food truck, le stand de kakigōri), chacun avec sa jauge de patience. Fraises, avocats, bols de ramen et takoyaki sont éparpillés dans les ruelles : choisissez votre itinéraire, remplissez votre sac et servez à temps. Chaque service réussi fait monter le combo jusqu'à ×3, servir vite rapporte un pourboire, et le distributeur de boissons offre un coup de turbo. Trois minutes pour faire le meilleur score.",
+    genre: "casual",
+    availability: "playable",
+    modes: ["solo"],
+    players: { min: 1, max: 1 },
+    controls: ["keyboard", "touch", "gamepad"],
+    palette: { from: "#ff9ec7", via: "#ffd6e7", to: "#9fe3d0", accent: "#ff7eb6" },
+    features: ["3 stands, 3 jauges de patience", "Combo jusqu'à ×3 et pourboires", "Turbo au distributeur", "Parties de 3 minutes"],
     sdkVersion: "0.1.0",
   },
   {
@@ -90,6 +105,7 @@ export const GENRE_LABELS: Record<GameGenre, string> = {
   party: "Party game",
   "action-rpg": "Action-RPG",
   strategy: "Stratégie",
+  casual: "Détente",
 };
 
 export const MODE_LABELS = { solo: "Solo", multiplayer: "Multijoueur", coop: "Coopération" } as const;

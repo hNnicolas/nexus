@@ -118,6 +118,9 @@ importers:
       '@nexus/kart-universe':
         specifier: workspace:*
         version: link:../../games/kart-universe
+      '@nexus/kawaii-town':
+        specifier: workspace:*
+        version: link:../../games/kawaii-town
       '@nexus/mini-golf-world':
         specifier: workspace:*
         version: link:../../games/mini-golf-world
@@ -182,6 +185,28 @@ importers:
       '@nexus/dmath':
         specifier: workspace:*
         version: link:../../packages/dmath
+      '@nexus/game-sdk':
+        specifier: workspace:*
+        version: link:../../packages/game-sdk
+      '@nexus/shared-types':
+        specifier: workspace:*
+        version: link:../../packages/shared-types
+      three:
+        specifier: ^0.188.0
+        version: 0.188.0
+    devDependencies:
+      '@types/three':
+        specifier: ^0.187.0
+        version: 0.187.0
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@24.19.5)(vite@8.4.5(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16))
+
+  games/kawaii-town:
+    dependencies:
       '@nexus/game-sdk':
         specifier: workspace:*
         version: link:../../packages/game-sdk

@@ -1,11 +1,12 @@
 export type GameSlug =
   | "mini-golf-world"
   | "kart-universe"
+  | "kawaii-town"
   | "party-rush"
   | "dungeon-zero"
   | "neocity";
 
-export type GameGenre = "sports" | "racing" | "party" | "action-rpg" | "strategy";
+export type GameGenre = "sports" | "racing" | "party" | "action-rpg" | "strategy" | "casual";
 
 /** playable: jouable dans le navigateur ; in-development: annoncé, pas encore jouable. */
 export type GameAvailability = "playable" | "in-development";

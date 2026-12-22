@@ -660,5 +660,170 @@
     "source": "Kenney (miroir GitHub)",
     "game": "kart-universe",
     "use": "Falaises, îlots et collines rocheuses des circuits"
+  },
+  {
+    "name": "Stylized Little Japanese Town Street",
+    "authors": [
+      "Michał Solarek"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/stylized-little-japanese-town-street-200fc33b8a2b4da98e71590feeb255a8",
+    "source": "Sketchfab",
+    "game": "kawaii-town",
+    "use": "Rue principale de Kawaii Town"
+  },
+  {
+    "name": "Kawaii-0-FOOD TRUCK",
+    "authors": [
+      "pierrissou"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/kawaii-0-food-truck-0152510c3206494c9741eb3737ec18a7",
+    "source": "Sketchfab",
+    "game": "kawaii-town",
+    "use": "Food truck où l'on livre les commandes"
+  },
+  {
+    "name": "Kawaii Strawberry",
+    "authors": [
+      "chloeneve"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/kawaii-strawberry-f6dd0bf8628d44108b7460c46c4f17e4",
+    "source": "Sketchfab",
+    "game": "kawaii-town",
+    "use": "Fraises à ramasser"
+  },
+  {
+    "name": "Avocado Kawaii",
+    "authors": [
+      "Solcito 3D"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/avocado-kawaii-d3b394f03b2c4b31800b81d8a70d7db0",
+    "source": "Sketchfab",
+    "game": "kawaii-town",
+    "use": "Avocats à ramasser"
+  },
+  {
+    "name": "Sakura Tree 01 - Low Poly Model",
+    "authors": [
+      "Jogoss"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/sakura-tree-01-low-poly-model-147ae7d0d332456a99ec6195e9b0cd4f",
+    "source": "Sketchfab",
+    "game": "kawaii-town",
+    "use": "Cerisiers en fleurs"
+  },
+  {
+    "name": "Japanese lantern",
+    "authors": [
+      "kedake"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/japanese-lantern-ac7e0acc6f2c4ab6977500da2705e92c",
+    "source": "Sketchfab",
+    "game": "kawaii-town",
+    "use": "Lanternes en papier"
+  },
+  {
+    "name": "Stone Japanese Lantern",
+    "authors": [
+      "magiccc"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/stone-japanese-lantern-6b475ce70edc4399b4364cc36afe3c9a",
+    "source": "Sketchfab",
+    "game": "kawaii-town",
+    "use": "Lanternes de pierre"
+  },
+  {
+    "name": "Japanese Electric Pole",
+    "authors": [
+      "LiliumLetifer"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/japanese-electric-pole-f3dc37ced5d548ef98c7ee8bd2ad5491",
+    "source": "Sketchfab",
+    "game": "kawaii-town",
+    "use": "Poteaux électriques"
+  },
+  {
+    "name": "Japanese Flower Store",
+    "authors": [
+      "Siavash Shahlaei"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/japanese-flower-store-1367d6766ff444a9a80a8183195ab80b",
+    "source": "Sketchfab",
+    "game": "kawaii-town",
+    "use": "Fleuriste"
+  },
+  {
+    "name": "Mini Characters 1.0",
+    "authors": [
+      "Kenney"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://kenney.nl/assets/mini-characters",
+    "source": "Kenney (miroir GitHub)",
+    "game": "kawaii-town",
+    "use": "Personnage du joueur et habitants de Kawaii Town"
+  },
+  {
+    "name": "Restaurant Bits 1.0",
+    "authors": [
+      "Kay Lousberg"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://kaylousberg.itch.io/restaurant-bits",
+    "source": "KayKit (GitHub officiel)",
+    "game": "kawaii-town",
+    "use": "Bols de ramen à ramasser, terrasse du food truck"
+  },
+  {
+    "name": "yatai",
+    "authors": [
+      "local.yany"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/yatai-030ec2429b0a44ba9437b2b7b6f5f109",
+    "source": "Sketchfab",
+    "game": "kawaii-town",
+    "use": "Yatai à ramen"
+  },
+  {
+    "name": "Takoyaki",
+    "authors": [
+      "Ethan Buot"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/takoyaki-f069a071852f445fbacf5561fabf4052",
+    "source": "Sketchfab",
+    "game": "kawaii-town",
+    "use": "Friandise : takoyaki"
+  },
+  {
+    "name": "Japanese shaved ice stall",
+    "authors": [
+      "Futari Inamine"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/japanese-shaved-ice-stall-10186da9dcca4029acbc5d10e2953691",
+    "source": "Sketchfab",
+    "game": "kawaii-town",
+    "use": "Stand de kakigōri"
+  },
+  {
+    "name": "Japanese Vending Machine (Game Ready)",
+    "authors": [
+      "erlangga da"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/japanese-vending-machine-game-ready-ad6fbf4844504b4f8321a990fcc4d3bf",
+    "source": "Sketchfab",
+    "game": "kawaii-town",
+    "use": "Distributeur de boissons (turbo)"
   }
 ]
