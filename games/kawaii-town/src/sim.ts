@@ -1,29 +1,56 @@
-/** Simulation de Kawaii Town : rush street food sur une grille praticable. Aucune dépendance au rendu. */
+/** Simulation de Kawaii Town : une journée de matsuri dans la ville, sur une grille praticable. Aucune dépendance au rendu. */
 
 export const SIM_HZ = 60;
 const DT = 1 / SIM_HZ;
-export const GAME_SECONDS = 180;
-const WALK_SPEED = 4.2;
-const RUN_SPEED = 7;
-const BOOST_SPEED = 9.5;
+export const GAME_SECONDS = 240;
+/** La journée va de 10 h à 19 h, heure du feu d'artifice. */
+export const DAY_START_HOUR = 10;
+export const DAY_END_HOUR = 19;
+const WALK_SPEED = 4.4;
+const RUN_SPEED = 7.4;
+const BOOST_SPEED = 10;
 const TURN_RATE = 12;
-const PICKUP_RADIUS = 1.1;
-const STALL_RADIUS = 3;
+const PICKUP_RADIUS = 1.2;
+const STALL_RADIUS = 3.2;
+const STAMP_RADIUS = 3;
 const VENDING_RADIUS = 1.8;
 export const CARRY_MAX = 6;
-const RESPAWN_TICKS = 8 * SIM_HZ;
-const BOOST_TICKS = 6 * SIM_HZ;
-const BOOST_COOLDOWN_TICKS = 20 * SIM_HZ;
-const NEXT_ORDER_TICKS = 4 * SIM_HZ;
-/** Multiplicateur selon la série de livraisons à temps en cours. */
+const RESPAWN_TICKS = 10 * SIM_HZ;
+const BOOST_TICKS = 7 * SIM_HZ;
+const BOOST_COOLDOWN_TICKS = 18 * SIM_HZ;
+const NEXT_ORDER_TICKS = 3 * SIM_HZ;
+/** Nombre de stands qui attendent une commande en même temps. */
+export const MAX_ACTIVE = 3;
+/** Multiplicateur selon la série de services à temps en cours. */
 export const COMBO_STEPS = [1, 1.5, 2, 2.5, 3] as const;
+/** Rush de midi : entre ces fractions de la journée, les gains sont multipliés. */
+export const RUSH = { from: 0.3, to: 0.45, bonus: 1.5 } as const;
+export const STAMP_YEN = 300;
+/** Recette visée pour une, deux et trois étoiles. */
+export const GOALS = [2500, 5000, 8000] as const;
 
 export type Treat = "strawberry" | "avocado" | "ramen" | "takoyaki";
 export const TREATS: readonly Treat[] = ["strawberry", "avocado", "ramen", "takoyaki"];
 export const TREAT_NAMES: Record<Treat, string> = { strawberry: "Fraise", avocado: "Avocat", ramen: "Bol de ramen", takoyaki: "Takoyaki" };
+export const TREAT_YEN: Record<Treat, number> = { strawberry: 100, avocado: 120, ramen: 180, takoyaki: 150 };
 
-export type StallId = "truck" | "yatai" | "kakigori";
-export const STALL_NAMES: Record<StallId, string> = { truck: "Food truck", yatai: "Yatai", kakigori: "Stand de kakigōri" };
+export type StallId = "truck" | "yatai" | "kakigori" | "kawazuya" | "inakaya";
+export const STALL_NAMES: Record<StallId, string> = {
+  truck: "Food truck",
+  yatai: "Yatai",
+  kakigori: "Stand de kakigōri",
+  kawazuya: "Restaurant Kawazuya",
+  inakaya: "Soba Inakaya",
+};
+
+export type StampId = "hachiko" | "torii" | "pagoda" | "kawazuya" | "neon";
+export const STAMP_NAMES: Record<StampId, string> = {
+  hachiko: "Statue de Hachikō",
+  torii: "Grand torii",
+  pagoda: "Pagode",
+  kawazuya: "Canal de la vieille ville",
+  neon: "Carrefour des néons",
+};
 
 /** Zones praticables, échantillonnées en cases carrées au-dessus du décor. */
 export interface WalkGrid {
@@ -77,35 +104,50 @@ export interface Stall {
   /** Patience totale et restante de la commande en cours, en ticks. */
   patience: number;
   left: number;
-  /** Tick d'arrivée de la prochaine commande quand le stand est libre. */
-  nextTick: number;
+  /** Tick avant lequel le stand ne reprend pas de commande. */
+  restUntil: number;
+}
+
+export interface Stamp {
+  id: StampId;
+  x: number;
+  z: number;
+  taken: boolean;
 }
 
 export type TownEvent =
   | { type: "pickup"; treat: Treat }
   | { type: "full" }
-  | { type: "delivered"; stall: StallId; points: number; tip: number; multiplier: number }
+  | { type: "delivered"; stall: StallId; yen: number; tip: number; multiplier: number; rush: boolean }
   | { type: "expired"; stall: StallId }
   | { type: "order"; stall: StallId; order: Order }
+  | { type: "stamp"; stamp: StampId; yen: number }
+  | { type: "star"; stars: number }
+  | { type: "rush"; on: boolean }
   | { type: "boost" }
-  | { type: "end"; score: number };
+  | { type: "end"; yen: number; stars: number };
 
 export interface Town {
   readonly grid: WalkGrid;
   readonly player: Player;
   readonly items: readonly Item[];
   readonly stalls: readonly Stall[];
-  readonly vending: { x: number; z: number };
+  readonly stamps: readonly Stamp[];
+  readonly vending: readonly { x: number; z: number }[];
   readonly tick: number;
-  readonly score: number;
+  readonly yen: number;
   readonly delivered: number;
   readonly missed: number;
-  /** Livraisons à temps d'affilée. */
+  /** Services à temps d'affilée. */
   readonly combo: number;
   readonly boostTicks: number;
   readonly boostReadyTick: number;
   readonly finished: boolean;
   multiplier(): number;
+  stars(): number;
+  /** Avancement de la journée, de 0 à 1. */
+  progress(): number;
+  rush(): boolean;
   secondsLeft(): number;
   step(input: Input): void;
   takeEvents(): TownEvent[];
@@ -115,7 +157,8 @@ export interface TownOptions {
   grid: WalkGrid;
   spawn: { x: number; z: number };
   stalls: readonly { id: StallId; x: number; z: number }[];
-  vending: { x: number; z: number };
+  stamps: readonly { id: StampId; x: number; z: number }[];
+  vending: readonly { x: number; z: number }[];
   /** Emplacements possibles des friandises ; chacun en reçoit une. */
   spots: readonly { x: number; z: number }[];
   seed?: number;
@@ -153,6 +196,20 @@ export function orderSize(order: Order): number {
   return TREATS.reduce((n, t) => n + order[t], 0);
 }
 
+export function orderYen(order: Order): number {
+  return TREATS.reduce((n, t) => n + order[t] * TREAT_YEN[t], 0);
+}
+
+export function starsFor(yen: number): number {
+  return GOALS.filter((g) => yen >= g).length;
+}
+
+/** Heure affichée pour une avancée de journée donnée, au quart d'heure. */
+export function clockAt(progress: number): string {
+  const minutes = Math.floor((DAY_START_HOUR * 60 + progress * (DAY_END_HOUR - DAY_START_HOUR) * 60) / 15) * 15;
+  return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}`;
+}
+
 const emptyOrder = (): Order => ({ strawberry: 0, avocado: 0, ramen: 0, takoyaki: 0 });
 
 export function createTown(opts: TownOptions): Town {
@@ -168,27 +225,40 @@ export function createTown(opts: TownOptions): Town {
     items[i]!.treat = items[j]!.treat;
     items[j]!.treat = t;
   }
-  // Les stands ouvrent l'un après l'autre pour laisser le temps de prendre ses repères.
-  const stalls: Stall[] = opts.stalls.map((s, i) => ({ ...s, order: null, patience: 0, left: 0, nextTick: 1 + i * 6 * SIM_HZ }));
+  const stalls: Stall[] = opts.stalls.map((s) => ({ ...s, order: null, patience: 0, left: 0, restUntil: 0 }));
+  const stamps: Stamp[] = opts.stamps.map((s) => ({ ...s, taken: false }));
   let tick = 0;
-  let score = 0;
+  let yen = 0;
   let delivered = 0;
   let missed = 0;
   let combo = 0;
   let boostTicks = 0;
   let boostReadyTick = 0;
   let finished = false;
+  let wasRush = false;
   let events: TownEvent[] = [];
+  /** Le premier stand ouvre tout de suite, les suivants s'ajoutent toutes les 6 s. */
+  let nextOpenTick = 1;
+  const progress = () => Math.min(1, tick / totalTicks);
+  const rush = () => progress() >= RUSH.from && progress() < RUSH.to;
   const multiplier = () => COMBO_STEPS[Math.min(combo, COMBO_STEPS.length - 1)]!;
 
-  /** Commandes de 1 à 4 friandises, plus grosses au fil de la partie ; la patience suit la taille. */
+  const earn = (amount: number) => {
+    const before = starsFor(yen);
+    yen += amount;
+    const after = starsFor(yen);
+    if (after > before) events.push({ type: "star", stars: after });
+  };
+
+  /** Commandes de 1 à 4 friandises, plus grosses au fil de la journée ; la patience suit la taille et la distance. */
   const openOrder = (stall: Stall) => {
-    const progress = tick / totalTicks;
-    const size = Math.min(4, 1 + Math.floor(progress * 3 + rand() * 1.4));
+    const p = progress();
+    const size = Math.min(4, 1 + Math.floor(p * 3 + rand() * 1.5));
     const order = emptyOrder();
     for (let i = 0; i < size; i++) order[TREATS[Math.floor(rand() * TREATS.length)]!]++;
+    const far = Math.hypot(stall.x - player.x, stall.z - player.z) / RUN_SPEED;
     stall.order = order;
-    stall.patience = Math.round((22 + size * 9 - progress * 8) * SIM_HZ);
+    stall.patience = Math.round((24 + size * 10 + far * 1.2 - p * 8) * SIM_HZ);
     stall.left = stall.patience;
     events.push({ type: "order", stall: stall.id, order: { ...order } });
   };
@@ -219,18 +289,20 @@ export function createTown(opts: TownOptions): Town {
   const count = (treat: Treat) => player.carried.reduce((n, t) => n + (t === treat ? 1 : 0), 0);
   /** On ne ramasse que ce qu'une commande ouverte réclame encore : pas de sac rempli d'inutile. */
   const wanted = (treat: Treat) => stalls.reduce((n, s) => n + (s.order?.[treat] ?? 0), 0) > count(treat);
+  const near = (p: { x: number; z: number }, r: number) => Math.hypot(p.x - player.x, p.z - player.z) < r;
 
   return {
     grid,
     player,
     items,
     stalls,
+    stamps,
     vending: opts.vending,
     get tick() {
       return tick;
     },
-    get score() {
-      return score;
+    get yen() {
+      return yen;
     },
     get delivered() {
       return delivered;
@@ -251,6 +323,9 @@ export function createTown(opts: TownOptions): Town {
       return finished;
     },
     multiplier,
+    stars: () => starsFor(yen),
+    progress,
+    rush,
     secondsLeft: () => Math.max(0, Math.ceil((totalTicks - tick) / SIM_HZ)),
     step(input) {
       if (finished) return;
@@ -258,16 +333,26 @@ export function createTown(opts: TownOptions): Town {
       if (boostTicks > 0) boostTicks--;
       move(input);
 
-      if (tick >= boostReadyTick && Math.hypot(opts.vending.x - player.x, opts.vending.z - player.z) < VENDING_RADIUS) {
+      if (rush() !== wasRush) {
+        wasRush = rush();
+        events.push({ type: "rush", on: wasRush });
+      }
+
+      if (tick >= boostReadyTick && opts.vending.some((v) => near(v, VENDING_RADIUS))) {
         boostTicks = BOOST_TICKS;
         boostReadyTick = tick + BOOST_COOLDOWN_TICKS;
         events.push({ type: "boost" });
       }
 
+      for (const stamp of stamps) {
+        if (stamp.taken || !near(stamp, STAMP_RADIUS)) continue;
+        stamp.taken = true;
+        events.push({ type: "stamp", stamp: stamp.id, yen: STAMP_YEN });
+        earn(STAMP_YEN);
+      }
+
       for (const item of items) {
-        if (item.readyTick > tick) continue;
-        if (Math.hypot(item.x - player.x, item.z - player.z) > PICKUP_RADIUS) continue;
-        if (!wanted(item.treat)) continue;
+        if (item.readyTick > tick || !near(item, PICKUP_RADIUS) || !wanted(item.treat)) continue;
         if (player.carried.length >= CARRY_MAX) {
           events.push({ type: "full" });
           continue;
@@ -278,24 +363,21 @@ export function createTown(opts: TownOptions): Town {
       }
 
       for (const stall of stalls) {
-        if (!stall.order) {
-          if (tick >= stall.nextTick) openOrder(stall);
-          continue;
-        }
         const order = stall.order;
-        const ready = TREATS.every((t) => count(t) >= order[t]);
-        if (ready && Math.hypot(stall.x - player.x, stall.z - player.z) < STALL_RADIUS) {
-          const mult = multiplier();
-          // Pourboire : jusqu'à 100 points selon la patience restante.
-          const tip = Math.round((stall.left / stall.patience) * 100);
-          const points = Math.round(orderSize(order) * 100 * mult) + tip;
-          score += points;
+        if (!order) continue;
+        if (TREATS.every((t) => count(t) >= order[t]) && near(stall, STALL_RADIUS)) {
+          const mult = multiplier() * (rush() ? RUSH.bonus : 1);
+          // Pourboire : jusqu'à 150 ¥ selon la patience restante.
+          const tip = Math.round((stall.left / stall.patience) * 150);
+          const amount = Math.round(orderYen(order) * mult) + tip;
           delivered++;
           combo++;
           for (const t of TREATS) for (let k = 0; k < order[t]; k++) player.carried.splice(player.carried.indexOf(t), 1);
-          events.push({ type: "delivered", stall: stall.id, points, tip, multiplier: mult });
+          events.push({ type: "delivered", stall: stall.id, yen: amount, tip, multiplier: mult, rush: rush() });
+          earn(amount);
           stall.order = null;
-          stall.nextTick = tick + NEXT_ORDER_TICKS;
+          stall.restUntil = tick + NEXT_ORDER_TICKS * 3;
+          nextOpenTick = Math.max(nextOpenTick, tick + NEXT_ORDER_TICKS);
           continue;
         }
         if (--stall.left <= 0) {
@@ -303,13 +385,23 @@ export function createTown(opts: TownOptions): Town {
           combo = 0;
           events.push({ type: "expired", stall: stall.id });
           stall.order = null;
-          stall.nextTick = tick + NEXT_ORDER_TICKS;
+          stall.restUntil = tick + NEXT_ORDER_TICKS * 3;
+          nextOpenTick = Math.max(nextOpenTick, tick + NEXT_ORDER_TICKS);
+        }
+      }
+
+      // Un stand libre au hasard reprend une commande, sans dépasser MAX_ACTIVE.
+      if (tick >= nextOpenTick && stalls.filter((s) => s.order).length < MAX_ACTIVE) {
+        const free = stalls.filter((s) => !s.order && s.restUntil <= tick);
+        if (free.length) {
+          openOrder(free[Math.floor(rand() * free.length)]!);
+          nextOpenTick = tick + 6 * SIM_HZ;
         }
       }
 
       if (tick >= totalTicks) {
         finished = true;
-        events.push({ type: "end", score });
+        events.push({ type: "end", yen, stars: starsFor(yen) });
       }
     },
     takeEvents() {

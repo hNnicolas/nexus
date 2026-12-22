@@ -1,2 +1,26 @@
-export { mountKawaii, type KawaiiHandle, type KawaiiMountOptions, type KawaiiPhase, type KawaiiResult, type KawaiiStall, type KawaiiState, TREAT_GLYPHS } from "./game";
-export { CARRY_MAX, COMBO_STEPS, GAME_SECONDS, STALL_NAMES, TREATS, TREAT_NAMES, orderSize, type Order, type StallId, type Treat } from "./sim";
+export {
+  CHARACTER_COUNT,
+  TREAT_GLYPHS,
+  mountKawaii,
+  type KawaiiHandle,
+  type KawaiiMountOptions,
+  type KawaiiPhase,
+  type KawaiiResult,
+  type KawaiiStall,
+  type KawaiiState,
+} from "./game";
+export {
+  CARRY_MAX,
+  COMBO_STEPS,
+  GAME_SECONDS,
+  GOALS,
+  STALL_NAMES,
+  STAMP_NAMES,
+  TREATS,
+  TREAT_NAMES,
+  orderSize,
+  type Order,
+  type StallId,
+  type StampId,
+  type Treat,
+} from "./sim";
