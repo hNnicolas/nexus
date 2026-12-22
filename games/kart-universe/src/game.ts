@@ -17,11 +17,11 @@ import { TRACKS, getTrack } from "./tracks";
 const STEP = 1 / SIM_HZ;
 export const PLAYER = 0;
 export const DRIVERS = [
-  { name: "Vous", color: "#2fc4d6", model: "kart-oopi" },
-  { name: "Nova", color: "#ff5a8a", model: "kart-oodi" },
-  { name: "Rivet", color: "#ffd166", model: "kart-ooli" },
-  { name: "Zéphyr", color: "#9a75ff", model: "kart-oobi" },
-  { name: "Kiwi", color: "#7bd389", model: "kart-oozi" },
+  { name: "Vous", color: "#2fc4d6", model: "kart-oopi", pilot: "moon_walk_astronaut", seated: false },
+  { name: "Nova", color: "#ff5a8a", model: "kart-oodi", pilot: "lost_astronaut", seated: false },
+  { name: "Rivet", color: "#ffd166", model: "kart-ooli", pilot: "low_poly_robot", seated: false },
+  { name: "Zéphyr", color: "#9a75ff", model: "kart-oobi", pilot: "scifi_pilot", seated: true },
+  { name: "Kiwi", color: "#7bd389", model: "kart-oozi", pilot: "low_poly_character", seated: false },
 ] as const;
 
 export type KartPhase = "loading" | "countdown" | "racing" | "finished";
@@ -156,12 +156,15 @@ export function mountKart(container: HTMLElement, opts: KartMountOptions): KartH
     scene.add(trackVisual.group);
     world = buildWorld(scene, race.track, { shadows: !lowPower, props: a.props, ground: a.ground, lite: lowPower });
     karts = DRIVERS.map((d, i) => {
-      const model = a.karts?.getObjectByName(d.model);
+      // La scène du pack porte le nom du premier kart : on cherche parmi ses enfants directs.
+      const model = a.karts?.children.find((c) => c.name === d.model);
+      const figure = a.characters[d.pilot];
+      const pilot = figure ? { model: figure, seated: d.seated } : null;
       const v =
         i === PLAYER && a.atomic && model
-          ? buildAtomicKart(a.atomic, model, d.color)
+          ? buildAtomicKart(a.atomic, model, d.color, pilot)
           : model
-            ? buildModelKart(model, d.color)
+            ? buildModelKart(model, d.color, pilot)
             : buildKart(d.color);
       scene.add(v.group);
       return v;
@@ -375,7 +378,11 @@ export function mountKart(container: HTMLElement, opts: KartMountOptions): KartH
     }
   };
 
-  loadKartAssets(opts.assetBase, { anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()), lite: lowPower }).then((a) => {
+  loadKartAssets(opts.assetBase, {
+    anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()),
+    lite: lowPower,
+    characters: DRIVERS.map((d) => d.pilot),
+  }).then((a) => {
     if (disposed) a.dispose();
     else start(a);
   });

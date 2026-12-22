@@ -15,13 +15,15 @@ export interface KartAssets {
   atomic: THREE.Object3D | null;
   /** Modules KayKit (basemodule_A, landingpad_large…) et modèles Sketchfab (scifi_tower, scifi_laser_barrier, scifi_terminal). */
   props: THREE.Object3D | null;
+  /** Pilotes glTF par identifiant de fichier (characters/<id>.glb). */
+  characters: Record<string, THREE.Object3D | null>;
   asphalt: PbrSet | null;
   ground: PbrSet | null;
   dispose(): void;
 }
 
 /** Charge les modèles et textures du kart ; un asset manquant vaut null et le rendu retombe sur la géométrie du code. */
-export async function loadKartAssets(base: string, opts: { anisotropy: number; lite: boolean }): Promise<KartAssets> {
+export async function loadKartAssets(base: string, opts: { anisotropy: number; lite: boolean; characters: readonly string[] }): Promise<KartAssets> {
   const disposables: { dispose(): void }[] = [];
   const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const textures = new THREE.TextureLoader();
@@ -38,6 +40,7 @@ export async function loadKartAssets(base: string, opts: { anisotropy: number; l
             }
           }
         });
+        g.scene.animations = g.animations;
         return g.scene;
       },
       (err: unknown) => {
@@ -70,6 +73,8 @@ export async function loadKartAssets(base: string, opts: { anisotropy: number; l
     }
   };
 
+  const characterList = await Promise.all(opts.characters.map((id) => model(`characters/${id}.glb`)));
+  const characters = Object.fromEntries(opts.characters.map((id, i) => [id, characterList[i] ?? null]));
   const extras = ["scifi_tower", "scifi_laser_barrier", "scifi_terminal"] as const;
   const [karts, atomic, kaykit, asphalt, ground, ...sketchfab] = await Promise.all([
     model("vehicles/kenney_car_kit.glb"),
@@ -85,6 +90,7 @@ export async function loadKartAssets(base: string, opts: { anisotropy: number; l
   return {
     karts,
     atomic,
+    characters,
     props,
     asphalt,
     ground,

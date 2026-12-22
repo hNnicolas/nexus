@@ -41,6 +41,11 @@ Licences acceptées : CC0 1.0 (domaine public) et CC BY 4.0 (attribution obligat
 | Sci-Fi Tower | kart-universe | props | Sketchfab | https://sketchfab.com/3d-models/sci-fi-tower-c271103cd2f84ed3992baeda6416bbb0 | CC BY 4.0 | Jonathan | glb | 209 Ko | TESTED | GLB meshopt, textures WebP 512 px | Tours de la colonie autour du circuit |
 | Futuristic Sci-fi Laser Barrier | kart-universe | props | Sketchfab | https://sketchfab.com/3d-models/futuristic-sci-fi-laser-barrier-cc22080d871f4dd5b1c16d4228e25a37 | CC BY 4.0 | Charles Smith (Blitz Mobile Apps) | glb | 45 Ko | TESTED | GLB meshopt, textures WebP 512 px | Barrières laser en bord de piste |
 | Futuristic Free-Standing Terminal | kart-universe | props | Sketchfab | https://sketchfab.com/3d-models/futuristic-free-standing-terminal-9a1a7f78cd4e4f709b59f070ac5bd48a | CC BY 4.0 | Inditrion Dradnon | glb | 321 Ko | TESTED | GLB meshopt, textures WebP 512 px | Terminaux holographiques près du départ |
+| Moon Walk | kart-universe | characters | Sketchfab | https://sketchfab.com/3d-models/moon-walk-4a6955a4df8449b5af8ef4c3cd9d0e03 | CC BY 4.0 | EvgenyS | glb | 207 Ko | TESTED | GLB meshopt, textures WebP 512 px | Pilote du joueur |
+| Lost Astronaut | kart-universe | characters | Sketchfab | https://sketchfab.com/3d-models/lost-astronaut-cbc3b79b90a54f76be0fe1324505183c | CC BY 4.0 | marsilainen | glb | 27 Ko | TESTED | GLB meshopt, textures WebP 512 px | Pilote Nova |
+| Low-poly Robot | kart-universe | characters | Sketchfab | https://sketchfab.com/3d-models/low-poly-robot-19ccf1fa9c5f47ba8e7a1703a7c0d7ae | CC BY 4.0 | Daniel Darko | glb | 38 Ko | TESTED | GLB meshopt, textures WebP 512 px | Pilote Rivet |
+| Low-poly Sci-fi Pilot (Animated) | kart-universe | characters | Sketchfab | https://sketchfab.com/3d-models/low-poly-sci-fi-pilot-animated-09f2ef270158451f9f3427c54df84d5c | CC BY 4.0 | Jungle Jim | glb | 124 Ko | TESTED | GLB meshopt, textures WebP 512 px | Pilote Zéphyr |
+| Low Poly Character | kart-universe | characters | Sketchfab | https://sketchfab.com/3d-models/low-poly-character-f035eaae3f544ef18cdf66785ff25734 | CC BY 4.0 | W3DGEx | glb | 28 Ko | TESTED | GLB meshopt, textures WebP 512 px | Pilote Kiwi |
 
 ## Éléments générés par le code (pas des substituts)
 

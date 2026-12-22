@@ -59,6 +59,8 @@ async function optimizeModel(asset, src, out) {
   // Les feuillages sont des cartes à découpe alpha : les simplifier détruit UV et silhouettes.
   const ratio = foliage ? 1 : Math.min(1, TRIANGLE_BUDGET / before);
   const textureSize = asset.textureSize ?? TEXTURE_SIZE.model;
+  // Personnages : seule la première image de l'animation sert (pose figée en jeu).
+  if (asset.pose) for (const anim of doc.getRoot().listAnimations()) freezeFirstFrame(anim);
   const steps = [dedup(), weld()];
   if (ratio < 1) steps.push(simplify({ simplifier: MeshoptSimplifier, ratio, error: 0.01 }));
   steps.push(
@@ -70,6 +72,17 @@ async function optimizeModel(asset, src, out) {
   const file = join(out, `${asset.id}.glb`);
   await io.write(file, doc);
   return { files: [file], triangles: { before, after: triangleCount(doc) } };
+}
+
+function freezeFirstFrame(anim) {
+  for (const sampler of anim.listSamplers()) {
+    const input = sampler.getInput();
+    const output = sampler.getOutput();
+    if (!input || !output) continue;
+    const size = output.getElementSize() * (sampler.getInterpolation() === "CUBICSPLINE" ? 3 : 1);
+    input.setArray(new Float32Array([input.getArray()[0]]));
+    output.setArray(output.getArray().slice(0, size));
+  }
 }
 
 /** Réunit plusieurs modèles d'un même pack dans un seul GLB : chacun devient un nœud racine nommé d'après son fichier, la texture commune n'est stockée qu'une fois. */
