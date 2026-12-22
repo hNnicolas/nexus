@@ -82,6 +82,8 @@ export interface KartMountOptions {
   assetBase: string;
   reducedMotion: boolean;
   trackId?: string | null;
+  /** Démo : le kart du joueur est piloté par l'IA (captures, vitrine) ; aucun temps n'est retenu. */
+  autopilot?: boolean;
   onState(state: KartState): void;
   onError(error: KartError): void;
   onResult(result: KartResult): void;
@@ -188,7 +190,7 @@ export function mountKart(container: HTMLElement, opts: KartMountOptions): KartH
   };
 
   // Positions du tick précédent : le rendu interpole entre deux ticks de simulation.
-  let prev = race.karts.map((k) => ({ x: k.x, z: k.z, fx: k.fx, fz: k.fz }));
+  let prev = race.karts.map((k) => ({ x: k.x, y: k.y, z: k.z, fx: k.fx, fz: k.fz }));
   let lastInput: KartInput = { throttle: 0, steer: 0, drift: false, item: false };
   let paused = false;
   let acc = 0;
@@ -209,8 +211,9 @@ export function mountKart(container: HTMLElement, opts: KartMountOptions): KartH
   const placeOf = () => race.standings().indexOf(PLAYER) + 1;
 
   const stepRace = () => {
-    prev = race.karts.map((k) => ({ x: k.x, z: k.z, fx: k.fx, fz: k.fz }));
+    prev = race.karts.map((k) => ({ x: k.x, y: k.y, z: k.z, fx: k.fx, fz: k.fz }));
     lastInput = controls.sample(STEP);
+    if (opts.autopilot) lastInput = aiInput(race, PLAYER, AI_PROFILES[AI_PROFILES.length - 1]!);
     const inputs = race.karts.map((_, i) => (i === PLAYER ? lastInput : aiInput(race, i, AI_PROFILES[i - 1]!)));
     race.step(inputs);
     for (const e of race.takeEvents()) {
@@ -360,10 +363,17 @@ export function mountKart(container: HTMLElement, opts: KartMountOptions): KartH
     race.karts.forEach((k, i) => {
       const p = prev[i]!;
       const g = karts[i]!.group;
-      g.position.set(p.x + (k.x - p.x) * alpha, 0, p.z + (k.z - p.z) * alpha);
+      g.position.set(p.x + (k.x - p.x) * alpha, p.y + (k.y - p.y) * alpha, p.z + (k.z - p.z) * alpha);
       // Tête-à-queue : deux tours complets sur la durée de l'impact, purement visuels.
       const spin = k.spinTicks > 0 && !opts.reducedMotion ? ((SPIN_TICKS - k.spinTicks) / SPIN_TICKS) * Math.PI * 4 : 0;
+      g.rotation.order = "YXZ";
       g.rotation.y = Math.atan2(p.fx + (k.fx - p.fx) * alpha, p.fz + (k.fz - p.fz) * alpha) + spin;
+      // Rampes du viaduc : le kart suit la pente de la chaussée dans son sens de marche.
+      const t = race.track;
+      const next = (k.trackIndex + 3) % t.count;
+      const slope = (t.y[next]! - t.y[k.trackIndex]!) / 3;
+      const along = k.fx * t.tx[k.trackIndex]! + k.fz * t.tz[k.trackIndex]!;
+      g.rotation.x = -Math.atan(slope * Math.sign(along || 1));
       karts[i]!.animate({
         speed: k.speed,
         steer: i === PLAYER ? lastInput.steer / STEER_STEPS : 0,
@@ -421,7 +431,7 @@ export function mountKart(container: HTMLElement, opts: KartMountOptions): KartH
   return {
     restart() {
       race = newRace();
-      prev = race.karts.map((k) => ({ x: k.x, z: k.z, fx: k.fx, fz: k.fz }));
+      prev = race.karts.map((k) => ({ x: k.x, y: k.y, z: k.z, fx: k.fx, fz: k.fz }));
       acc = 0;
       lastBeep = -1;
       lastLapMs = null;

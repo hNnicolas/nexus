@@ -1,5 +1,5 @@
 import { sinCos } from "@nexus/dmath";
-import { buildTrack, pointAt, project, type TrackDef, type TrackGeometry } from "./track";
+import { buildTrack, indexAt, pointAt, project, type TrackDef, type TrackGeometry } from "./track";
 
 export const SIM_HZ = 60;
 const DT = 1 / SIM_HZ;
@@ -50,6 +50,8 @@ const DRONE_SPEED = 44;
 const DRONE_LIFE = 9 * SIM_HZ;
 const DRONE_HIT = 2.2;
 const DRONE_LATERAL = 14;
+/** Écart de hauteur au-delà duquel deux objets sont sur des étages différents (pont et route dessous). */
+const LEVEL_GAP = 2;
 
 /** Entrée d'un tick : seule chose que fournit un joueur, humain ou IA. */
 export interface KartInput {
@@ -69,6 +71,8 @@ export type Surface = "asphalt" | "grass";
 export interface KartState {
   x: number;
   z: number;
+  /** Hauteur de la chaussée sous le kart (pont), déduite de sa position sur la piste. */
+  y: number;
   /** Direction unitaire du kart. */
   fx: number;
   fz: number;
@@ -102,6 +106,7 @@ export interface KartState {
 export interface ItemBox {
   x: number;
   z: number;
+  y: number;
   /** Tick à partir duquel la boîte est de nouveau disponible. */
   readyTick: number;
 }
@@ -110,6 +115,7 @@ export interface Mine {
   id: number;
   x: number;
   z: number;
+  y: number;
   owner: number;
   armTick: number;
   expireTick: number;
@@ -119,6 +125,7 @@ export interface Drone {
   id: number;
   x: number;
   z: number;
+  y: number;
   s: number;
   offset: number;
   owner: number;
@@ -212,6 +219,7 @@ export function createRace(def: TrackDef, options: RaceOptions): Race {
     return {
       x,
       z,
+      y: track.y[p.index]!,
       fx: start.tx,
       fz: start.tz,
       vx: 0,
@@ -245,7 +253,7 @@ export function createRace(def: TrackDef, options: RaceOptions): Race {
       for (const lane of [-0.55, -0.18, 0.18, 0.55]) {
         const p = pointAt(track, at * L);
         const off = lane * track.halfWidth;
-        boxes.push({ x: p.x - p.tz * off, z: p.z + p.tx * off, readyTick: 0 });
+        boxes.push({ x: p.x - p.tz * off, z: p.z + p.tx * off, y: track.y[indexAt(track, at * L)]!, readyTick: 0 });
       }
   const mines: Mine[] = [];
   const drones: Drone[] = [];
@@ -364,6 +372,7 @@ export function createRace(def: TrackDef, options: RaceOptions): Race {
       p = project(track, k.x, k.z, p.index);
     }
     k.trackIndex = p.index;
+    k.y = track.y[p.index]!;
     k.s = p.s;
     k.offset = p.offset;
     k.surface = Math.abs(p.offset) > track.halfWidth ? "grass" : "asphalt";
@@ -411,7 +420,7 @@ export function createRace(def: TrackDef, options: RaceOptions): Race {
         const dx = kb.x - ka.x;
         const dz = kb.z - ka.z;
         const d2 = dx * dx + dz * dz;
-        if (d2 >= min * min || d2 === 0) continue;
+        if (d2 >= min * min || d2 === 0 || Math.abs(ka.y - kb.y) > LEVEL_GAP) continue;
         const d = Math.sqrt(d2);
         const nx = dx / d;
         const nz = dz / d;
@@ -459,12 +468,12 @@ export function createRace(def: TrackDef, options: RaceOptions): Race {
     } else if (item === "shield") k.shieldTicks = SHIELD_TICKS;
     else if (item === "mine") {
       if (mines.length >= MAX_MINES) mines.shift();
-      mines.push({ id: nextId++, x: k.x - k.fx * 2.8, z: k.z - k.fz * 2.8, owner: i, armTick: tick + MINE_ARM_TICKS, expireTick: tick + MINE_LIFE });
+      mines.push({ id: nextId++, x: k.x - k.fx * 2.8, z: k.z - k.fz * 2.8, y: k.y, owner: i, armTick: tick + MINE_ARM_TICKS, expireTick: tick + MINE_LIFE });
     } else {
       const order = standings();
       const place = order.indexOf(i);
       const target = place > 0 ? order[place - 1]! : null;
-      drones.push({ id: nextId++, x: k.x, z: k.z, s: k.s, offset: k.offset, owner: i, target, expireTick: tick + DRONE_LIFE });
+      drones.push({ id: nextId++, x: k.x, z: k.z, y: k.y, s: k.s, offset: k.offset, owner: i, target, expireTick: tick + DRONE_LIFE });
     }
   };
 
@@ -478,7 +487,7 @@ export function createRace(def: TrackDef, options: RaceOptions): Race {
       k.itemHeld = pressed;
       if (k.item || k.finishTick !== null) continue;
       for (const box of boxes) {
-        if (box.readyTick > tick) continue;
+        if (box.readyTick > tick || Math.abs(box.y - k.y) > LEVEL_GAP) continue;
         const dx = box.x - k.x;
         const dz = box.z - k.z;
         if (dx * dx + dz * dz > BOX_RADIUS * BOX_RADIUS) continue;
@@ -508,6 +517,7 @@ export function createRace(def: TrackDef, options: RaceOptions): Race {
       for (let i = 0; i < karts.length; i++) {
         if (i === mine.owner && tick < mine.armTick) continue;
         const k = karts[i]!;
+        if (Math.abs(k.y - mine.y) > LEVEL_GAP) continue;
         const dx = mine.x - k.x;
         const dz = mine.z - k.z;
         if (dx * dx + dz * dz < (MINE_RADIUS + KART_RADIUS) ** 2) {
@@ -532,10 +542,11 @@ export function createRace(def: TrackDef, options: RaceOptions): Race {
       const p = pointAt(track, drone.s);
       drone.x = p.x - p.tz * drone.offset;
       drone.z = p.z + p.tx * drone.offset;
+      drone.y = track.y[indexAt(track, drone.s)]!;
       if (!target) continue;
       const dx = target.x - drone.x;
       const dz = target.z - drone.z;
-      if (dx * dx + dz * dz < DRONE_HIT * DRONE_HIT) {
+      if (dx * dx + dz * dz < DRONE_HIT * DRONE_HIT && Math.abs(target.y - drone.y) <= LEVEL_GAP) {
         drones.splice(d, 1);
         hit(drone.target!, drone.owner, "drone");
       }

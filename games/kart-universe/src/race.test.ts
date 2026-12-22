@@ -161,16 +161,16 @@ describe("items", () => {
   it("spins out a kart that drives over a mine, unless its shield takes the hit", () => {
     const race = withItems();
     toRacing(race);
-    const mines = race.mines as { id: number; x: number; z: number; owner: number; armTick: number; expireTick: number }[];
+    const mines = race.mines as { id: number; x: number; z: number; y: number; owner: number; armTick: number; expireTick: number }[];
     const k = race.karts[1]! as { x: number; z: number; shieldTicks: number; spinTicks: number };
-    mines.push({ id: 99, x: k.x, z: k.z, owner: 0, armTick: 0, expireTick: 1e9 });
+    mines.push({ id: 99, x: k.x, z: k.z, y: 0, owner: 0, armTick: 0, expireTick: 1e9 });
     race.step(race.karts.map(() => IDLE));
     expect(k.spinTicks).toBeGreaterThan(0);
     expect(race.mines).toHaveLength(0);
 
     k.spinTicks = 0;
     k.shieldTicks = 100;
-    mines.push({ id: 100, x: k.x, z: k.z, owner: 0, armTick: 0, expireTick: 1e9 });
+    mines.push({ id: 100, x: k.x, z: k.z, y: 0, owner: 0, armTick: 0, expireTick: 1e9 });
     race.step(race.karts.map(() => IDLE));
     expect(k.spinTicks).toBe(0);
     expect(k.shieldTicks).toBe(0);
@@ -227,17 +227,29 @@ describe("items", () => {
 });
 
 describe.each(TRACKS)("circuit $name", (def) => {
-  it("never brings two stretches of track (walls included) into contact", () => {
+  it("only brings two stretches together where they truly cross, or on two levels", () => {
     const t = buildTrack(def);
     const wall = t.halfWidth + t.shoulder + 1;
-    let closest = Infinity;
+    // Un croisement franc (au moins 40°) ou un pont est permis ; deux tronçons qui se longent, non.
+    let worst = Infinity;
     for (let i = 0; i < t.count; i += 2)
       for (let j = i + 2; j < t.count; j += 2) {
         const along = Math.min(t.s[j]! - t.s[i]!, t.length - (t.s[j]! - t.s[i]!));
         if (along < 60) continue;
-        closest = Math.min(closest, Math.hypot(t.x[i]! - t.x[j]!, t.z[i]! - t.z[j]!));
+        const d = Math.hypot(t.x[i]! - t.x[j]!, t.z[i]! - t.z[j]!);
+        const cos = Math.abs(t.tx[i]! * t.tx[j]! + t.tz[i]! * t.tz[j]!);
+        const crossing = cos < Math.cos((40 * Math.PI) / 180) || Math.abs(t.y[i]! - t.y[j]!) > 4;
+        if (!crossing) worst = Math.min(worst, d);
       }
-    expect(closest).toBeGreaterThan(2 * wall + 2);
+    expect(worst).toBeGreaterThan(2 * wall + 2);
+  });
+
+  it("keeps a lap's laps and checkpoints coherent for a kart driving the centre line", () => {
+    const race = createRace(def, { karts: 1 });
+    run(race, (r) => [aiInput(r, 0, AI_PROFILES[0]!)], 60 * 400);
+    const k = race.karts[0]!;
+    expect(k.finishTick).not.toBeNull();
+    expect(k.lap).toBe(def.laps + 1);
   });
 
   it("lets every AI racer finish all laps", () => {

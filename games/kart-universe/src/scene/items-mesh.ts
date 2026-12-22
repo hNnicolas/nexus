@@ -194,7 +194,7 @@ export function buildItemsVisual(scene: THREE.Scene, race: Race, models: { drone
           return;
         }
         const ease = 1 - (1 - pop) ** 3;
-        p.set(box.x, 1.25 + Math.sin(time * 2 + i) * 0.15, box.z);
+        p.set(box.x, box.y + 1.25 + Math.sin(time * 2 + i) * 0.15, box.z);
         q.setFromEuler(e.set(time * 0.6 + i, time * 0.9 + i * 0.7, 0));
         boxes.setMatrixAt(i, m.compose(p, q, sc.setScalar(ease)));
         q.setFromEuler(e.set(0, -time * 2.4, 0));
@@ -208,7 +208,7 @@ export function buildItemsVisual(scene: THREE.Scene, race: Race, models: { drone
       for (let i = 0; i < mineCount; i++) {
         const mine = r.mines[i]!;
         const armed = r.tick >= mine.armTick;
-        p.set(mine.x, 0.5, mine.z);
+        p.set(mine.x, mine.y + 0.5, mine.z);
         q.setFromEuler(e.set(0, time * 1.5 + mine.id, 0));
         mines.setMatrixAt(i, m.compose(p, q, sc.setScalar(1)));
         mineModel?.set(i, m);
@@ -223,7 +223,7 @@ export function buildItemsVisual(scene: THREE.Scene, race: Race, models: { drone
         const drone = r.drones[i]!;
         const target = drone.target === null ? null : r.karts[drone.target]!;
         const yaw = target ? Math.atan2(target.x - drone.x, target.z - drone.z) : 0;
-        p.set(drone.x, 1.6 + Math.sin(time * 9 + drone.id) * 0.12, drone.z);
+        p.set(drone.x, drone.y + 1.6 + Math.sin(time * 9 + drone.id) * 0.12, drone.z);
         q.setFromEuler(e.set(0, yaw, 0));
         drones.setMatrixAt(i, m.compose(p, q, sc.setScalar(1)));
         droneModel?.set(i, m);
@@ -241,7 +241,7 @@ export function buildItemsVisual(scene: THREE.Scene, race: Race, models: { drone
         }
         // Le bouclier clignote pendant sa dernière seconde.
         const fading = k.shieldTicks < 60 && Math.floor(time * 10) % 2 === 0;
-        p.copy(positions[i]!).setY(0.9);
+        p.copy(positions[i]!).setY(positions[i]!.y + 0.9);
         bubbles.setMatrixAt(i, fading ? hidden : m.compose(p, q.identity(), sc.setScalar(1)));
       });
       bubbles.instanceMatrix.needsUpdate = true;

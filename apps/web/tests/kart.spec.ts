@@ -62,6 +62,8 @@ test("kart accelerates once the countdown is over @gpu", async ({ page }) => {
 test("the coastal circuit loads its Racing Kit decor and is listed on the game page @gpu", async ({ page }) => {
   await page.goto("/games/kart-universe");
   await expect(page.getByRole("link", { name: "Jouer : Vallée du Couchant" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Jouer : Huit Émeraude" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Jouer : Viaduc des Lagons" })).toBeVisible();
   const link = page.getByRole("link", { name: "Jouer : Circuit des Falaises" });
   await expect(link).toBeVisible();
   const decor = page.waitForResponse((r) => new URL(r.url()).pathname === "/assets/kart-universe/props/kenney_racing_kit.glb" && r.ok());
@@ -70,4 +72,14 @@ test("the coastal circuit loads its Racing Kit decor and is listed on the game p
   await decor;
   await expect(page.getByText("Tour 1/3")).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText(/Circuit des Falaises · Course/)).toBeVisible();
+});
+
+test("the viaduct circuit races in autopilot without errors @gpu", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/games/kart-universe/play?circuit=viaduc-des-lagons&pilote=auto");
+  await expect(page.getByText(/Viaduc des Lagons · Course/)).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText("Tour 1/3")).toBeVisible({ timeout: 60_000 });
+  await page.waitForTimeout(6000);
+  expect(errors).toEqual([]);
 });

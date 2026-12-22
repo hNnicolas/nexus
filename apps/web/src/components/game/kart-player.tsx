@@ -37,7 +37,9 @@ export function KartPlayer() {
   const [showPerf, setShowPerf] = useState(false);
   const [perf, setPerf] = useState<KartPerf | null>(null);
   const helpId = useId();
-  const track = getTrack(useSearchParams().get("circuit")) ?? TRACKS[0]!;
+  const params = useSearchParams();
+  const track = getTrack(params.get("circuit")) ?? TRACKS[0]!;
+  const autopilot = params.get("pilote") === "auto";
   const touchDevice = useSyncExternalStore(coarse, () => matchMedia("(pointer: coarse)").matches, () => false);
 
   useEffect(() => {
@@ -52,10 +54,11 @@ export function KartPlayer() {
           assetBase: "/assets/kart-universe",
           reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches,
           trackId: track.id,
+          autopilot,
           onState: (s) => !disposed && setState(s),
           onError: (e) => !disposed && setError(e),
           onResult: (r) => {
-            if (disposed) return;
+            if (disposed || autopilot) return;
             const raw = localStorage.getItem(bestKey(track.id));
             const previous = raw ? Number(raw) : null;
             const record = previous === null || r.raceMs < previous;
@@ -74,7 +77,7 @@ export function KartPlayer() {
       handleRef.current?.dispose();
       handleRef.current = null;
     };
-  }, [track.id]);
+  }, [track.id, autopilot]);
 
   useEffect(() => handleRef.current?.setMuted(muted), [muted]);
   useEffect(() => {
