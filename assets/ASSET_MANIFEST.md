@@ -62,6 +62,8 @@ Licences acceptées : CC0 1.0 (domaine public) et CC BY 4.0 (attribution obligat
 | Rogue Hooded | hub | characters | KayKit (GitHub officiel) | https://kaylousberg.itch.io/kaykit-adventurers | CC0 1.0 | Kay Lousberg | glb | 213 Ko | OPTIMIZED | GLB meshopt, textures WebP 512 px | Personnages sur les plateformes de la Cité des portails |
 | Skeleton Warrior | hub | characters | KayKit (GitHub officiel) | https://kaylousberg.itch.io/kaykit-skeletons | CC0 1.0 | Kay Lousberg | glb | 235 Ko | OPTIMIZED | GLB meshopt, textures WebP 512 px | Personnages sur les plateformes de la Cité des portails |
 | Skeleton Mage | hub | characters | KayKit (GitHub officiel) | https://kaylousberg.itch.io/kaykit-skeletons | CC0 1.0 | Kay Lousberg | glb | 198 Ko | OPTIMIZED | GLB meshopt, textures WebP 512 px | Personnages sur les plateformes de la Cité des portails |
+| Pirate Kit 2.1 | mini-golf-world | props | Kenney (miroir GitHub) | https://kenney.nl/assets/pirate-kit | CC0 1.0 | Kenney | glb | 120 Ko | TESTED | GLB unique meshopt (10 modèles), texture WebP 512 px | Épave, barils, coffres, drapeaux, palmiers et tour de guet des îles |
+| Nature Kit 2.1 | mini-golf-world | props | Kenney (miroir GitHub) | https://kenney.nl/assets/nature-kit | CC0 1.0 | Kenney | glb | 46 Ko | TESTED | GLB unique meshopt (13 modèles), texture WebP 512 px | Champignons, troncs, souches, fleurs, buissons et rochers de la Forêt Enchantée |
 
 ## Éléments générés par le code (pas des substituts)
 

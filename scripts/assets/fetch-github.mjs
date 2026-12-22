@@ -12,9 +12,10 @@ async function fetchAsset(asset) {
   for (const file of asset.files) {
     const dest = join(dir, file);
     results.push(await download(raw(asset, posix.join(asset.dir, file)), dest));
-    // Un .gltf référence ses buffers et textures par URI relative.
-    if (file.endsWith(".gltf")) {
-      const gltf = JSON.parse(await readFile(dest, "utf8"));
+    // Un .gltf, et parfois un .glb (kits Kenney récents), référence buffers et textures par URI relative.
+    if (file.endsWith(".gltf") || file.endsWith(".glb")) {
+      const bytes = await readFile(dest);
+      const gltf = file.endsWith(".glb") ? JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)).toString("utf8")) : JSON.parse(bytes.toString("utf8"));
       for (const { uri } of [...(gltf.buffers ?? []), ...(gltf.images ?? [])]) {
         if (!uri || uri.startsWith("data:")) continue;
         const rel = posix.join(posix.dirname(file), decodeURIComponent(uri));

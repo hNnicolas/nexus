@@ -52,6 +52,7 @@ test("mini golf loads its assets and plays real shots @gpu", async ({ page }) =>
       "/assets/mini-golf-world/vegetation/tropical_plant.glb",
       "/assets/mini-golf-world/props/boat_lowpoly.glb",
       "/assets/mini-golf-world/props/low_poly_treasure_chest.glb",
+      "/assets/mini-golf-world/props/kenney_pirate_kit.glb",
     ]),
   );
 });
@@ -59,6 +60,7 @@ test("mini golf loads its assets and plays real shots @gpu", async ({ page }) =>
 for (const [parcours, model] of [
   ["enchanted-forest", "/assets/mini-golf-world/vegetation/pine_tree_evolveduk.glb"],
   ["enchanted-forest", "/assets/mini-golf-world/props/crystal_rudolfs.glb"],
+  ["enchanted-forest", "/assets/mini-golf-world/props/kenney_nature_kit.glb"],
   ["neon-city", "/assets/mini-golf-world/props/low_poly_street_lights.glb"],
   ["neon-city", "/assets/mini-golf-world/props/kaykit_city_builder_bits.glb"],
 ] as const) {

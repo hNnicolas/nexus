@@ -594,5 +594,27 @@
     "source": "KayKit (GitHub officiel)",
     "game": "hub",
     "use": "Personnages sur les plateformes de la Cité des portails"
+  },
+  {
+    "name": "Pirate Kit 2.1",
+    "authors": [
+      "Kenney"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://kenney.nl/assets/pirate-kit",
+    "source": "Kenney (miroir GitHub)",
+    "game": "mini-golf-world",
+    "use": "Épave, barils, coffres, drapeaux, palmiers et tour de guet des îles"
+  },
+  {
+    "name": "Nature Kit 2.1",
+    "authors": [
+      "Kenney"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://kenney.nl/assets/nature-kit",
+    "source": "Kenney (miroir GitHub)",
+    "game": "mini-golf-world",
+    "use": "Champignons, troncs, souches, fleurs, buissons et rochers de la Forêt Enchantée"
   }
 ]
