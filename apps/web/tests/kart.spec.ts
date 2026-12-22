@@ -33,6 +33,9 @@ test("kart race loads, counts down and accepts keyboard driving", async ({ page 
       "/assets/kart-universe/items/thorned_mine.glb",
       "/assets/kart-universe/props/scifi_gate.glb",
       "/assets/kart-universe/props/quad_drone.glb",
+      "/assets/kart-universe/props/track_cones.glb",
+      "/assets/kart-universe/props/track_safety_rail.glb",
+      "/assets/kart-universe/props/track_fence.glb",
       "/assets/kart-universe/characters/lost_astronaut.glb",
       "/assets/kart-universe/characters/low_poly_robot.glb",
       "/assets/kart-universe/characters/scifi_pilot.glb",
@@ -58,6 +61,7 @@ test("kart accelerates once the countdown is over @gpu", async ({ page }) => {
 
 test("the coastal circuit loads its Racing Kit decor and is listed on the game page @gpu", async ({ page }) => {
   await page.goto("/games/kart-universe");
+  await expect(page.getByRole("link", { name: "Jouer : Vallée du Couchant" })).toBeVisible();
   const link = page.getByRole("link", { name: "Jouer : Circuit des Falaises" });
   await expect(link).toBeVisible();
   const decor = page.waitForResponse((r) => new URL(r.url()).pathname === "/assets/kart-universe/props/kenney_racing_kit.glb" && r.ok());

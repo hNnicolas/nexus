@@ -51,6 +51,9 @@ Licences acceptées : CC0 1.0 (domaine public) et CC BY 4.0 (attribution obligat
 | Sci-Fi Gate | kart-universe | props | Sketchfab | https://sketchfab.com/3d-models/sci-fi-gate-55ad2b304153453db562e493c04f798f | CC BY 4.0 | Stan | glb | 113 Ko | TESTED | GLB meshopt, textures WebP 512 px | Hangars des stands près du départ |
 | Drone Low Poly | kart-universe | props | Sketchfab | https://sketchfab.com/3d-models/drone-low-poly-1898e02633f94722b9ee91e0c208ad3c | CC BY 4.0 | Batuhan13 | glb | 71 Ko | TESTED | GLB meshopt, textures WebP 512 px | Drones caméra au-dessus de la piste |
 | Racing Kit | kart-universe | props | Kenney (miroir GitHub) | https://kenney.nl/assets/racing-kit | CC0 1.0 | Kenney | glb | 124 Ko | TESTED | GLB unique meshopt (22 modèles), texture WebP 512 px | Tribunes, stands, banderoles, drapeaux et arbres du Circuit des Falaises |
+| Conus (Single Model From Asset Pack) | kart-universe | props | Sketchfab | https://sketchfab.com/3d-models/conus-single-model-from-asset-pack-701015e94ebd4717aba364343262f8c9 | CC BY 4.0 | Cherk | glb | 79 Ko | TESTED | GLB meshopt, textures WebP 512 px | Plots de signalisation des circuits |
+| Safety Rail (Single Model From Asset Pack) | kart-universe | props | Sketchfab | https://sketchfab.com/3d-models/safety-rail-single-model-from-asset-pack-dd72781688734324ae9b1829fbaacb3f | CC BY 4.0 | Cherk | glb | 44 Ko | TESTED | GLB meshopt, textures WebP 512 px | Rails de sécurité le long des stands |
+| Fence (Single Model From Asset Pack) | kart-universe | props | Sketchfab | https://sketchfab.com/3d-models/fence-single-model-from-asset-pack-a422bc0e68dc4ed4b464f04cca0529a2 | CC BY 4.0 | Cherk | glb | 154 Ko | TESTED | GLB meshopt, textures WebP 512 px | Grillages derrière les tribunes |
 
 ## Éléments générés par le code (pas des substituts)
 
