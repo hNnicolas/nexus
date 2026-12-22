@@ -40,16 +40,16 @@ export const GAMES: readonly GameManifest[] = [
   {
     slug: "kawaii-town",
     title: "Kawaii Town",
-    tagline: "Rush street food dans une ruelle japonaise : servez yatai, food truck et kakigōri avant qu'ils ne s'impatientent.",
+    tagline: "Une journée de matsuri dans une ville japonaise : servez les stands, collectez les tampons, méritez le feu d'artifice.",
     description:
-      "Une petite ville japonaise aux maisons pastel, un canal, un pont de bois et des cerisiers en fleurs. Trois stands passent commande en même temps (le yatai à ramen, le food truck, le stand de kakigōri), chacun avec sa jauge de patience. Fraises, avocats, bols de ramen et takoyaki sont éparpillés dans les ruelles : choisissez votre itinéraire, remplissez votre sac et servez à temps. Chaque service réussi fait monter le combo jusqu'à ×3, servir vite rapporte un pourboire, et le distributeur de boissons offre un coup de turbo. Trois minutes pour faire le meilleur score.",
+      "Une vraie petite ville japonaise à parcourir : gare et métro, statue de Hachikō, shōtengai couverte de lanternes, vieille ville au bord du canal, carrefour des néons et colline du sanctuaire avec son grand torii, sa pagode et une allée de stands de fête. De 10 h à 19 h, trois des cinq stands de la ville passent commande à la fois : ramassez fraises, avocats, bols de ramen et takoyaki, puis servez avant que la patience ne s'épuise. Combo jusqu'à ×3, pourboires, rush de midi, turbo aux distributeurs. Trois étoiles à décrocher pour le feu d'artifice du soir, et un carnet de cinq tampons de lieux célèbres qui débloque de nouveaux personnages.",
     genre: "casual",
     availability: "playable",
     modes: ["solo"],
     players: { min: 1, max: 1 },
     controls: ["keyboard", "touch", "gamepad"],
     palette: { from: "#ff9ec7", via: "#ffd6e7", to: "#9fe3d0", accent: "#ff7eb6" },
-    features: ["3 stands, 3 jauges de patience", "Combo jusqu'à ×3 et pourboires", "Turbo au distributeur", "Parties de 3 minutes"],
+    features: ["5 quartiers, 5 stands", "3 étoiles et feu d'artifice", "Carnet de tampons et 12 personnages", "Carte et mini-carte"],
     sdkVersion: "0.1.0",
   },
   {

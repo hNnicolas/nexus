@@ -825,5 +825,170 @@
     "source": "Sketchfab",
     "game": "kawaii-town",
     "use": "Distributeur de boissons (turbo)"
+  },
+  {
+    "name": "Japanese Town",
+    "authors": [
+      "Nazareno_rojas"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/japanese-town-6f58f3bdef404321b8850aab870e110f",
+    "source": "Sketchfab",
+    "game": "kawaii-town",
+    "use": "Quartier de la vieille ville : maisons traditionnelles et canal"
+  },
+  {
+    "name": "City Scene Tokyo",
+    "authors": [
+      "Sooi Cherchye"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/city-scene-tokyo-b25d23ff186949dca3df669c14447db5",
+    "source": "Sketchfab",
+    "game": "kawaii-town",
+    "use": "Quartier de la gare : voie ferrée, canal et pont"
+  },
+  {
+    "name": "Japanese Temple",
+    "authors": [
+      "Jainesh Pathak"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/japanese-temple-a210febbec4f454dbd0df1d142be06bc",
+    "source": "Sketchfab",
+    "game": "kawaii-town",
+    "use": "Pagode de la colline du sanctuaire"
+  },
+  {
+    "name": "Japanese shrine",
+    "authors": [
+      "GreenG"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/japanese-shrine-56baeb7b13ba4238a2f54c363e7a3e0b",
+    "source": "Sketchfab",
+    "game": "kawaii-town",
+    "use": "Galerie et pavillon de la cloche du sanctuaire"
+  },
+  {
+    "name": "Japanese Shrine",
+    "authors": [
+      "Wolvemancer"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/japanese-shrine-e515fa19e7964981b817181132c3beec",
+    "source": "Sketchfab",
+    "game": "kawaii-town",
+    "use": "Grand torii à l'entrée du sanctuaire"
+  },
+  {
+    "name": "Japanese shrine - Bridge",
+    "authors": [
+      "Levi Walker"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/japanese-shrine-bridge-9438c757827c4f2e9652c15e7f601d96",
+    "source": "Sketchfab",
+    "game": "kawaii-town",
+    "use": "Pont vermillon du sanctuaire"
+  },
+  {
+    "name": "Japanese Restaurant",
+    "authors": [
+      "annzep"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/japanese-restaurant-9b3c5076541148fca229edeb1a1b07ef",
+    "source": "Sketchfab",
+    "game": "kawaii-town",
+    "use": "Restaurant Kawazuya, vieille ville"
+  },
+  {
+    "name": "Japanese Restaurant \"Inakaya\"",
+    "authors": [
+      "Jellepostma"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/japanese-restaurant-inakaya-97594e92c418491ab7f032ed2abbf596",
+    "source": "Sketchfab",
+    "game": "kawaii-town",
+    "use": "Restaurant de soba Inakaya, quartier des néons"
+  },
+  {
+    "name": "Shibuya Street Diorama",
+    "authors": [
+      "Ethan Graye"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/shibuya-street-diorama-d1b12b6a525d416097eb603ac2b87a87",
+    "source": "Sketchfab",
+    "game": "kawaii-town",
+    "use": "Boutiques et chantier du quartier des néons"
+  },
+  {
+    "name": "Neon Signs Billboard Japanese Vaporwave Shibuya",
+    "authors": [
+      "freshlybaked"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/neon-signs-billboard-japanese-vaporwave-shibuya-f4fb7741b2a94ae3938355c1c34554a8",
+    "source": "Sketchfab",
+    "game": "kawaii-town",
+    "use": "Enseigne néon du quartier des néons"
+  },
+  {
+    "name": "Neon Shibuya Billboard Lettering",
+    "authors": [
+      "freshlybaked"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/neon-shibuya-billboard-lettering-7ad34566835c4ab0975016b9f97fa2ee",
+    "source": "Sketchfab",
+    "game": "kawaii-town",
+    "use": "Lettrage néon"
+  },
+  {
+    "name": "Hachikō",
+    "authors": [
+      "Maurice Svay"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/hachiko-fffee43c3cbc4b7ea20d6556a360b25f",
+    "source": "Sketchfab",
+    "game": "kawaii-town",
+    "use": "Statue de Hachikō devant la gare (tampon)"
+  },
+  {
+    "name": "Japan Train Tokyo Metro Ginza Line  (low poly)",
+    "authors": [
+      "ditovirnantio"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/japan-train-tokyo-metro-ginza-line-low-poly-dc622d519f8d4b7ab1fd478815d129f8",
+    "source": "Sketchfab",
+    "game": "kawaii-town",
+    "use": "Rame de métro qui traverse la gare"
+  },
+  {
+    "name": "Japanese Toro",
+    "authors": [
+      "André Bernardo"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/japanese-toro-afe883adeab045348b7dc9a038975feb",
+    "source": "Sketchfab",
+    "game": "kawaii-town",
+    "use": "Lanternes tōrō du sanctuaire"
+  },
+  {
+    "name": "Old Japanese Lamp : Andon",
+    "authors": [
+      "K"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/old-japanese-lamp-andon-0f5cff9fb78b4657b26ddefff4e10fcf",
+    "source": "Sketchfab",
+    "game": "kawaii-town",
+    "use": "Lampes andon des rues"
   }
 ]

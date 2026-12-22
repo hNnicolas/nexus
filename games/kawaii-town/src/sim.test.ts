@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CARRY_MAX, IDLE, SIM_HZ, TREATS, createTown, orderSize, type Input, type Stall, type Town, type TownOptions, type WalkGrid } from "./sim";
+import { CARRY_MAX, GOALS, IDLE, MAX_ACTIVE, SIM_HZ, STAMP_YEN, TREATS, clockAt, createTown, orderYen, starsFor, type Input, type Stall, type Town, type TownOptions, type WalkGrid } from "./sim";
 
 /** Place de 40 × 40 m, cases de 0,5 m, avec un mur vertical en x = 5 entre z = −5 et z = 5. */
 function plaza(): WalkGrid {
@@ -34,12 +34,9 @@ const town = (extra: Partial<TownOptions> = {}) =>
   createTown({
     grid: plaza(),
     spawn: { x: 0, z: 0 },
-    stalls: [
-      { id: "truck", x: 15, z: 15 },
-      { id: "yatai", x: -15, z: 15 },
-      { id: "kakigori", x: 15, z: -15 },
-    ],
-    vending: { x: 0, z: 12 },
+    stalls: [{ id: "truck", x: 15, z: 15 }],
+    stamps: [{ id: "hachiko", x: -15, z: 15 }],
+    vending: [{ x: 0, z: 12 }],
     spots,
     ...extra,
   });
@@ -57,12 +54,41 @@ describe("Kawaii Town", () => {
     expect(t.player.z).toBeGreaterThan(0.5);
   });
 
-  it("opens the stalls one after another", () => {
-    const t = town();
+  it("keeps at most MAX_ACTIVE stalls waiting, opening them one after another", () => {
+    const stalls = (["truck", "yatai", "kakigori", "kawazuya", "inakaya"] as const).map((id, i) => ({ id, x: -16 + i * 8, z: 16 }));
+    const t = town({ stalls });
     t.step(IDLE);
-    expect(t.stalls.map((s) => !!s.order)).toEqual([true, false, false]);
-    for (let k = 0; k < 13 * SIM_HZ; k++) t.step(IDLE);
-    expect(t.stalls.every((s) => s.order)).toBe(true);
+    expect(t.stalls.filter((s) => s.order)).toHaveLength(1);
+    for (let k = 0; k < 30 * SIM_HZ; k++) {
+      t.step(IDLE);
+      expect(t.stalls.filter((s) => s.order).length).toBeLessThanOrEqual(MAX_ACTIVE);
+    }
+    expect(t.stalls.filter((s) => s.order)).toHaveLength(MAX_ACTIVE);
+  });
+
+  it("stamps the carnet once per landmark, for yen", () => {
+    const t = town();
+    walkTo(t, -15, 15);
+    walkTo(t, -12, 12);
+    walkTo(t, -15, 15);
+    const stamps = t.takeEvents().filter((e) => e.type === "stamp");
+    expect(stamps).toHaveLength(1);
+    expect(t.stamps[0]!.taken).toBe(true);
+    expect(t.yen).toBe(STAMP_YEN);
+  });
+
+  it("awards stars at each goal and runs a lunch rush", () => {
+    expect(GOALS.map(starsFor)).toEqual([1, 2, 3]);
+    expect(starsFor(GOALS[0] - 1)).toBe(0);
+    expect(clockAt(0)).toBe("10 h 00");
+    expect(clockAt(1)).toBe("19 h 00");
+    const t = town({ seconds: 20 });
+    const rush: boolean[] = [];
+    for (let k = 0; k < 20 * SIM_HZ; k++) {
+      t.step(IDLE);
+      for (const e of t.takeEvents()) if (e.type === "rush") rush.push(e.on);
+    }
+    expect(rush).toEqual([true, false]);
   });
 
   it("only picks up treats an open order still needs, up to the bag limit", () => {
@@ -81,24 +107,24 @@ describe("Kawaii Town", () => {
   it("scores a delivery with combo and tip, then the stall takes a new order later", () => {
     const t = town({ seed: 5 });
     const stall = firstOrder(t);
-    const size = orderSize(stall.order!);
+    const yen = orderYen(stall.order!);
     for (const item of t.items) if (stall.order![item.treat] > t.player.carried.filter((c) => c === item.treat).length) walkTo(t, item.x, item.z);
     t.takeEvents();
     walkTo(t, 15, 15);
     const delivered = t.takeEvents().find((e) => e.type === "delivered");
     expect(delivered).toMatchObject({ stall: "truck", multiplier: 1 });
-    expect(delivered && delivered.type === "delivered" && delivered.points).toBeGreaterThanOrEqual(size * 100);
+    expect(delivered && delivered.type === "delivered" && delivered.yen).toBeGreaterThanOrEqual(yen);
     expect(t.combo).toBe(1);
     expect(t.multiplier()).toBe(1.5);
     expect(t.stalls[0]!.order).toBeNull();
-    for (let k = 0; k < 5 * SIM_HZ; k++) t.step(IDLE);
+    for (let k = 0; k < 10 * SIM_HZ; k++) t.step(IDLE);
     expect(t.stalls[0]!.order).not.toBeNull();
   });
 
   it("loses the order and resets the combo when patience runs out", () => {
     const t = town();
     firstOrder(t);
-    for (let k = 0; k < 70 * SIM_HZ && t.missed === 0; k++) t.step(IDLE);
+    for (let k = 0; k < 120 * SIM_HZ && t.missed === 0; k++) t.step(IDLE);
     expect(t.missed).toBeGreaterThan(0);
     expect(t.combo).toBe(0);
   });
@@ -128,7 +154,7 @@ describe("Kawaii Town", () => {
     const play = (seed: number) => {
       const t = town({ seed });
       for (const item of t.items) walkTo(t, item.x, item.z, 300);
-      return { items: t.items.map((i) => i.treat), stalls: t.stalls.map((s) => s.order), carried: [...t.player.carried], score: t.score };
+      return { items: t.items.map((i) => i.treat), stalls: t.stalls.map((s) => s.order), carried: [...t.player.carried], yen: t.yen };
     };
     expect(play(9)).toEqual(play(9));
   });
