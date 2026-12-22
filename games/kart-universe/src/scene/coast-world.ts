@@ -406,6 +406,8 @@ export function buildCoastWorld(
   cam.near = 1;
   cam.far = 200;
   sun.shadow.bias = -0.0005;
+  // Rampes du viaduc éclairées en rasant : décalage le long de la normale contre l'acné d'ombre.
+  sun.shadow.normalBias = 0.04;
   scene.add(hemi, sun, sun.target);
   const sunOffset = sunDir.clone().multiplyScalar(110);
 

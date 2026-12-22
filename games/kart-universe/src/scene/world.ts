@@ -354,6 +354,7 @@ export function buildWorld(
   cam.near = 1;
   cam.far = 160;
   moon.shadow.bias = -0.0005;
+  moon.shadow.normalBias = 0.04;
   scene.add(hemi, moon, moon.target);
   const moonOffset = new THREE.Vector3(40, 70, -30);
 

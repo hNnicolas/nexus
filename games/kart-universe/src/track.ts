@@ -26,8 +26,11 @@ export interface TrackDef {
   name: string;
   /** Une phrase pour la page du jeu. */
   tagline: string;
-  /** Points de contrôle de la ligne médiane, dans l'ordre de course ; le premier est sur la ligne de départ. */
-  points: readonly (readonly [number, number])[];
+  /**
+   * Points de contrôle de la ligne médiane, dans l'ordre de course ; le premier est sur la ligne de départ.
+   * Troisième coordonnée facultative : hauteur (m), pour un pont qui enjambe un autre tronçon.
+   */
+  points: readonly (readonly [number, number] | readonly [number, number, number])[];
   width: number;
   laps: number;
   boostPads: readonly BoostPad[];
@@ -42,6 +45,8 @@ export interface TrackGeometry {
   shoulder: number;
   x: Float64Array;
   z: Float64Array;
+  /** Hauteur de la chaussée ; nulle partout sur un circuit plat. */
+  y: Float64Array;
   /** Tangente unitaire au point d'échantillon. */
   tx: Float64Array;
   tz: Float64Array;
@@ -77,6 +82,7 @@ export function buildTrack(def: TrackDef): TrackGeometry {
   const n = pts.length;
   const xs: number[] = [];
   const zs: number[] = [];
+  const ys: number[] = [];
   for (let i = 0; i < n; i++) {
     const p0 = pts[(i - 1 + n) % n]!;
     const p1 = pts[i]!;
@@ -89,11 +95,16 @@ export function buildTrack(def: TrackDef): TrackGeometry {
       const t = k / steps;
       xs.push(catmull(p0[0], p1[0], p2[0], p3[0], t));
       zs.push(catmull(p0[1], p1[1], p2[1], p3[1], t));
+      // Hauteur lissée (smoothstep) plutôt que spline : jamais de creux sous le sol ni de bosse parasite.
+      const h1 = p1[2] ?? 0;
+      const h2 = p2[2] ?? 0;
+      ys.push(h1 + (h2 - h1) * t * t * (3 - 2 * t));
     }
   }
   const count = xs.length;
   const x = Float64Array.from(xs);
   const z = Float64Array.from(zs);
+  const y = Float64Array.from(ys);
   const tx = new Float64Array(count);
   const tz = new Float64Array(count);
   const s = new Float64Array(count);
@@ -124,7 +135,7 @@ export function buildTrack(def: TrackDef): TrackGeometry {
     for (let k = -R; k <= R; k++) sum += raw[(i + k + count) % count]!;
     curvature[i] = sum / (2 * R + 1);
   }
-  return { def, length, halfWidth: def.width / 2, shoulder: SHOULDER, x, z, tx, tz, s, curvature, count };
+  return { def, length, halfWidth: def.width / 2, shoulder: SHOULDER, x, z, y, tx, tz, s, curvature, count };
 }
 
 /** Normalise une abscisse curviligne dans [0, longueur). */

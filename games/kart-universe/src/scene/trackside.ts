@@ -127,6 +127,12 @@ export function dressTrackside(ctx: TracksideContext): Trackside {
   const shirts: THREE.Color[] = [];
   const bleacher = (s: number, side: number, length: number) => {
     const rows = 5;
+    // Toute l'emprise doit être libre : sur un circuit qui se croise, une autre route peut traverser la ligne droite.
+    for (let r = 0; r < rows; r += 2)
+      for (let k = -length / 2; k <= length / 2; k += 3) {
+        const p = beside(s + k, side * (wallOffset + 2.2 + r * 0.9));
+        if (!free(p.x, p.z, -2.5)) return;
+      }
     for (let r = 0; r < rows; r++) {
       const p = beside(s, side * (wallOffset + 2.2 + r * 0.9));
       if (!free(p.x, p.z, -2.5)) return;
