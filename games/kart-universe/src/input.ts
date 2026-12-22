@@ -7,6 +7,7 @@ export interface TouchControls {
   gas: boolean;
   brake: boolean;
   drift: boolean;
+  item: boolean;
 }
 
 export interface KartControls {
@@ -27,11 +28,12 @@ const KEYS = {
   left: ["arrowleft", "a", "q"],
   right: ["arrowright", "d"],
   drift: [" ", "shift"],
+  item: ["e", "x", "enter"],
 };
 
 export function createControls(target: HTMLElement): KartControls {
   const keys = new Set<string>();
-  let touch: TouchControls = { left: false, right: false, gas: false, brake: false, drift: false };
+  let touch: TouchControls = { left: false, right: false, gas: false, brake: false, drift: false, item: false };
   let steer = 0;
   let pause = false;
   let padPauseHeld = false;
@@ -39,7 +41,7 @@ export function createControls(target: HTMLElement): KartControls {
   const held = (list: string[]) => list.some((k) => keys.has(k));
   const onKeyDown = (e: KeyboardEvent) => {
     const k = e.key.toLowerCase();
-    if (["arrowleft", "arrowright", "arrowup", "arrowdown", " "].includes(k)) e.preventDefault();
+    if (["arrowleft", "arrowright", "arrowup", "arrowdown", " ", "enter"].includes(k)) e.preventDefault();
     keys.add(k);
   };
   const onKeyUp = (e: KeyboardEvent) => keys.delete(e.key.toLowerCase());
@@ -60,6 +62,7 @@ export function createControls(target: HTMLElement): KartControls {
       const padGas = pad ? (pad.buttons[7]?.value ?? 0) > 0.3 || !!pad.buttons[0]?.pressed : false;
       const padBrake = pad ? (pad.buttons[6]?.value ?? 0) > 0.3 || !!pad.buttons[1]?.pressed : false;
       const padDrift = pad ? !!pad.buttons[5]?.pressed || !!pad.buttons[2]?.pressed : false;
+      const padItem = pad ? !!pad.buttons[4]?.pressed || !!pad.buttons[3]?.pressed : false;
       const padStart = pad ? !!pad.buttons[9]?.pressed : false;
       if (padStart && !padPauseHeld) pause = true;
       padPauseHeld = padStart;
@@ -75,6 +78,7 @@ export function createControls(target: HTMLElement): KartControls {
         throttle: gas && !brake ? 1 : brake && !gas ? -1 : 0,
         steer: Math.round(steer * STEER_STEPS),
         drift: held(KEYS.drift) || touch.drift || padDrift,
+        item: held(KEYS.item) || touch.item || padItem,
       };
     },
     setTouch(t) {

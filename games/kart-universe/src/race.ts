@@ -1,5 +1,5 @@
 import { sinCos } from "@nexus/dmath";
-import { buildTrack, project, type TrackDef, type TrackGeometry } from "./track";
+import { buildTrack, pointAt, project, type TrackDef, type TrackGeometry } from "./track";
 
 export const SIM_HZ = 60;
 const DT = 1 / SIM_HZ;
@@ -27,6 +27,30 @@ const PAD_HALF_WIDTH = 2;
 const WALL_BOUNCE = 0.35;
 const WALL_SLOWDOWN = 0.72;
 
+/** Objets du mode course : ramassés dans les boîtes holographiques, tirés au sort selon le classement. */
+export type ItemKind = "turbo" | "mine" | "shield" | "drone";
+export const ITEM_NAMES: Record<ItemKind, string> = {
+  turbo: "Propulseur ionique",
+  mine: "Mine gravitique",
+  shield: "Bouclier plasma",
+  drone: "Drone traqueur",
+};
+const BOX_RADIUS = 1.9;
+const BOX_RESPAWN = 4 * SIM_HZ;
+/** Le temps de la roulette : l'objet n'est utilisable qu'ensuite. */
+export const ITEM_ROLL_TICKS = 48;
+const ITEM_BOOST_TICKS = 80;
+const MINE_RADIUS = 1.5;
+const MINE_ARM_TICKS = 30;
+const MINE_LIFE = 45 * SIM_HZ;
+const MAX_MINES = 12;
+const SHIELD_TICKS = 6 * SIM_HZ;
+export const SPIN_TICKS = 72;
+const DRONE_SPEED = 44;
+const DRONE_LIFE = 9 * SIM_HZ;
+const DRONE_HIT = 2.2;
+const DRONE_LATERAL = 14;
+
 /** Entrée d'un tick : seule chose que fournit un joueur, humain ou IA. */
 export interface KartInput {
   /** 1 accélère, −1 freine puis recule, 0 roue libre. */
@@ -34,6 +58,8 @@ export interface KartInput {
   /** Direction quantifiée de −STEER_STEPS (gauche) à STEER_STEPS (droite). */
   steer: number;
   drift: boolean;
+  /** Utiliser l'objet tenu (front montant). Ignoré hors mode objets. */
+  item?: boolean;
 }
 
 export const IDLE: KartInput = { throttle: 0, steer: 0, drift: false };
@@ -64,13 +90,49 @@ export interface KartState {
   driftCharge: number;
   boostTicks: number;
   wallHits: number;
+  item: ItemKind | null;
+  /** Ticks de roulette restants avant de pouvoir utiliser l'objet. */
+  itemRoll: number;
+  itemHeld: boolean;
+  shieldTicks: number;
+  /** Tête-à-queue après un impact : plus de gaz ni de direction. */
+  spinTicks: number;
+}
+
+export interface ItemBox {
+  x: number;
+  z: number;
+  /** Tick à partir duquel la boîte est de nouveau disponible. */
+  readyTick: number;
+}
+
+export interface Mine {
+  id: number;
+  x: number;
+  z: number;
+  owner: number;
+  armTick: number;
+  expireTick: number;
+}
+
+export interface Drone {
+  id: number;
+  x: number;
+  z: number;
+  s: number;
+  offset: number;
+  owner: number;
+  target: number | null;
+  expireTick: number;
 }
 
 export type RaceEvent =
   | { type: "lap"; kart: number; lap: number; lapTicks: number }
   | { type: "finish"; kart: number; place: number; ticks: number }
-  | { type: "boost"; kart: number; source: "pad" | "drift" }
-  | { type: "wall"; kart: number; impact: number };
+  | { type: "boost"; kart: number; source: "pad" | "drift" | "item" }
+  | { type: "wall"; kart: number; impact: number }
+  | { type: "item"; kart: number; item: ItemKind; action: "pickup" | "use" }
+  | { type: "hit"; kart: number; by: number; item: "mine" | "drone"; blocked: boolean };
 
 export type RacePhase = "countdown" | "racing" | "finished";
 
@@ -79,6 +141,9 @@ export interface Race {
   readonly karts: readonly KartState[];
   readonly tick: number;
   readonly phase: RacePhase;
+  readonly boxes: readonly ItemBox[];
+  readonly mines: readonly Mine[];
+  readonly drones: readonly Drone[];
   /** Index des karts, du premier au dernier. */
   standings(): number[];
   /** Progression en mètres depuis le départ (négative avant la ligne). */
@@ -91,6 +156,28 @@ export interface RaceOptions {
   karts: number;
   /** La course s'arrête quand ces karts ont fini (par défaut : tous). */
   finishWhen?: readonly number[];
+  /** Boîtes d'objets, mines et drones. Désactivé en contre-la-montre : la preuve n'en dépend pas. */
+  items?: boolean;
+  /** Graine du tirage des objets : même graine et mêmes entrées, même course. */
+  seed?: number;
+}
+
+function mulberry32(seed: number) {
+  return () => {
+    seed |= 0;
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Pondération par place : les premiers défendent, les derniers rattrapent. */
+function itemWeights(rank: number, karts: number): [ItemKind, number][] {
+  const r = karts > 1 ? rank / (karts - 1) : 0;
+  if (rank === 0) return [["mine", 45], ["shield", 35], ["turbo", 20]];
+  if (r < 0.5) return [["turbo", 35], ["mine", 25], ["shield", 15], ["drone", 25]];
+  return [["turbo", 45], ["drone", 40], ["shield", 15]];
 }
 
 /** Rotation de la direction (fx, fz) d'un angle a vers la droite. */
@@ -143,8 +230,27 @@ export function createRace(def: TrackDef, options: RaceOptions): Race {
       driftCharge: 0,
       boostTicks: 0,
       wallHits: 0,
+      item: null,
+      itemRoll: 0,
+      itemHeld: false,
+      shieldTicks: 0,
+      spinTicks: 0,
     };
   });
+
+  // Trois rangées de boîtes, réparties sur le tour, en dehors de la ligne de départ.
+  const boxes: ItemBox[] = [];
+  if (options.items)
+    for (const at of [0.22, 0.5, 0.78])
+      for (const lane of [-0.55, -0.18, 0.18, 0.55]) {
+        const p = pointAt(track, at * L);
+        const off = lane * track.halfWidth;
+        boxes.push({ x: p.x - p.tz * off, z: p.z + p.tx * off, readyTick: 0 });
+      }
+  const mines: Mine[] = [];
+  const drones: Drone[] = [];
+  let nextId = 1;
+  const rand = mulberry32(options.seed ?? 7);
 
   const progress = (i: number) => {
     const k = karts[i]!;
@@ -168,9 +274,12 @@ export function createRace(def: TrackDef, options: RaceOptions): Race {
 
   const drive = (i: number, input: KartInput) => {
     const k = karts[i]!;
-    const racing = phase === "racing" && k.finishTick === null;
-    const throttle = racing ? input.throttle : k.finishTick !== null ? 0 : 0;
-    const steer = racing || k.finishTick !== null ? clamp(Math.trunc(input.steer), -STEER_STEPS, STEER_STEPS) / STEER_STEPS : 0;
+    const spinning = k.spinTicks > 0;
+    if (spinning) k.spinTicks--;
+    const racing = phase === "racing" && k.finishTick === null && !spinning;
+    const throttle = racing ? input.throttle : 0;
+    const steer = (racing || k.finishTick !== null) && !spinning ? clamp(Math.trunc(input.steer), -STEER_STEPS, STEER_STEPS) / STEER_STEPS : 0;
+    if (k.shieldTicks > 0) k.shieldTicks--;
 
     // Décomposition de la vitesse dans le repère du kart.
     const rx = -k.fz;
@@ -322,9 +431,123 @@ export function createRace(def: TrackDef, options: RaceOptions): Race {
       }
   };
 
+  const hit = (i: number, by: number, item: "mine" | "drone") => {
+    const k = karts[i]!;
+    if (k.shieldTicks > 0) {
+      k.shieldTicks = 0;
+      events.push({ type: "hit", kart: i, by, item, blocked: true });
+      return;
+    }
+    k.spinTicks = SPIN_TICKS;
+    k.boostTicks = 0;
+    k.drifting = 0;
+    k.driftCharge = 0;
+    k.vx *= 0.3;
+    k.vz *= 0.3;
+    k.speed *= 0.3;
+    events.push({ type: "hit", kart: i, by, item, blocked: false });
+  };
+
+  const useItem = (i: number) => {
+    const k = karts[i]!;
+    const item = k.item!;
+    k.item = null;
+    events.push({ type: "item", kart: i, item, action: "use" });
+    if (item === "turbo") {
+      k.boostTicks = Math.max(k.boostTicks, ITEM_BOOST_TICKS);
+      events.push({ type: "boost", kart: i, source: "item" });
+    } else if (item === "shield") k.shieldTicks = SHIELD_TICKS;
+    else if (item === "mine") {
+      if (mines.length >= MAX_MINES) mines.shift();
+      mines.push({ id: nextId++, x: k.x - k.fx * 2.8, z: k.z - k.fz * 2.8, owner: i, armTick: tick + MINE_ARM_TICKS, expireTick: tick + MINE_LIFE });
+    } else {
+      const order = standings();
+      const place = order.indexOf(i);
+      const target = place > 0 ? order[place - 1]! : null;
+      drones.push({ id: nextId++, x: k.x, z: k.z, s: k.s, offset: k.offset, owner: i, target, expireTick: tick + DRONE_LIFE });
+    }
+  };
+
+  const updateItems = (inputs: readonly KartInput[]) => {
+    const order = standings();
+    for (let i = 0; i < karts.length; i++) {
+      const k = karts[i]!;
+      const pressed = !!inputs[i]?.item;
+      if (k.itemRoll > 0) k.itemRoll--;
+      if (pressed && !k.itemHeld && k.item && k.itemRoll === 0 && k.finishTick === null && k.spinTicks === 0) useItem(i);
+      k.itemHeld = pressed;
+      if (k.item || k.finishTick !== null) continue;
+      for (const box of boxes) {
+        if (box.readyTick > tick) continue;
+        const dx = box.x - k.x;
+        const dz = box.z - k.z;
+        if (dx * dx + dz * dz > BOX_RADIUS * BOX_RADIUS) continue;
+        box.readyTick = tick + BOX_RESPAWN;
+        const weights = itemWeights(order.indexOf(i), karts.length);
+        let roll = rand() * weights.reduce((sum, [, w]) => sum + w, 0);
+        let item = weights[0]![0];
+        for (const [kind, w] of weights) {
+          if ((roll -= w) < 0) {
+            item = kind;
+            break;
+          }
+        }
+        k.item = item;
+        k.itemRoll = ITEM_ROLL_TICKS;
+        events.push({ type: "item", kart: i, item, action: "pickup" });
+        break;
+      }
+    }
+
+    for (let m = mines.length - 1; m >= 0; m--) {
+      const mine = mines[m]!;
+      if (tick >= mine.expireTick) {
+        mines.splice(m, 1);
+        continue;
+      }
+      for (let i = 0; i < karts.length; i++) {
+        if (i === mine.owner && tick < mine.armTick) continue;
+        const k = karts[i]!;
+        const dx = mine.x - k.x;
+        const dz = mine.z - k.z;
+        if (dx * dx + dz * dz < (MINE_RADIUS + KART_RADIUS) ** 2) {
+          mines.splice(m, 1);
+          hit(i, mine.owner, "mine");
+          break;
+        }
+      }
+    }
+
+    for (let d = drones.length - 1; d >= 0; d--) {
+      const drone = drones[d]!;
+      const target = drone.target === null ? null : karts[drone.target]!;
+      if (tick >= drone.expireTick || (target && target.finishTick !== null)) {
+        drones.splice(d, 1);
+        continue;
+      }
+      // Suit la piste sans dépasser sa cible, puis converge sur sa trajectoire latérale.
+      const gap = target ? (((target.s - drone.s) % L) + L) % L : Infinity;
+      drone.s = (drone.s + Math.min(DRONE_SPEED * DT, gap)) % L;
+      if (target) drone.offset += clamp(target.offset - drone.offset, -DRONE_LATERAL * DT, DRONE_LATERAL * DT);
+      const p = pointAt(track, drone.s);
+      drone.x = p.x - p.tz * drone.offset;
+      drone.z = p.z + p.tx * drone.offset;
+      if (!target) continue;
+      const dx = target.x - drone.x;
+      const dz = target.z - drone.z;
+      if (dx * dx + dz * dz < DRONE_HIT * DRONE_HIT) {
+        drones.splice(d, 1);
+        hit(drone.target!, drone.owner, "drone");
+      }
+    }
+  };
+
   return {
     track,
     karts,
+    boxes,
+    mines,
+    drones,
     get tick() {
       return tick;
     },
@@ -340,6 +563,7 @@ export function createRace(def: TrackDef, options: RaceOptions): Race {
       for (let i = 0; i < karts.length; i++) drive(i, inputs[i] ?? IDLE);
       collide();
       for (let i = 0; i < karts.length; i++) constrain(i);
+      if (options.items && phase === "racing") updateItems(inputs);
       if (finishWhen.every((i) => karts[i]?.finishTick !== null)) phase = "finished";
     },
     takeEvents() {

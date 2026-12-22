@@ -7,8 +7,9 @@ import type { NexusGameSDK } from "@nexus/game-sdk";
 import { AI_PROFILES, aiInput } from "./ai";
 import { createAudio } from "./audio";
 import { createControls, type TouchControls } from "./input";
-import { COUNTDOWN_TICKS, SIM_HZ, STEER_STEPS, createRace, type KartInput, type Race } from "./race";
+import { COUNTDOWN_TICKS, ITEM_NAMES, SIM_HZ, SPIN_TICKS, STEER_STEPS, createRace, type ItemKind, type KartInput, type Race } from "./race";
 import { loadKartAssets, type KartAssets } from "./scene/assets";
+import { buildItemsVisual, type ItemsVisual } from "./scene/items-mesh";
 import { buildAtomicKart, buildKart, buildModelKart, type KartVisual } from "./scene/kart-mesh";
 import { buildTrackVisual } from "./scene/track-mesh";
 import { buildWorld } from "./scene/world";
@@ -51,6 +52,10 @@ export interface KartState {
   wrongWay: boolean;
   standings: { name: string; color: string; player: boolean }[];
   announcement: KartAnnouncement | null;
+  /** Objet tenu ; `ready` faux pendant la roulette. */
+  item: { kind: ItemKind; name: string; ready: boolean } | null;
+  shielded: boolean;
+  spinning: boolean;
 }
 
 export interface KartResult {
@@ -134,7 +139,9 @@ export function mountKart(container: HTMLElement, opts: KartMountOptions): KartH
   const controls = createControls(container);
   const audio = createAudio();
 
-  let race: Race = createRace(def, { karts: DRIVERS.length, finishWhen: [PLAYER] });
+  const newRace = () => createRace(def, { karts: DRIVERS.length, finishWhen: [PLAYER], items: true, seed: Math.floor(Math.random() * 2 ** 31) });
+  let race: Race = newRace();
+  let items: ItemsVisual | null = null;
   let assets: KartAssets | null = null;
   let trackVisual: ReturnType<typeof buildTrackVisual> | null = null;
   let world: ReturnType<typeof buildWorld> | null = null;
@@ -155,6 +162,7 @@ export function mountKart(container: HTMLElement, opts: KartMountOptions): KartH
     trackVisual = buildTrackVisual(race.track, { asphalt: a.asphalt });
     scene.add(trackVisual.group);
     world = buildWorld(scene, race.track, { shadows: !lowPower, props: a.props, ground: a.ground, lite: lowPower });
+    items = buildItemsVisual(scene, race);
     karts = DRIVERS.map((d, i) => {
       // La scène du pack porte le nom du premier kart : on cherche parmi ses enfants directs.
       const model = a.karts?.children.find((c) => c.name === d.model);
@@ -177,7 +185,7 @@ export function mountKart(container: HTMLElement, opts: KartMountOptions): KartH
 
   // Positions du tick précédent : le rendu interpole entre deux ticks de simulation.
   let prev = race.karts.map((k) => ({ x: k.x, z: k.z, fx: k.fx, fz: k.fz }));
-  let lastInput: KartInput = { throttle: 0, steer: 0, drift: false };
+  let lastInput: KartInput = { throttle: 0, steer: 0, drift: false, item: false };
   let paused = false;
   let acc = 0;
   let elapsed = 0;
@@ -202,8 +210,20 @@ export function mountKart(container: HTMLElement, opts: KartMountOptions): KartH
     const inputs = race.karts.map((_, i) => (i === PLAYER ? lastInput : aiInput(race, i, AI_PROFILES[i - 1]!)));
     race.step(inputs);
     for (const e of race.takeEvents()) {
+      if (e.type === "hit" && e.by === PLAYER && e.kart !== PLAYER && !e.blocked) {
+        announce("Cible touchée", `${DRIVERS[e.kart]!.name} touché par votre ${e.item === "mine" ? "mine" : "drone"}.`);
+        continue;
+      }
       if (e.kart !== PLAYER) continue;
-      if (e.type === "boost") audio.boost();
+      if (e.type === "item") {
+        audio.item(e.action);
+        if (e.action === "pickup") announce("", `Objet : ${ITEM_NAMES[e.item]}.`);
+      } else if (e.type === "hit") {
+        audio.hit(e.blocked);
+        const what = e.item === "mine" ? "une mine" : "un drone";
+        if (e.blocked) announce("Bloqué !", `Votre bouclier a arrêté ${what} de ${DRIVERS[e.by]!.name}.`);
+        else announce("Touché !", `Touché par ${what} de ${DRIVERS[e.by]!.name}.`);
+      } else if (e.type === "boost") audio.boost();
       else if (e.type === "wall") audio.wall(e.impact);
       else if (e.type === "lap") {
         lastLapMs = ticksToMs(e.lapTicks);
@@ -249,6 +269,9 @@ export function mountKart(container: HTMLElement, opts: KartMountOptions): KartH
       wrongWay: race.phase === "racing" && along < -0.4 && Math.abs(k.speed) > 3,
       standings: race.standings().map((i) => ({ name: DRIVERS[i]!.name, color: DRIVERS[i]!.color, player: i === PLAYER })),
       announcement,
+      item: k.item ? { kind: k.item, name: ITEM_NAMES[k.item], ready: k.itemRoll === 0 } : null,
+      shielded: k.shieldTicks > 0,
+      spinning: k.spinTicks > 0,
     };
     const key = JSON.stringify(state);
     if (key !== lastEmitted) {
@@ -334,7 +357,9 @@ export function mountKart(container: HTMLElement, opts: KartMountOptions): KartH
       const p = prev[i]!;
       const g = karts[i]!.group;
       g.position.set(p.x + (k.x - p.x) * alpha, 0, p.z + (k.z - p.z) * alpha);
-      g.rotation.y = Math.atan2(p.fx + (k.fx - p.fx) * alpha, p.fz + (k.fz - p.fz) * alpha);
+      // Tête-à-queue : deux tours complets sur la durée de l'impact, purement visuels.
+      const spin = k.spinTicks > 0 && !opts.reducedMotion ? ((SPIN_TICKS - k.spinTicks) / SPIN_TICKS) * Math.PI * 4 : 0;
+      g.rotation.y = Math.atan2(p.fx + (k.fx - p.fx) * alpha, p.fz + (k.fz - p.fz) * alpha) + spin;
       karts[i]!.animate({
         speed: k.speed,
         steer: i === PLAYER ? lastInput.steer / STEER_STEPS : 0,
@@ -348,6 +373,7 @@ export function mountKart(container: HTMLElement, opts: KartMountOptions): KartH
     const player = race.karts[PLAYER]!;
     audio.engine(player.speed, race.phase !== "finished");
     trackVisual!.update(opts.reducedMotion ? 0 : elapsed);
+    items?.update(race, opts.reducedMotion ? 0 : elapsed, karts.map((v) => v.group.position));
     world!.update(opts.reducedMotion ? 0 : elapsed, karts[PLAYER]!.group.position);
     updateCamera(dt);
     renderer.info.reset();
@@ -389,7 +415,7 @@ export function mountKart(container: HTMLElement, opts: KartMountOptions): KartH
 
   return {
     restart() {
-      race = createRace(def, { karts: DRIVERS.length, finishWhen: [PLAYER] });
+      race = newRace();
       prev = race.karts.map((k) => ({ x: k.x, z: k.z, fx: k.fx, fz: k.fz }));
       acc = 0;
       lastBeep = -1;
@@ -419,6 +445,7 @@ export function mountKart(container: HTMLElement, opts: KartMountOptions): KartH
       audio.dispose();
       trackVisual?.dispose();
       world?.dispose();
+      items?.dispose();
       for (const k of karts) k.dispose();
       assets?.dispose();
       composer?.dispose();

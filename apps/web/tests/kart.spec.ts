@@ -45,6 +45,7 @@ test("kart accelerates once the countdown is over @gpu", async ({ page }) => {
   await expect(page.getByText("Tour 1/3")).toBeVisible({ timeout: 60_000 });
   await page.getByRole("application", { name: "Course de karts" }).focus();
   await expect(page.getByRole("status").filter({ hasText: "Partez" })).toBeAttached({ timeout: 10_000 });
+  await expect(page.getByRole("group", { name: "Objet" })).toContainText("Aucun objet");
   await page.keyboard.down("ArrowUp");
   await expect(page.getByText(/^[4-9]\dkm\/h$|^\d{3}km\/h$/)).toBeVisible({ timeout: 10_000 });
   await page.keyboard.up("ArrowUp");

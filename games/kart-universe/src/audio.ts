@@ -6,6 +6,9 @@ export interface KartAudio {
   boost(): void;
   wall(intensity: number): void;
   lap(): void;
+  /** Boîte ramassée, objet utilisé, impact subi. */
+  item(action: "pickup" | "use"): void;
+  hit(blocked: boolean): void;
   dispose(): void;
 }
 
@@ -91,6 +94,17 @@ export function createAudio(): KartAudio {
     lap() {
       tone(660, 0.14, 0.1, "triangle");
       setTimeout(() => tone(990, 0.22, 0.1, "triangle"), 120);
+    },
+    item(action) {
+      if (action === "pickup") [520, 780, 1040].forEach((f, i) => setTimeout(() => tone(f, 0.09, 0.06, "triangle"), i * 55));
+      else tone(330, 0.12, 0.08, "sawtooth");
+    },
+    hit(blocked) {
+      if (blocked) tone(1200, 0.25, 0.08, "sine");
+      else {
+        noise(0.45, 400, 0.8);
+        tone(160, 0.4, 0.1, "sawtooth");
+      }
     },
     dispose() {
       osc?.stop();

@@ -7,7 +7,8 @@ import { createGuestSdk } from "@nexus/game-sdk";
 import type { KartError, KartHandle, KartPerf, KartResult, KartState, TouchControls } from "@nexus/kart-universe";
 import { TRACKS, getTrack } from "@nexus/kart-universe/tracks";
 
-const NO_TOUCH: TouchControls = { left: false, right: false, gas: false, brake: false, drift: false };
+const NO_TOUCH: TouchControls = { left: false, right: false, gas: false, brake: false, drift: false, item: false };
+const ITEM_GLYPHS = { turbo: "⚡", mine: "✸", shield: "◈", drone: "➤" } as const;
 const bestKey = (track: string) => `nexus:kart:best:${track}`;
 
 function formatTime(ms: number): string {
@@ -201,6 +202,24 @@ export function KartPlayer() {
             </div>
           </div>
 
+          <div className="pointer-events-none absolute inset-x-0 top-16 flex justify-center sm:top-5">
+            <div
+              role="group"
+              aria-label="Objet"
+              className={`flex min-w-40 items-center gap-3 rounded-2xl px-4 py-2 backdrop-blur ${state.item?.ready ? "bg-void/80 ring-2 ring-cyan" : "bg-void/60"}`}
+            >
+              <span aria-hidden="true" className={`grid size-10 place-items-center rounded-xl bg-coal text-2xl ${state.item && !state.item.ready ? "animate-pulse motion-reduce:animate-none" : ""}`}>
+                {state.item ? (state.item.ready ? ITEM_GLYPHS[state.item.kind] : "?") : "·"}
+              </span>
+              <span className="text-sm leading-tight">
+                <span className="block font-semibold">{state.item ? (state.item.ready ? state.item.name : "Tirage…") : "Aucun objet"}</span>
+                <span className="block text-xs text-silver">
+                  {state.spinning ? "Tête-à-queue !" : state.shielded ? "Bouclier actif" : state.item?.ready ? (touchDevice ? "Bouton Objet" : "E pour utiliser") : "Passez dans une boîte"}
+                </span>
+              </span>
+            </div>
+          </div>
+
           {state.countdown > 0 && (
             <p aria-hidden="true" className="font-display pointer-events-none absolute inset-x-0 top-1/3 text-center text-8xl drop-shadow-[0_4px_24px_rgba(0,0,0,0.6)]">
               {state.countdown}
@@ -254,8 +273,9 @@ export function KartPlayer() {
           <div className="grid grid-flow-col grid-rows-2 items-end gap-2">
             {(
               [
+                ["item", "Objet", "size-14 text-sm"],
                 ["drift", "Drift", "size-14 text-sm"],
-                ["brake", "Frein", "size-14 text-sm"],
+                ["brake", "Frein", "row-span-2 size-14 self-center text-sm"],
                 ["gas", "Gaz", "row-span-2 size-20 self-center text-lg font-semibold sm:size-24"],
               ] as const
             ).map(([key, label, size]) => (
@@ -351,11 +371,16 @@ export function KartPlayer() {
         <div id={helpId} className="mt-5 space-y-2 text-sm text-silver">
           <p>
             <strong className="text-ivory">Clavier</strong> : ↑ ou W pour accélérer, ↓ ou S pour freiner et reculer, ← → ou A D pour tourner. Maintenez Espace en
-            tournant pour drifter : plus le drift dure, plus le mini-turbo est puissant au relâchement.
+            tournant pour drifter : plus le drift dure, plus le mini-turbo est puissant au relâchement. E, X ou Entrée pour utiliser l&apos;objet.
           </p>
           <p>
             <strong className="text-ivory">Manette</strong> : stick gauche pour tourner, gâchette droite ou A pour accélérer, gâchette gauche ou B pour freiner, RB
-            pour drifter.
+            pour drifter, LB ou Y pour l&apos;objet.
+          </p>
+          <p>
+            <strong className="text-ivory">Objets</strong> : passez dans une boîte holographique pour en tirer un. Propulseur ionique : turbo. Mine gravitique :
+            posée derrière vous, elle fait partir en tête-à-queue. Bouclier plasma : arrête une attaque pendant 6 secondes. Drone traqueur : poursuit le kart
+            devant vous.
           </p>
           <p>
             <strong className="text-ivory">Tactile</strong> : boutons à l&apos;écran. Les tapis fléchés donnent un turbo ; l&apos;herbe ralentit.
