@@ -54,6 +54,7 @@ Licences acceptées : CC0 1.0 (domaine public) et CC BY 4.0 (attribution obligat
 | Conus (Single Model From Asset Pack) | kart-universe | props | Sketchfab | https://sketchfab.com/3d-models/conus-single-model-from-asset-pack-701015e94ebd4717aba364343262f8c9 | CC BY 4.0 | Cherk | glb | 79 Ko | TESTED | GLB meshopt, textures WebP 512 px | Plots de signalisation des circuits |
 | Safety Rail (Single Model From Asset Pack) | kart-universe | props | Sketchfab | https://sketchfab.com/3d-models/safety-rail-single-model-from-asset-pack-dd72781688734324ae9b1829fbaacb3f | CC BY 4.0 | Cherk | glb | 44 Ko | TESTED | GLB meshopt, textures WebP 512 px | Rails de sécurité le long des stands |
 | Fence (Single Model From Asset Pack) | kart-universe | props | Sketchfab | https://sketchfab.com/3d-models/fence-single-model-from-asset-pack-a422bc0e68dc4ed4b464f04cca0529a2 | CC BY 4.0 | Cherk | glb | 154 Ko | TESTED | GLB meshopt, textures WebP 512 px | Grillages derrière les tribunes |
+| Medieval Hexagon Pack 1.0 | hub | props | KayKit (GitHub officiel) | https://kaylousberg.itch.io/kaykit-medieval-hexagon | CC0 1.0 | Kay Lousberg | glb | 254 Ko | TESTED | GLB unique meshopt (12 modèles), texture WebP 512 px | Île flottante et château au-dessus de la Cité des portails |
 
 ## Éléments générés par le code (pas des substituts)
 

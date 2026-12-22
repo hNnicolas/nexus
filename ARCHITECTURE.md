@@ -119,3 +119,10 @@ prisma/schema.prisma     users, sessions, runs
 - `assets/CANDIDATS.md` liste les sources vérifiées pas encore intégrées. Neon City a un bloom sur desktop, coupé si le framerate tombe ; ses lampadaires sont instanciés et leurs globes alimentent le bloom.
 - `textureSize` dans `sources.json` réduit les textures d'un modèle qui dépasse son budget de poids (cocotier : 384 px).
 
+## Cité des portails (hub)
+
+- Scène Three.js chargée à la demande (`components/hub/hub-scene.ts`), même interface qu'avant : la liste accessible des portails reste la source de vérité, la vue 3D la reflète (survol, focus clavier, clic).
+- Composition : plateforme centrale à étages et anneaux lumineux, globe holographique (shader fresnel et grille) contenant une île et ses cristaux, faisceau vers une île flottante au château (KayKit Medieval Hexagon, CC0, 254 Ko) qui reste toujours derrière la cité, cascade animée.
+- Cinq plateformes aux couleurs des jeux, reliées au centre par des passerelles à flux lumineux ; chacune porte son portail et un écran holographique dessiné en canvas (quartier, titre, description, statut).
+- Décor : ciel de nuit en shader (nébuleuse, étoiles), planète à anneau, cubes holographiques en orbite (instanciés), îlots flottants, vaisseaux, forêt et lanternes en contrebas, skyline éclairée.
+- Bloom sur les appareils puissants uniquement ; sur mobile, forêt, cubes, îlots et skyline sont allégés et la lumière ambiante relevée. Mouvement réduit : rendu figé, comme avant.

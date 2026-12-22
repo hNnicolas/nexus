@@ -30,7 +30,7 @@ export default function CreditsPage() {
         {games.map((game) => (
           <section key={game} aria-labelledby={`credits-${game}`} className="mt-12">
             <h2 id={`credits-${game}`} className="font-display text-3xl">
-              {getGame(game)?.title ?? game}
+              {getGame(game)?.title ?? (game === "hub" ? "La cité flottante (hub)" : game)}
             </h2>
             <ul className="mt-5 divide-y divide-slate/60 border-y border-slate/60">
               {credits
