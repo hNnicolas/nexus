@@ -517,5 +517,82 @@
     "source": "KayKit (GitHub officiel)",
     "game": "hub",
     "use": "Île flottante et château au-dessus de la Cité des portails"
+  },
+  {
+    "name": "Knight",
+    "authors": [
+      "Kay Lousberg"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://kaylousberg.itch.io/kaykit-adventurers",
+    "source": "KayKit (GitHub officiel)",
+    "game": "hub",
+    "use": "Personnages sur les plateformes de la Cité des portails"
+  },
+  {
+    "name": "Barbarian",
+    "authors": [
+      "Kay Lousberg"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://kaylousberg.itch.io/kaykit-adventurers",
+    "source": "KayKit (GitHub officiel)",
+    "game": "hub",
+    "use": "Personnages sur les plateformes de la Cité des portails"
+  },
+  {
+    "name": "Mage",
+    "authors": [
+      "Kay Lousberg"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://kaylousberg.itch.io/kaykit-adventurers",
+    "source": "KayKit (GitHub officiel)",
+    "game": "hub",
+    "use": "Personnages sur les plateformes de la Cité des portails"
+  },
+  {
+    "name": "Rogue",
+    "authors": [
+      "Kay Lousberg"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://kaylousberg.itch.io/kaykit-adventurers",
+    "source": "KayKit (GitHub officiel)",
+    "game": "hub",
+    "use": "Personnages sur les plateformes de la Cité des portails"
+  },
+  {
+    "name": "Rogue Hooded",
+    "authors": [
+      "Kay Lousberg"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://kaylousberg.itch.io/kaykit-adventurers",
+    "source": "KayKit (GitHub officiel)",
+    "game": "hub",
+    "use": "Personnages sur les plateformes de la Cité des portails"
+  },
+  {
+    "name": "Skeleton Warrior",
+    "authors": [
+      "Kay Lousberg"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://kaylousberg.itch.io/kaykit-skeletons",
+    "source": "KayKit (GitHub officiel)",
+    "game": "hub",
+    "use": "Personnages sur les plateformes de la Cité des portails"
+  },
+  {
+    "name": "Skeleton Mage",
+    "authors": [
+      "Kay Lousberg"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://kaylousberg.itch.io/kaykit-skeletons",
+    "source": "KayKit (GitHub officiel)",
+    "game": "hub",
+    "use": "Personnages sur les plateformes de la Cité des portails"
   }
 ]

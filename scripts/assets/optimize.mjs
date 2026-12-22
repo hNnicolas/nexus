@@ -52,8 +52,19 @@ async function restoreAlpha(doc, alphaPath) {
 }
 
 async function optimizeModel(asset, src, out) {
-  const glb = join(src, `${asset.id}.glb`);
+  // Fichier d'origine pour un modèle GitHub (`files`), nommé d'après l'identifiant sinon.
+  const glb = join(src, asset.files?.[0] ?? `${asset.id}.glb`);
   const doc = await io.read((await exists(glb)) ? glb : join(src, `${asset.id}.gltf`));
+  // Personnages animés : on ne garde que les animations jouées en jeu.
+  if (asset.keepAnimations)
+    for (const anim of doc.getRoot().listAnimations()) {
+      if (asset.keepAnimations.includes(anim.getName())) continue;
+      // Canaux et échantillonneurs d'abord : sinon leurs données restent référencées et échappent au prune.
+      for (const channel of anim.listChannels()) channel.dispose();
+      // Les données de temps sont souvent partagées entre animations : prune ne retire que celles devenues orphelines.
+      for (const sampler of anim.listSamplers()) sampler.dispose();
+      anim.dispose();
+    }
   const foliage = await restoreAlpha(doc, join(src, `${asset.id}_alpha.jpg`));
   const before = triangleCount(doc);
   // Les feuillages sont des cartes à découpe alpha : les simplifier détruit UV et silhouettes.

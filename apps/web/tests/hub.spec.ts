@@ -8,6 +8,7 @@ test("hub renders the 3D city and lists every portal @responsive", async ({ page
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const island = page.waitForResponse((r) => new URL(r.url()).pathname === "/assets/hub/props/kaykit_medieval_hexagon.glb" && r.ok());
+  const knight = page.waitForResponse((r) => new URL(r.url()).pathname === "/assets/hub/characters/kaykit_knight.glb" && r.ok());
   await page.goto("/hub");
   await expect(page.locator("h1")).toHaveText("La cité flottante");
   const portals = page.getByRole("region", { name: "Les portails" }).getByRole("link");
@@ -18,6 +19,7 @@ test("hub renders the 3D city and lists every portal @responsive", async ({ page
   await expect(stage(page)).toHaveAttribute("data-scene-state", "ready");
   await expect(stage(page).locator("canvas")).toBeVisible();
   await island;
+  await knight;
   const bodyWidth = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(bodyWidth).toBeLessThanOrEqual(page.viewportSize()!.width);
   expect(errors).toEqual([]);
