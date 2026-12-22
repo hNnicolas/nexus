@@ -38,6 +38,10 @@
     {"id": "lost_astronaut", "source": "sketchfab", "uid": "cbc3b79b90a54f76be0fe1324505183c", "kind": "model", "game": "kart-universe", "category": "characters", "use": "Pilote Nova"},
     {"id": "low_poly_robot", "source": "sketchfab", "uid": "19ccf1fa9c5f47ba8e7a1703a7c0d7ae", "kind": "model", "game": "kart-universe", "category": "characters", "use": "Pilote Rivet"},
     {"id": "scifi_pilot", "source": "sketchfab", "uid": "09f2ef270158451f9f3427c54df84d5c", "kind": "model", "game": "kart-universe", "category": "characters", "use": "Pilote Zéphyr", "pose": true},
-    {"id": "low_poly_character", "source": "sketchfab", "uid": "f035eaae3f544ef18cdf66785ff25734", "kind": "model", "game": "kart-universe", "category": "characters", "use": "Pilote Kiwi"}
+    {"id": "low_poly_character", "source": "sketchfab", "uid": "f035eaae3f544ef18cdf66785ff25734", "kind": "model", "game": "kart-universe", "category": "characters", "use": "Pilote Kiwi"},
+    {"id": "scifi_drone", "source": "sketchfab", "uid": "b984dfc599e74a088194a2a749236e9b", "kind": "model", "game": "kart-universe", "category": "items", "use": "Drone traqueur"},
+    {"id": "thorned_mine", "source": "sketchfab", "uid": "5d5c6e83f8da422b934d07201d22a50c", "kind": "model", "game": "kart-universe", "category": "items", "use": "Mine gravitique"},
+    {"id": "scifi_gate", "source": "sketchfab", "uid": "55ad2b304153453db562e493c04f798f", "kind": "model", "game": "kart-universe", "category": "props", "use": "Hangars des stands près du départ"},
+    {"id": "quad_drone", "source": "sketchfab", "uid": "1898e02633f94722b9ee91e0c208ad3c", "kind": "model", "game": "kart-universe", "category": "props", "use": "Drones caméra au-dessus de la piste"}
   ]
 }

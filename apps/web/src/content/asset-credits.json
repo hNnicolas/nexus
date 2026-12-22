@@ -418,5 +418,49 @@
     "source": "Sketchfab",
     "game": "kart-universe",
     "use": "Pilote Kiwi"
+  },
+  {
+    "name": "Sci-fi low poly drone",
+    "authors": [
+      "f3nix"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/sci-fi-low-poly-drone-b984dfc599e74a088194a2a749236e9b",
+    "source": "Sketchfab",
+    "game": "kart-universe",
+    "use": "Drone traqueur"
+  },
+  {
+    "name": "Thorned Mine",
+    "authors": [
+      "Trockk"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/thorned-mine-5d5c6e83f8da422b934d07201d22a50c",
+    "source": "Sketchfab",
+    "game": "kart-universe",
+    "use": "Mine gravitique"
+  },
+  {
+    "name": "Sci-Fi Gate",
+    "authors": [
+      "Stan"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/sci-fi-gate-55ad2b304153453db562e493c04f798f",
+    "source": "Sketchfab",
+    "game": "kart-universe",
+    "use": "Hangars des stands près du départ"
+  },
+  {
+    "name": "Drone Low Poly",
+    "authors": [
+      "Batuhan13"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/drone-low-poly-1898e02633f94722b9ee91e0c208ad3c",
+    "source": "Sketchfab",
+    "game": "kart-universe",
+    "use": "Drones caméra au-dessus de la piste"
   }
 ]

@@ -46,6 +46,10 @@ Licences acceptées : CC0 1.0 (domaine public) et CC BY 4.0 (attribution obligat
 | Low-poly Robot | kart-universe | characters | Sketchfab | https://sketchfab.com/3d-models/low-poly-robot-19ccf1fa9c5f47ba8e7a1703a7c0d7ae | CC BY 4.0 | Daniel Darko | glb | 38 Ko | TESTED | GLB meshopt, textures WebP 512 px | Pilote Rivet |
 | Low-poly Sci-fi Pilot (Animated) | kart-universe | characters | Sketchfab | https://sketchfab.com/3d-models/low-poly-sci-fi-pilot-animated-09f2ef270158451f9f3427c54df84d5c | CC BY 4.0 | Jungle Jim | glb | 124 Ko | TESTED | GLB meshopt, textures WebP 512 px | Pilote Zéphyr |
 | Low Poly Character | kart-universe | characters | Sketchfab | https://sketchfab.com/3d-models/low-poly-character-f035eaae3f544ef18cdf66785ff25734 | CC BY 4.0 | W3DGEx | glb | 28 Ko | TESTED | GLB meshopt, textures WebP 512 px | Pilote Kiwi |
+| Sci-fi low poly drone | kart-universe | items | Sketchfab | https://sketchfab.com/3d-models/sci-fi-low-poly-drone-b984dfc599e74a088194a2a749236e9b | CC BY 4.0 | f3nix | glb | 23 Ko | TESTED | GLB meshopt, textures WebP 512 px | Drone traqueur |
+| Thorned Mine | kart-universe | items | Sketchfab | https://sketchfab.com/3d-models/thorned-mine-5d5c6e83f8da422b934d07201d22a50c | CC BY 4.0 | Trockk | glb | 18 Ko | TESTED | GLB meshopt, textures WebP 512 px | Mine gravitique |
+| Sci-Fi Gate | kart-universe | props | Sketchfab | https://sketchfab.com/3d-models/sci-fi-gate-55ad2b304153453db562e493c04f798f | CC BY 4.0 | Stan | glb | 113 Ko | TESTED | GLB meshopt, textures WebP 512 px | Hangars des stands près du départ |
+| Drone Low Poly | kart-universe | props | Sketchfab | https://sketchfab.com/3d-models/drone-low-poly-1898e02633f94722b9ee91e0c208ad3c | CC BY 4.0 | Batuhan13 | glb | 71 Ko | TESTED | GLB meshopt, textures WebP 512 px | Drones caméra au-dessus de la piste |
 
 ## Éléments générés par le code (pas des substituts)
 
