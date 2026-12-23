@@ -3,12 +3,12 @@ import { readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { exists, loadSources, outputDir } from "./lib.mjs";
 
-const BUDGET_KB = { model: 500, texture: 1200, hdri: 1500, bundle: 900, animations: 900 };
+const BUDGET_KB = { model: 500, texture: 1200, hdri: 1500, bundle: 900, animations: 900, sprites: 300 };
 let failed = false;
 for (const a of await loadSources()) {
   const dir = outputDir(a);
   // Fichier exact pour un modèle ; préfixe « id_ » pour les cartes d'une texture (diff, nor, rough).
-  const own = (f) => f === `${a.id}.glb` || f === `${a.id}.hdr` || (a.kind === "texture" && f.startsWith(`${a.id}_`));
+  const own = (f) => f === `${a.id}.glb` || f === `${a.id}.hdr` || f === `${a.id}.webp` || (a.kind === "texture" && f.startsWith(`${a.id}_`));
   const files = (await exists(dir)) ? (await readdir(dir)).filter(own) : [];
   if (!files.length) {
     console.error(`✗ ${a.id} : manquant (lancer pnpm assets:fetch && pnpm assets:optimize)`);

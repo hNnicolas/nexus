@@ -60,7 +60,7 @@ function FighterPicker({ name, legend, value, onChange, random }: { name: string
 
 function Bar({ label, value, max, valuetext, color, flip }: { label: string; value: number; max: number; valuetext: string; color: string; flip?: boolean }) {
   return (
-    <div role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={max} aria-valuenow={value} aria-valuetext={valuetext} className="h-2.5 overflow-hidden rounded-full bg-ivory/15 roomy:h-4">
+    <div role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={max} aria-valuenow={value} aria-valuetext={valuetext} className="h-2.5 flex-1 overflow-hidden rounded-full bg-ivory/15 roomy:h-4">
       <div className={`h-full transition-[width] duration-150 ${flip ? "ml-auto" : ""}`} style={{ width: `${(value / max) * 100}%`, background: color }} />
     </div>
   );
@@ -307,7 +307,7 @@ export function DuelPlayer() {
                 </span>
               </p>
               <Bar label={`Santé de ${f.name}`} value={f.hp} max={f.max} valuetext={`${f.hp} sur ${f.max}`} color={f.hp / f.max < 0.3 ? "#ff6b6b" : "#9ff0b0"} flip={!!i} />
-              <div className="mt-1 w-2/3 roomy:w-1/2" style={i ? { marginLeft: "auto" } : undefined}>
+              <div className={`mt-1 flex w-2/3 items-center gap-1 roomy:w-1/2 ${i ? "ml-auto flex-row-reverse" : ""}`}>
                 <Bar
                   label={`Furie de ${f.name}`}
                   value={f.meter}
@@ -316,8 +316,12 @@ export function DuelPlayer() {
                   color="#ffb46b"
                   flip={!!i}
                 />
+                {f.meter >= METER_MAX && (
+                  <span aria-hidden="true" className="text-sm leading-none text-[#ffb46b] motion-safe:animate-pulse">
+                    ⚡
+                  </span>
+                )}
               </div>
-              {f.meter >= METER_MAX && <p className="text-xs font-semibold text-[#ffb46b]">Furie prête !</p>}
             </section>
           ))}
           <div className="col-start-2 row-start-1 flex flex-col items-center gap-1">
@@ -347,7 +351,7 @@ export function DuelPlayer() {
       )}
       {state?.combo && (
         <p aria-hidden="true" className={`pointer-events-none absolute top-24 font-display text-xl text-[#ffd166] roomy:top-44 roomy:text-2xl ${state.combo.who === 0 ? "left-5" : "right-5"}`}>
-          {state.combo.hits} coups !
+          ×{state.combo.hits}
         </p>
       )}
       <p className="sr-only" role="status" aria-live="polite">

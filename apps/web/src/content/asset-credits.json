@@ -1166,5 +1166,27 @@
     "source": "Sketchfab",
     "game": "lantern-duel",
     "use": "Hana, la coach de l'aube"
+  },
+  {
+    "name": "Particle Pack",
+    "authors": [
+      "Kenney"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://kenney.nl/assets/particle-pack",
+    "source": "Kenney (miroir GitHub Calinou/kenney-particle-pack)",
+    "game": "lantern-duel",
+    "use": "Boules de feu, étincelles et traînées de Lantern Duel"
+  },
+  {
+    "name": "Hado Knot",
+    "authors": [
+      "rockes"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/hado-knot-ffc53f3c2b90479db883b4dbb0395d84",
+    "source": "Sketchfab",
+    "game": "lantern-duel",
+    "use": "Cœur tournoyant des boules d'énergie de Lantern Duel"
   }
 ]
