@@ -1133,5 +1133,38 @@
     "source": "Sketchfab",
     "game": "lantern-duel",
     "use": "Yuna, la frappeuse néon"
+  },
+  {
+    "name": "Valeria Stormblade - Low-Poly Female Warrior",
+    "authors": [
+      "Limitpixel"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/valeria-stormblade-low-poly-female-warrior-55c2a18bc2b94ba69a1bb8e6fdbbed46",
+    "source": "Sketchfab",
+    "game": "lantern-duel",
+    "use": "Runa, la guerrière des steppes"
+  },
+  {
+    "name": "SWIPE",
+    "authors": [
+      "SomeDude"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/swipe-799ce3c4507241d2845fb243ea429361",
+    "source": "Sketchfab",
+    "game": "lantern-duel",
+    "use": "Mika, la scie rose"
+  },
+  {
+    "name": "Anime Fitness Girl with Glasses",
+    "authors": [
+      "McKaneCL"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/anime-fitness-girl-with-glasses-8d6e5fd76a494f63b07193c5f83546eb",
+    "source": "Sketchfab",
+    "game": "lantern-duel",
+    "use": "Hana, la coach de l'aube"
   }
 ]

@@ -79,11 +79,33 @@ describe("retargetToMixamo", () => {
 });
 
 describe("mixamoName", () => {
-  it("reconnaît les os Mixamo et Biped, préfixes et suffixes d'export compris", () => {
+  it("reconnaît les os Mixamo, Biped et VRoid, préfixes et suffixes d'export compris", () => {
     expect(mixamoName("mixamorigLeftForeArm_10")).toBe("LeftForeArm");
     expect(mixamoName("mixamorig:Hips_01")).toBe("Hips");
     expect(mixamoName("Bip001_L_Forearm_08")).toBe("LeftForeArm");
     expect(mixamoName("Bip001 Pelvis_02")).toBe("Hips");
     expect(mixamoName("Bip001_R_Toe0_65")).toBe("RightToeBase");
+    expect(mixamoName("J_Bip_L_LowerArm_73")).toBe("LeftForeArm");
+    expect(mixamoName("J_Bip_C_UpperChest_99")).toBe("Spine2");
+    expect(mixamoName("l_shoulder_030")).toBe("LeftArm");
+    expect(mixamoName("spine_3_07")).toBe("Spine2");
+  });
+});
+
+describe("retargetToMixamo, modèle tourné vers l'arrière", () => {
+  it("ne retourne pas les os quand la cible regarde vers -Z au repos", () => {
+    const src = source();
+    const tgt = target();
+    tgt.rotation.y = Math.PI;
+    const [out] = retargetToMixamo([new THREE.AnimationClip("Rest", 1, [new THREE.QuaternionKeyframeTrack("calf_l.quaternion", [0, 1], [0, 0, 0, 1, 0, 0, 0, 1])])], src, tgt);
+    const mixer = new THREE.AnimationMixer(tgt);
+    mixer.clipAction(out!).play();
+    mixer.setTime(0.5);
+    tgt.updateMatrixWorld(true);
+    const leg = dir(tgt.getObjectByName("mixamorigLeftLeg_11")!, tgt.getObjectByName("mixamorigLeftFoot_12")!);
+    expect(leg.y).toBeCloseTo(-1, 3);
+    // Le personnage se tourne comme le mannequin : sa hanche gauche passe du côté +x.
+    const hip = dir(tgt.getObjectByName("mixamorigHips_01")!, tgt.getObjectByName("mixamorigLeftUpLeg_10")!);
+    expect(hip.x).toBeCloseTo(1, 3);
   });
 });
