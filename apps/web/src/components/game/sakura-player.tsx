@@ -3,11 +3,13 @@
 import Link from "next/link";
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from "react";
 import { createGuestSdk } from "@nexus/game-sdk";
-import { CHARACTER_NAMES, ENERGY_MAX, GOALS, QUESTS, newProgress, parseSave, type ExploreHandle, type ExploreState, type Progress } from "@nexus/kawaii-town";
+import { CHARACTER_NAMES, ENERGY_MAX, GOALS, QUESTS, newProgress, parseSave, type ExploreHandle, type ExploreState, type FishingGauge as Gauge, type Progress } from "@nexus/kawaii-town";
+import { FishingGauge } from "./fishing-gauge";
 import { DebugPanel, InventoryContent, MenuContent, Panel, QuestContent, ShopContent, yen } from "./sakura-panels";
 
 const SAVE_KEY = "nexus:sakura:save";
 const MATSURI_BEST_KEY = "nexus:kawaii:best";
+const ASSIST_KEY = "nexus:sakura:fishing-assist";
 const STICK_RADIUS = 48;
 
 const coarse = (cb: () => void) => {
@@ -35,6 +37,11 @@ export function SakuraPlayer() {
   const [debug, setDebug] = useState(false);
   const [line, setLine] = useState(0);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [assist, setAssist] = useState(() => typeof window !== "undefined" && localStorage.getItem(ASSIST_KEY) === "1");
+  const gaugeRef = useRef<((g: Gauge | null) => void) | null>(null);
+  const bindGauge = useCallback((fn: ((g: Gauge | null) => void) | null) => {
+    gaugeRef.current = fn;
+  }, []);
   const helpId = useId();
   const touchDevice = useSyncExternalStore(
     coarse,
@@ -60,6 +67,7 @@ export function SakuraPlayer() {
           matsuriStars: GOALS.filter((g) => best >= g).length,
           minimap: minimapRef.current,
           onState: (s) => !disposed && setState(s),
+          onGauge: (g) => gaugeRef.current?.(g),
           onError: (e) => !disposed && setError(e),
           onSave: (p) => {
             try {
@@ -69,6 +77,7 @@ export function SakuraPlayer() {
             }
           },
         });
+        handleRef.current?.setFishingAssist(localStorage.getItem(ASSIST_KEY) === "1");
       })
       .catch((err: unknown) => {
         console.error(err);
@@ -83,6 +92,15 @@ export function SakuraPlayer() {
 
   useEffect(() => handleRef.current?.setMuted(muted), [muted]);
   useEffect(() => handleRef.current?.setDebug(debug), [debug]);
+  const toggleAssist = (on: boolean) => {
+    setAssist(on);
+    handleRef.current?.setFishingAssist(on);
+    try {
+      localStorage.setItem(ASSIST_KEY, on ? "1" : "0");
+    } catch {
+      // Préférence non retenue si le stockage est indisponible.
+    }
+  };
 
   const phase = state?.phase ?? "loading";
   const dialogue = state?.dialogue ?? null;
@@ -310,6 +328,51 @@ export function SakuraPlayer() {
             </button>
           )}
 
+          {state.fishing && !state.mapView && (
+            <div className="absolute top-1/2 right-3 flex -translate-y-1/2 flex-col items-end gap-2 sm:right-5">
+              {state.fishing === "reel" ? (
+                <FishingGauge bind={bindGauge} />
+              ) : (
+                <p className="max-w-52 rounded-2xl bg-void/80 px-4 py-3 text-sm backdrop-blur">
+                  {state.fishing === "bite" ? (
+                    <strong>Ça mord ! Appuyez sur E.</strong>
+                  ) : (
+                    "Ligne lancée… attendez que le flotteur plonge, puis appuyez sur E. Trop tôt, le poisson s'enfuit."
+                  )}
+                </p>
+              )}
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  aria-keyshortcuts="E"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                    handleRef.current?.reel(true);
+                  }}
+                  onPointerUp={() => handleRef.current?.reel(false)}
+                  onPointerCancel={() => handleRef.current?.reel(false)}
+                  onKeyDown={(e) => {
+                    if ((e.key === " " || e.key === "Enter") && !e.repeat) handleRef.current?.reel(true);
+                  }}
+                  onKeyUp={(e) => {
+                    if (e.key === " " || e.key === "Enter") handleRef.current?.reel(false);
+                  }}
+                  className="touch-none rounded-full bg-ivory px-4 py-2.5 text-sm font-semibold text-[#2b1a2a] shadow-lg"
+                >
+                  {state.fishing === "reel" ? "Mouliner (maintenir)" : "Ferrer"}
+                </button>
+                <button type="button" onClick={() => {
+                    handleRef.current?.stopFishing();
+                    hostRef.current?.focus();
+                  }} className="rounded-full bg-void/70 px-4 py-2.5 text-sm font-semibold backdrop-blur">
+                  Ranger la canne
+                </button>
+              </div>
+            </div>
+          )}
+
           {state.mapView && (
             <section aria-label="Légende de la carte" className="absolute inset-x-3 bottom-4 mx-auto max-w-xl rounded-2xl bg-void/80 p-4 text-sm backdrop-blur">
               <p className="font-semibold">Carte de Sakura Village</p>
@@ -519,6 +582,8 @@ export function SakuraPlayer() {
               onDebug={setDebug}
               onCharacter={(i) => handleRef.current?.setCharacter(i)}
               onQuality={(q) => handleRef.current?.setQuality(q)}
+              assist={assist}
+              onAssist={toggleAssist}
             >
               <button type="button" className="btn-primary" data-autofocus onClick={closePanels}>
                 Reprendre

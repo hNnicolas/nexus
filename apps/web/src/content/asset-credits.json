@@ -761,6 +761,17 @@
     "use": "Fleuriste"
   },
   {
+    "name": "Nature Kit 2.1",
+    "authors": [
+      "Kenney"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://kenney.nl/assets/nature-kit",
+    "source": "Kenney (miroir GitHub)",
+    "game": "kawaii-town",
+    "use": "Potager de Sakura World : terre, pousses, navets, carottes, potirons, clôture ; bambous"
+  },
+  {
     "name": "Mini Characters 1.0",
     "authors": [
       "Kenney"

@@ -58,6 +58,8 @@ const CATEGORIES: { id: ItemCategory | "tout"; label: string }[] = [
   { id: "tout", label: "Tout" },
   { id: "collecte", label: "Collecte" },
   { id: "nourriture", label: "Nourriture" },
+  { id: "potager", label: "Potager" },
+  { id: "pêche", label: "Pêche" },
   { id: "quête", label: "Quête" },
   { id: "rare", label: "Rare" },
 ];
@@ -116,9 +118,9 @@ export function InventoryContent({ state, onUse, onDrop }: { state: ExploreState
           </p>
           <p className="mt-1 text-sm">{def.description}</p>
           <div className="mt-3 flex gap-2">
-            {(def.energy || def.boost) && (
+            {(def.energy || def.boost || sel.startsWith("seed")) && (
               <button type="button" className="btn-primary" onClick={() => onUse(sel)}>
-                {def.boost ? "Boire" : "Manger"}
+                {sel.startsWith("seed") ? "Planter" : def.boost ? "Boire" : "Manger"}
               </button>
             )}
             {def.category !== "quête" && (
@@ -243,6 +245,8 @@ export function MenuContent({
   onQuality,
   debug,
   onDebug,
+  assist,
+  onAssist,
   children,
 }: {
   state: ExploreState;
@@ -250,6 +254,8 @@ export function MenuContent({
   onQuality(q: Quality): void;
   debug: boolean;
   onDebug(on: boolean): void;
+  assist: boolean;
+  onAssist(on: boolean): void;
   children: ReactNode;
 }) {
   return (
@@ -281,12 +287,16 @@ export function MenuContent({
         </div>
       </fieldset>
       <label className="mt-5 flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={assist} onChange={(e) => onAssist(e.target.checked)} />
+        Pêche facile : zone plus large, poissons plus lents, touche plus longue
+      </label>
+      <label className="mt-3 flex items-center gap-2 text-sm">
         <input type="checkbox" checked={debug} onChange={(e) => onDebug(e.target.checked)} />
         Afficher le diagnostic (F3)
       </label>
       <div className="mt-5 space-y-2 text-sm text-silver">
         <p>
-          <strong className="text-ivory">Clavier</strong> : flèches, ZQSD ou WASD pour marcher, Maj pour courir, Espace pour sauter, E pour interagir, I pour le sac, J pour les missions,
+          <strong className="text-ivory">Clavier</strong> : flèches, ZQSD ou WASD pour marcher, Maj pour courir, Espace pour sauter, E pour interagir (et pour ferrer puis mouliner à la pêche), I pour le sac, J pour les missions,
           M pour la carte, U et O pour tourner la caméra, C pour la replacer derrière vous, Échap pour ce menu.
         </p>
         <p>

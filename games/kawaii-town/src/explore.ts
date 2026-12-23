@@ -8,10 +8,12 @@ import { createPetals } from "./scene/petals";
 import { createAudio, createStage, hasWebGL2, playClip, type Actor, type Quality, type SkyKey } from "./scene/stage";
 import { cellOf } from "./sim";
 import { createBody, speedOf, stepBody, type Body } from "./world/controller";
+import { CAST_SECONDS, fishInZone, startFishing, stepFishing, zoneSize, type Fishing, type FishingPhase } from "./world/fishing";
+import { CROPS, CROP_IDS, cropForSeed, growPlots, harvestPlot, plantPlot, plotStage, waterPlot, WATER_HOURS, type Plot } from "./world/garden";
 import { ITEMS, type ItemId } from "./world/items";
 import { NPCS, NPC_IDS, npcLines, scheduleSpot } from "./world/npcs";
 import { nearestWalkable } from "./world/pathfind";
-import { ENERGY_MAX, addItem, buy, buyCharacter, newProgress, sell, useItem, type Progress } from "./world/progress";
+import { ENERGY_MAX, addItem, buy, buyCharacter, newProgress, removeItem, sell, useItem, type Progress } from "./world/progress";
 import { QUESTS, QUEST_IDS, activeObjective, currentStep, questEvent, stepText, type NpcId, type QuestId, type QuestNotice } from "./world/quests";
 import { createWalker, stepWalker, walkTo, type Walker } from "./world/walker";
 
@@ -26,6 +28,13 @@ const AUTOSAVE_SECONDS = 30;
 const MOCHI_HOME = { x: 70, z: 10 };
 const FOX_HOME = { x: -12, z: 100 };
 const FOX_DEN = { x: -34, z: 112 };
+/** Étang du sanctuaire (même rectangle que dans city.ts) et potager au milieu du jardin de la vieille ville. */
+const POND = { x: 0, z: 76, hw: 15, hd: 6, y: 0.03 };
+const POND_SHORE = { x: 0, z: 68.5 };
+const FISH_RADIUS = 2.6;
+const GARDEN = { x: 64, z: 32 };
+const PLOT_SPOTS = [-2.4, 0, 2.4].flatMap((dx) => [-1.1, 1.1].map((dz) => ({ x: GARDEN.x + dx, z: GARDEN.z + dz })));
+const PLOT_RADIUS = 1.6;
 
 /** Ciel sur 24 heures : nuit, aube, matin, midi, heure dorée, coucher, crépuscule. */
 const SKY_24H: SkyKey[] = [
@@ -50,7 +59,23 @@ export const clockText = (hour: number) => {
 };
 
 export type ExplorePhase = "loading" | "ready" | "playing";
-export type Interaction = { kind: "npc"; npc: NpcId } | { kind: "cat" } | { kind: "fox" } | { kind: "dog" } | { kind: "vending" };
+export type Interaction =
+  | { kind: "npc"; npc: NpcId }
+  | { kind: "cat" }
+  | { kind: "fox" }
+  | { kind: "dog" }
+  | { kind: "vending" }
+  | { kind: "fish" }
+  | { kind: "plot"; index: number };
+
+/** Jauge de ferrage, mise à jour à chaque image pendant le combat avec le poisson. */
+export interface FishingGauge {
+  fish: number;
+  zone: number;
+  size: number;
+  progress: number;
+  inZone: boolean;
+}
 
 export interface ExploreDialogue {
   id: number;
@@ -94,6 +119,8 @@ export interface ExploreState {
   notices: { id: number; text: string; kind: QuestNotice["kind"] | "info" }[];
   stats: ExploreStats | null;
   quality: Quality;
+  /** Partie de pêche en cours. */
+  fishing: FishingPhase | null;
 }
 
 export interface ExploreOptions {
@@ -107,6 +134,7 @@ export interface ExploreOptions {
   onState(state: ExploreState): void;
   onError(error: "webgl" | "assets"): void;
   onSave(progress: Progress): void;
+  onGauge?(gauge: FishingGauge | null): void;
 }
 
 export interface ExploreHandle {
@@ -117,6 +145,11 @@ export interface ExploreHandle {
   setTouch(stick: { x: number; y: number }, run: boolean): void;
   setDebug(on: boolean): void;
   setQuality(q: Quality): void;
+  /** Pêche facile : zone plus large, poissons plus lents, touche plus longue. */
+  setFishingAssist(on: boolean): void;
+  /** Bouton tactile « Ferrer / Mouliner » : enfoncé ou relâché. */
+  reel(hold: boolean): void;
+  stopFishing(): void;
   jump(): void;
   interact(): void;
   closeDialogue(): void;
@@ -144,7 +177,13 @@ export function mountExplore(container: HTMLElement, opts: ExploreOptions): Expl
   let loaded = 0;
   const stage = createStage(container, {
     assetBase: opts.assetBase,
-    extra: ["characters/kawaii_cube_pets.glb", "items/kawaii_strawberry.glb", "../mini-golf-world/props/kenney_nature_kit.glb", "../mini-golf-world/props/painted_wooden_bench.glb"],
+    extra: [
+      "characters/kawaii_cube_pets.glb",
+      "items/kawaii_strawberry.glb",
+      "../mini-golf-world/props/kenney_nature_kit.glb",
+      "../mini-golf-world/props/painted_wooden_bench.glb",
+      "props/kawaii_garden_kit.glb",
+    ],
     wind: !opts.reducedMotion,
     onProgress: (v) => {
       loaded = v;
@@ -180,6 +219,18 @@ export function mountExplore(container: HTMLElement, opts: ExploreOptions): Expl
   let saveTimer = 0;
   let stats: ExploreStats | null = null;
   let exhaustedWarned = false;
+  let fishing: Fishing | null = null;
+  let fishingAssist = false;
+  let reelPressed = false;
+  let touchReel = false;
+  let bobber: THREE.Object3D | null = null;
+  let line: THREE.Line | null = null;
+  const bobberAt = new THREE.Vector3();
+  const castFrom = new THREE.Vector3();
+  const koi: { mesh: THREE.Object3D; rx: number; rz: number; speed: number; phase: number }[] = [];
+  const plotViews: { group: THREE.Group; dirt: THREE.MeshStandardMaterial | null; key: string }[] = [];
+  type Model = THREE.Object3D | undefined;
+  let garden: { sprout: Model; leaves: Model; crops: Record<string, Model> } | null = null;
 
   // Entrées clavier : déplacement, course, saut, interaction, caméra (U / O pour tourner, C pour recentrer).
   const keys = new Set<string>();
@@ -190,6 +241,11 @@ export function mountExplore(container: HTMLElement, opts: ExploreOptions): Expl
     if (e.repeat) return;
     keys.add(k);
     if (phase !== "playing" || dialogue) return;
+    if (fishing) {
+      if (k === "e") reelPressed = true;
+      else if (["arrowup", "arrowdown", "arrowleft", "arrowright", "w", "a", "s", "d", "z", "q", " "].includes(k)) stopFishing("Vous rangez la canne.");
+      return;
+    }
     if (k === " ") jumpQueued = true;
     else if (k === "e") interact();
     else if (k === "c" && body) orbit.recenter(body.heading);
@@ -231,6 +287,8 @@ export function mountExplore(container: HTMLElement, opts: ExploreOptions): Expl
       if (step.kind === "talk" || step.kind === "give" || step.kind === "bring") {
         if (step.kind === "bring" && !p.catFollows && cat) return cat.walker;
         if (step.kind === "give" && (p.inventory[step.item] ?? 0) < step.count) {
+          if (CROP_IDS.some((c) => CROPS[c].item === step.item)) return GARDEN;
+          if (ITEMS[step.item].category === "pêche") return POND_SHORE;
           const near = nearestPickup(step.item);
           if (near) return near;
         }
@@ -269,11 +327,95 @@ export function mountExplore(container: HTMLElement, opts: ExploreOptions): Expl
     if (fox && near(fox.walker, 3.2) && !foxGuiding) return { what: { kind: "fox" }, label: "Approcher le renard" };
     if (dog && near(dog.walker)) return { what: { kind: "dog" }, label: "Caresser le chien" };
     if (stage.city?.vending.some((v) => near(v, 2))) return { what: { kind: "vending" }, label: `Acheter une ramune (${ITEMS.ramune.price} ¥)` };
+    const plot = nearestPlot(body);
+    if (plot >= 0) return { what: { kind: "plot", index: plot }, label: plotLabel(p.plots[plot]!) };
+    if (!fishing && pondDistance(body) < FISH_RADIUS) return { what: { kind: "fish" }, label: (p.inventory.rod ?? 0) > 0 ? "Pêcher dans l'étang" : "Étang aux carpes : il faut une canne à pêche" };
     return null;
   };
 
+  const nearestPlot = (o: { x: number; z: number }, radius = PLOT_RADIUS, free = false) => {
+    let best = -1;
+    let bd = radius;
+    PLOT_SPOTS.forEach((s, i) => {
+      const d = Math.hypot(s.x - o.x, s.z - o.z);
+      if (d < bd && (!free || !p.plots[i]!.crop)) [best, bd] = [i, d];
+    });
+    return best;
+  };
+  const pondDistance = (o: { x: number; z: number }) => Math.hypot(Math.max(0, Math.abs(o.x - POND.x) - POND.hw), Math.max(0, Math.abs(o.z - POND.z) - POND.hd));
+  const firstSeed = () => CROP_IDS.find((c) => (p.inventory[CROPS[c].seed] ?? 0) > 0) ?? null;
+  const cropName = (plot: Plot) => (plot.crop ? ITEMS[CROPS[plot.crop].item].name.toLowerCase() : "");
+  const plotLabel = (plot: Plot) => {
+    const stage = plotStage(plot);
+    if (stage === "empty") {
+      const seed = firstSeed();
+      return seed ? `Planter : ${ITEMS[CROPS[seed].seed].name.toLowerCase()}` : "Parcelle libre : des graines s'achètent chez Momo";
+    }
+    if (stage === "ripe") return `Récolter : ${cropName(plot)}`;
+    const pct = Math.floor((plot.growth / CROPS[plot.crop!].hours) * 100);
+    return plot.water > WATER_HOURS / 2 ? `${ITEMS[CROPS[plot.crop!].item].name} : ${pct} %, terre humide` : `Arroser : ${cropName(plot)} (${pct} %)`;
+  };
+
+  const plant = (index: number, crop: (typeof CROP_IDS)[number]) => {
+    const plot = p.plots[index]!;
+    if (!removeItem(p, CROPS[crop].seed)) return;
+    plantPlot(plot, crop);
+    audio.pickup();
+    notify(`${ITEMS[CROPS[crop].seed].name} plantées. N'oubliez pas d'arroser !`);
+    persist();
+  };
+
+  const tendPlot = (index: number) => {
+    const plot = p.plots[index]!;
+    const stage = plotStage(plot);
+    if (stage === "empty") {
+      const seed = firstSeed();
+      if (seed) plant(index, seed);
+      else notify("Il vous faut des graines : Momo en vend sur la place de la gare.");
+    } else if (stage === "ripe") {
+      const got = harvestPlot(plot)!;
+      const n = addItem(p, got.item, got.count);
+      audio.deliver();
+      notify(`${ITEMS[got.item].icon} Récolte : ${n} × ${ITEMS[got.item].name.toLowerCase()} !`);
+      applyQuest({ type: "inventory" });
+      persist();
+    } else if (waterPlot(plot)) {
+      audio.splash();
+      notify(`Vous arrosez ${cropName(plot) === "potiron" ? "le" : "les"} ${cropName(plot)}${cropName(plot) === "potiron" ? "" : "s"}.`);
+    } else notify(plotLabel(plot) + ".");
+  };
+
+  const castLine = () => {
+    if (!body) return;
+    if ((p.inventory.rod ?? 0) === 0) {
+      notify("Il vous faut une canne à pêche : Momo en vend, et Ren en prête une.");
+      return;
+    }
+    fishing = startFishing(Math.random, p.hour >= 19.5 || p.hour < 6, fishingAssist);
+    reelPressed = false;
+    castFrom.set(body.x, body.y + 1.2, body.z);
+    // Le pont vermillon traverse le milieu de l'étang : on lance à côté.
+    let tx = Math.max(POND.x - POND.hw + 2.5, Math.min(POND.x + POND.hw - 2.5, body.x));
+    if (Math.abs(tx - POND.x) < 3.5) tx = POND.x + (body.x < POND.x ? -3.5 : 3.5);
+    const tz = Math.max(POND.z - POND.hd + 2.5, Math.min(POND.z + POND.hd - 2.5, body.z));
+    bobberAt.set(tx, POND.y + 0.05, tz);
+    body.heading = Math.atan2(tx - body.x, tz - body.z);
+    body.vx = body.vz = 0;
+    audio.jump();
+    notify("Vous lancez la ligne… attendez que ça morde, puis appuyez sur E.");
+  };
+
+  const stopFishing = (text?: string) => {
+    if (!fishing) return;
+    fishing = null;
+    touchReel = false;
+    opts.onGauge?.(null);
+    if (text) notify(text);
+    emit(true);
+  };
+
   const interact = () => {
-    if (phase !== "playing" || dialogue || !body) return;
+    if (phase !== "playing" || dialogue || fishing || !body) return;
     const near = nearbyInteraction();
     if (!near) return;
     const w = near.what;
@@ -305,7 +447,9 @@ export function mountExplore(container: HTMLElement, opts: ExploreOptions): Expl
     } else if (w.kind === "dog" && dog) {
       playClip(dog.actor, "gesture-positive");
       notify("Le chien remue la queue, tout content.");
-    } else if (w.kind === "vending") {
+    } else if (w.kind === "plot") tendPlot(w.index);
+    else if (w.kind === "fish") castLine();
+    else if (w.kind === "vending") {
       const r = buy(p, "ramune");
       notify(r.ok ? "Une ramune bien fraîche tombe du distributeur." : r.reason);
       if (r.ok) {
@@ -354,7 +498,7 @@ export function mountExplore(container: HTMLElement, opts: ExploreOptions): Expl
       opts.onError("assets");
       return;
     }
-    const [pets, strawberry, nature, bench] = stage.extras;
+    const [pets, strawberry, nature, bench, gardenKit] = stage.extras;
 
     // Habitants.
     for (const id of NPC_IDS) {
@@ -437,6 +581,79 @@ export function mountExplore(container: HTMLElement, opts: ExploreOptions): Expl
     for (let k = 0; k < 8; k++) addPickup(`strawberry-${k}`, "strawberry", randomSpot(rand, { x: 0, z: 0 }, 60));
     for (let k = 0; k < 14; k++) addPickup(`coin-${k}`, "coin", randomSpot(rand));
 
+    // Potager : six parcelles, une clôture basse, et les modèles de chaque stade de pousse.
+    const kit = (name: string, height: number) => stage.normalized(gardenKit?.scene.getObjectByName(name), height);
+    const soilModel = kit("crops_dirtSingle", 0.12);
+    garden = {
+      sprout: kit("crops_leafsStageA", 0.4),
+      leaves: kit("crops_leafsStageB", 0.6),
+      crops: { turnip: kit("crop_turnip", 0.55), carrot: kit("crop_carrot", 0.6), pumpkin: kit("crop_pumpkin", 0.85) },
+    };
+    for (const spot of PLOT_SPOTS) {
+      const group = new THREE.Group();
+      group.position.set(spot.x, stage.groundY(spot.x, spot.z), spot.z);
+      let dirt: THREE.MeshStandardMaterial | null = null;
+      const soil = soilModel?.clone(true);
+      if (soil) {
+        soil.scale.multiplyScalar(2.2);
+        soil.traverse((m) => {
+          if (!(m instanceof THREE.Mesh) || Array.isArray(m.material)) return;
+          dirt ??= keep((m.material as THREE.MeshStandardMaterial).clone());
+          m.material = dirt;
+          m.receiveShadow = true;
+        });
+        soil.userData.base = true;
+        group.add(soil);
+      }
+      dynamic.add(group);
+      plotViews.push({ group, dirt, key: "" });
+    }
+    // Clôture basse autour du potager, ouverte au sud.
+    const fence = kit("fence_simple", 0.5);
+    if (fence) {
+      const len = new THREE.Box3().setFromObject(fence).getSize(new THREE.Vector3()).x || 1;
+      const side = (x0: number, z0: number, x1: number, z1: number, gap = false) => {
+        const n = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / len));
+        for (let k = 0; k < n; k++) {
+          if (gap && Math.abs(k - (n - 1) / 2) < 1) continue;
+          const t = (k + 0.5) / n;
+          placeProp(fence, { x: x0 + (x1 - x0) * t, z: z0 + (z1 - z0) * t }, 0.5, Math.atan2(-(z1 - z0), x1 - x0));
+        }
+      };
+      const [x0, x1, z0, z1] = [GARDEN.x - 4.2, GARDEN.x + 4.2, GARDEN.z - 2.8, GARDEN.z + 2.8];
+      side(x0, z0, x1, z0, true);
+      side(x0, z1, x1, z1);
+      side(x0, z0, x0, z1);
+      side(x1, z0, x1, z1);
+    }
+
+    // Carpes koï de l'étang : le plan d'eau, opaque, cache leur moitié inférieure.
+    const koiBody = keep(new THREE.SphereGeometry(0.5, 12, 8).scale(0.34, 0.26, 1));
+    const koiTail = keep(new THREE.ConeGeometry(0.16, 0.36, 8).rotateX(-Math.PI / 2).scale(1, 0.3, 1).translate(0, 0, -0.6));
+    const koiColors = ["#ff7a3d", "#ffffff", "#ff5a4a", "#f4f1ea", "#ffb347", "#ffd45c"].map((c) => keep(new THREE.MeshStandardMaterial({ color: c, roughness: 0.4 })));
+    for (let k = 0; k < (lowPower ? 5 : 9); k++) {
+      const mat = koiColors[k % koiColors.length]!;
+      const fish = new THREE.Group();
+      fish.add(new THREE.Mesh(koiBody, mat), new THREE.Mesh(koiTail, mat));
+      fish.scale.setScalar(1 + rand() * 0.5);
+      fish.position.y = POND.y + 0.01;
+      dynamic.add(fish);
+      koi.push({ mesh: fish, rx: 3 + rand() * 9, rz: 1.5 + rand() * 3, speed: (0.15 + rand() * 0.2) * (k % 2 ? 1 : -1), phase: rand() * Math.PI * 2 });
+    }
+
+    // Flotteur et ligne.
+    const float = new THREE.Group();
+    const red = new THREE.Mesh(keep(new THREE.SphereGeometry(0.1, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2)), keep(new THREE.MeshStandardMaterial({ color: "#ff3b3b" })));
+    const white = new THREE.Mesh(keep(new THREE.SphereGeometry(0.1, 12, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2)), keep(new THREE.MeshStandardMaterial({ color: "#ffffff" })));
+    float.add(red, white);
+    float.visible = false;
+    dynamic.add(float);
+    bobber = float;
+    line = new THREE.Line(keep(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()])), keep(new THREE.LineBasicMaterial({ color: "#f4f1ea", transparent: true, opacity: 0.8 })));
+    line.frustumCulled = false;
+    line.visible = false;
+    dynamic.add(line);
+
     // Omamori caché dans la tanière du renard.
     const charm = new THREE.Group();
     const bag = new THREE.Mesh(keep(new THREE.BoxGeometry(0.28, 0.4, 0.08)), keep(new THREE.MeshStandardMaterial({ color: "#d94b4b", emissive: new THREE.Color("#ff4d6d"), emissiveIntensity: 0.6 })));
@@ -496,7 +713,7 @@ export function mountExplore(container: HTMLElement, opts: ExploreOptions): Expl
     lastEmit = now;
     const obj = activeObjective(p);
     const target = phase === "playing" ? objectiveTarget() : null;
-    const near = phase === "playing" && !dialogue ? nearbyInteraction() : null;
+    const near = phase === "playing" && !dialogue && !fishing ? nearbyInteraction() : null;
     const state: ExploreState = {
       phase,
       loaded,
@@ -528,6 +745,7 @@ export function mountExplore(container: HTMLElement, opts: ExploreOptions): Expl
       notices: [...notices],
       stats: debug ? stats : null,
       quality: stage.quality,
+      fishing: fishing?.phase ?? null,
     };
     const key = JSON.stringify({ ...state, objective: state.objective && { ...state.objective, distance: Math.round((state.objective.distance ?? 0) / 5) } });
     if (key === lastKey) return;
@@ -555,6 +773,7 @@ export function mountExplore(container: HTMLElement, opts: ExploreOptions): Expl
     // Temps qui passe : la journée avance, les objets repoussent à minuit.
     if (phase === "playing") {
       p.hour += dt / HOUR_SECONDS;
+      growPlots(p.plots, dt / HOUR_SECONDS);
       if (p.hour >= 24) {
         p.hour -= 24;
         p.day++;
@@ -582,6 +801,12 @@ export function mountExplore(container: HTMLElement, opts: ExploreOptions): Expl
           if (pad.buttons[0]?.pressed) jumpQueued = true;
         }
         if (Math.hypot(touch.x, touch.y) > 0.1) [x, y] = [touch.x, touch.y];
+        if (fishing) {
+          if (Math.hypot(x, y) > 0.3) stopFishing("Vous rangez la canne.");
+          x = y = 0;
+          run = false;
+          jumpQueued = false;
+        }
         if (held("u")) orbit.rotate(1.8 * DT);
         if (held("o")) orbit.rotate(-1.8 * DT);
         const boost = time < boostUntil;
@@ -637,6 +862,80 @@ export function mountExplore(container: HTMLElement, opts: ExploreOptions): Expl
         notify(`${ITEMS.omamori.icon} ${ITEMS.omamori.name} trouvé !`);
         applyQuest({ type: "inventory" });
       }
+    }
+
+    // Pêche : lancer, attente, touche, combat avec le poisson.
+    if (fishing && playing) {
+      const f = fishing;
+      const ev = stepFishing(f, { press: reelPressed, hold: held("e") || touchReel }, dt, Math.random);
+      reelPressed = false;
+      if (ev === "landed") audio.splash();
+      else if (ev === "bite") {
+        audio.bite();
+        notify("Ça mord ! Appuyez sur E pour ferrer.");
+      } else if (ev === "hooked") notify("Ferré ! Maintenez E pour garder le poisson dans la zone.");
+      else if (ev === "early") stopFishing("Trop tôt : le poisson a eu peur.");
+      else if (ev === "escaped") stopFishing("Trop tard, le poisson a filé.");
+      else if (ev === "lost") {
+        audio.full();
+        stopFishing("La ligne s'est détendue : le poisson s'est échappé.");
+      } else if (ev === "caught") {
+        const n = addItem(p, f.fish);
+        p.caught[f.fish] = (p.caught[f.fish] ?? 0) + 1;
+        audio.star();
+        stopFishing(n ? `${ITEMS[f.fish].icon} Vous avez pêché : ${ITEMS[f.fish].name.toLowerCase()} !` : "Prise relâchée : votre sac est plein pour ce poisson.");
+        applyQuest({ type: "inventory" });
+        persist();
+      }
+      if (ev) emit(true);
+      if (fishing?.phase === "reel") opts.onGauge?.({ fish: f.fishPos, zone: f.zone, size: zoneSize(f), progress: f.progress, inZone: fishInZone(f) });
+    }
+    if (bobber && line) {
+      bobber.visible = line.visible = !!fishing && !mapView;
+      if (fishing) {
+        const tip = castFrom.set(body.x + Math.sin(body.heading) * 0.6, body.y + 1.5, body.z + Math.cos(body.heading) * 0.6);
+        const k = fishing.phase === "cast" ? 1 - fishing.t / CAST_SECONDS : 1;
+        bobber.position.lerpVectors(tip, bobberAt, k);
+        bobber.position.y = THREE.MathUtils.lerp(tip.y, bobberAt.y, k) + Math.sin(k * Math.PI) * 1.5;
+        if (fishing.phase === "wait") bobber.position.y += Math.sin(time * 2.4) * 0.02;
+        else if (fishing.phase === "bite") bobber.position.y -= 0.08 + Math.abs(Math.sin(time * 26)) * 0.05;
+        else if (fishing.phase === "reel") bobber.position.x += (fishing.fishPos - 0.5) * 0.8;
+        const pos = line.geometry.getAttribute("position") as THREE.BufferAttribute;
+        pos.setXYZ(0, tip.x, tip.y, tip.z);
+        pos.setXYZ(1, bobber.position.x, bobber.position.y, bobber.position.z);
+        pos.needsUpdate = true;
+      }
+    }
+
+    // Potager : un modèle par stade, la terre fonce quand elle est arrosée.
+    plotViews.forEach((v, i) => {
+      const plot = p.plots[i]!;
+      const st = plotStage(plot);
+      const wet = plot.water > 0 && st !== "ripe";
+      const key = `${plot.crop}:${st}:${wet}`;
+      if (key === v.key) return;
+      v.key = key;
+      if (v.dirt) {
+        v.dirt.userData.base ??= v.dirt.color.clone();
+        v.dirt.color.copy(v.dirt.userData.base as THREE.Color).multiplyScalar(wet ? 0.55 : 1);
+      }
+      for (const c of [...v.group.children]) if (!c.userData.base) v.group.remove(c);
+      const src = st === "sprout" ? garden?.sprout : st === "growing" ? garden?.leaves : st === "ripe" && plot.crop ? garden?.crops[plot.crop] : undefined;
+      if (!src) return;
+      for (const dx of plot.crop === "pumpkin" ? [0] : [-0.35, 0.35]) {
+        const o = src.clone(true);
+        o.position.x = dx;
+        o.rotation.y = i + dx;
+        o.traverse((m) => m instanceof THREE.Mesh && (m.castShadow = !lowPower));
+        v.group.add(o);
+      }
+    });
+
+    for (const k of koi) {
+      const a = k.phase + time * k.speed;
+      k.mesh.position.x = POND.x + Math.cos(a) * k.rx;
+      k.mesh.position.z = POND.z + Math.sin(a) * k.rz;
+      k.mesh.rotation.y = Math.atan2(-Math.sin(a) * k.rx * Math.sign(k.speed), Math.cos(a) * k.rz * Math.sign(k.speed));
     }
 
     // Joueur.
@@ -780,6 +1079,7 @@ export function mountExplore(container: HTMLElement, opts: ExploreOptions): Expl
     },
     setMapView(on) {
       mapView = on;
+      if (on) stopFishing();
       emit(true);
     },
     setTouch(stick, run) {
@@ -794,8 +1094,19 @@ export function mountExplore(container: HTMLElement, opts: ExploreOptions): Expl
       stage.setQuality(q);
       emit(true);
     },
+    setFishingAssist(on) {
+      fishingAssist = on;
+      if (fishing) fishing.assist = on;
+    },
+    reel(hold) {
+      if (hold && !touchReel) reelPressed = true;
+      touchReel = hold;
+    },
+    stopFishing() {
+      stopFishing("Vous rangez la canne.");
+    },
     jump() {
-      if (!dialogue) jumpQueued = true;
+      if (!dialogue && !fishing) jumpQueued = true;
     },
     interact,
     closeDialogue() {
@@ -804,6 +1115,14 @@ export function mountExplore(container: HTMLElement, opts: ExploreOptions): Expl
       emit(true);
     },
     use(item) {
+      const crop = cropForSeed(item);
+      if (crop) {
+        const index = body ? nearestPlot(body, PLOT_RADIUS * 1.5, true) : -1;
+        if (index >= 0) plant(index, crop);
+        else notify("Approchez-vous d'une parcelle libre du potager, dans le jardin de la vieille ville.");
+        emit(true);
+        return;
+      }
       const r = useItem(p, item);
       if (r.ok) {
         if (r.boost) boostUntil = time + r.boost;
@@ -861,6 +1180,7 @@ export function mountExplore(container: HTMLElement, opts: ExploreOptions): Expl
       dialogue = null;
       foxGuiding = false;
       boostUntil = 0;
+      stopFishing();
       if (grid && city) {
         body = createBody(grid, city.spawn.x, city.spawn.z);
         for (const [a, home] of [[cat, MOCHI_HOME], [fox, FOX_HOME]] as const) {

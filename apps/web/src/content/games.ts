@@ -42,14 +42,14 @@ export const GAMES: readonly GameManifest[] = [
     title: "Sakura World",
     tagline: "Un village japonais à explorer : habitants, missions, animaux, et le défi Matsuri pour les plus pressés.",
     description:
-      "Sakura World est un petit monde ouvert japonais : gare et métro, place de Hachikō, shōtengai, vieille ville et jardin, carrefour des néons, colline du sanctuaire avec son torii, sa pagode et ses érables. Momo, Hana, Kaito, Yuki et Ren vivent leur journée et vous confient six missions : retrouver le chat fugueur, livrer un bento au temple, suivre un renard jusqu'à sa cachette… Ramassez pétales, fleurs et pièces, faites vos courses, débloquez de nouveaux personnages, et reprenez votre partie quand vous voulez. Le jour se lève et se couche, les lanternes s'allument le soir. Pour un défi chronométré, le mode Matsuri vous laisse quatre minutes pour servir les stands du festival.",
+      "Sakura World est un petit monde ouvert japonais : gare et métro, place de Hachikō, shōtengai, vieille ville et jardin, carrefour des néons, colline du sanctuaire avec son torii, sa pagode et ses érables. Momo, Hana, Kaito, Yuki et Ren vivent leur journée et vous confient huit missions : retrouver le chat fugueur, livrer un bento au temple, suivre un renard jusqu'à sa cachette, pêcher une carpe koï… Cultivez navets et potirons au potager, ramassez pétales, fleurs et pièces, faites vos courses, débloquez de nouveaux personnages, et reprenez votre partie quand vous voulez. Le jour se lève et se couche, les lanternes s'allument le soir. Pour un défi chronométré, le mode Matsuri vous laisse quatre minutes pour servir les stands du festival.",
     genre: "casual",
     availability: "playable",
     modes: ["solo"],
     players: { min: 1, max: 1 },
     controls: ["keyboard", "touch", "gamepad"],
     palette: { from: "#ff9ec7", via: "#ffd6e7", to: "#9fe3d0", accent: "#ff7eb6" },
-    features: ["Monde ouvert et 5 habitants", "6 missions, sac et boutique", "Cycle jour/nuit, sauvegarde", "Défi Matsuri chronométré"],
+    features: ["Monde ouvert et 5 habitants", "8 missions, sac et boutique", "Pêche à l'étang et potager", "Cycle jour/nuit, sauvegarde", "Défi Matsuri chronométré"],
     sdkVersion: "0.1.0",
   },
   {
