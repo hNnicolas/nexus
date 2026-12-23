@@ -27,7 +27,7 @@ export interface Move {
 export type MoveId = "light" | "heavy" | "special" | "super";
 export type FighterId = "tetsu" | "brann" | "lumi" | "kaede" | "sora";
 
-/** Apparence : corps et coiffures Quaternius (CC0), tenue peinte et gonflée à partir du squelette. */
+/** Corps et coiffures Quaternius (CC0), tenue peinte et gonflée à partir du squelette. */
 export interface Look {
   body: "male" | "female";
   /** Hauteur en mètres. */
@@ -45,11 +45,17 @@ export interface Look {
   feet?: string;
 }
 
+/** Personnage complet sur squelette Mixamo (Sketchfab, CC BY 4.0) : les clips UAL y sont transposés au chargement. */
+export interface Model {
+  model: "duel_kunoichi" | "duel_boxer" | "duel_saboteur";
+  height: number;
+}
+
 export interface FighterDef {
   name: string;
   title: string;
   description: string;
-  look: Look;
+  look: Look | Model;
   idle: string;
   color: string;
   health: number;
@@ -83,9 +89,9 @@ export const FIGHTERS: Record<FighterId, FighterDef> = {
   },
   brann: {
     name: "Brann",
-    title: "Le lutteur du nord",
+    title: "Le boxeur du port",
     description: "Lent mais terrible : ses crochets frappent fort et sa ruée ne se laisse pas interrompre.",
-    look: { body: "male", height: 1.88, hair: ["Hair_Long", "Hair_Beard"], hairColor: "#8a4a24", skin: "#fff2ea", top: "tank", topColor: "#7a2a2a", pants: "long", pantsColor: "#3c4a63", wraps: "#ddd4c0", feet: "#3a2a20" },
+    look: { model: "duel_boxer", height: 1.86 },
     idle: "Idle_Shield_Loop",
     color: "#ff9b5e",
     health: 1150,
@@ -123,7 +129,7 @@ export const FIGHTERS: Record<FighterId, FighterDef> = {
     name: "Kaede",
     title: "L'ombre des toits",
     description: "Pieds légers et poings rapides : des coups très vifs et une roulade de l'ombre qui traverse les attaques.",
-    look: { body: "female", height: 1.66, hair: ["Hair_Buns"], hairColor: "#141212", skin: "#e8c4a2", top: "gi", topColor: "#2e5a48", pants: "long", pantsColor: "#1d2824", belt: "#9e2b2b", wraps: "#2a2a2a", feet: "#202020" },
+    look: { model: "duel_kunoichi", height: 1.68 },
     idle: "Sword_Idle",
     color: "#7fe0b0",
     health: 900,
@@ -142,7 +148,7 @@ export const FIGHTERS: Record<FighterId, FighterDef> = {
     name: "Sora",
     title: "Le lanceur de shuriken",
     description: "Ses shuriken partent vite et loin ; au corps à corps, il se défend à coups de poing.",
-    look: { body: "male", height: 1.76, hair: ["Hair_SimpleParted"], hairColor: "#2a2320", skin: "#9c7460", top: "tee", topColor: "#e0a33a", pants: "long", pantsColor: "#2b3552", wraps: "#efe5cf", feet: "#e8e8e8" },
+    look: { model: "duel_saboteur", height: 1.78 },
     idle: "Sword_Idle",
     color: "#ffd166",
     health: 950,
