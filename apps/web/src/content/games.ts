@@ -55,16 +55,16 @@ export const GAMES: readonly GameManifest[] = [
   {
     slug: "lantern-duel",
     title: "Lantern Duel",
-    tagline: "Duels en deux manches gagnantes dans un dojo éclairé aux lanternes.",
+    tagline: "Duels en deux manches gagnantes, du dojo aux lanternes au grand cerisier.",
     description:
-      "Un jeu de combat en 3D vu de côté. Neuf combattants, chacun avec son style : Tetsu le moine et sa vague de ki, Brann le boxeur, Lumi et ses flammes d'aube, Kaede la kunoichi, Sora et ses shuriken, Yuna la frappeuse néon, Runa la guerrière des steppes, Mika et ses disques tranchants, Hana et son soleil levant. Coups rapides et coups forts, attaque spéciale, deux techniques par combattant (boules de feu, ondes de choc, uppercuts aériens), garde en reculant, esquive roulée, enchaînements et jauge de furie pour une attaque ultime. Affrontez l'ordinateur en trois niveaux de difficulté, ou un ami sur le même clavier.",
+      "Un jeu de combat en 3D vu de côté. Neuf combattants, chacun avec son style : Tetsu le moine et sa vague de ki, Brann le boxeur, Lumi et ses flammes d'aube, Kaede la kunoichi, Sora et ses shuriken, Yuna la frappeuse néon, Runa la guerrière des steppes, Mika et ses disques tranchants, Hana et son soleil levant. Coups rapides et coups forts, attaque spéciale, deux techniques par combattant (boules de feu, ondes de choc, uppercuts aériens), garde en reculant, esquive roulée, enchaînements et jauge de furie pour une attaque ultime. Quatre arènes : dojo des lanternes, sanctuaire du crépuscule, temple des nuages et grand cerisier. Affrontez l'ordinateur en trois niveaux de difficulté, ou un ami sur le même clavier.",
     genre: "fighting",
     availability: "playable",
     modes: ["solo", "multiplayer"],
     players: { min: 1, max: 2 },
     controls: ["keyboard", "touch", "gamepad"],
     palette: { from: "#1b1534", via: "#5a2a4a", to: "#ffb46b", accent: "#ffb46b" },
-    features: ["5 combattants originaux", "Garde, esquive, enchaînements", "Jauge de furie et attaques ultimes", "Contre l'ordinateur ou à deux"],
+    features: ["9 combattants originaux", "4 arènes", "Garde, esquive, enchaînements", "Jauge de furie et attaques ultimes", "Contre l'ordinateur ou à deux"],
     sdkVersion: "0.1.0",
   },
   {
