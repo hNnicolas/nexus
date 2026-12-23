@@ -132,3 +132,42 @@ export function createInput(target: HTMLElement): ShotInput {
     },
   };
 }
+
+/** Manette d'un salon : le téléphone du joueur actif envoie sa visée, l'écran la lit à chaque image. */
+export interface RemoteControl {
+  read(seat: number): { aimDelta: number; power: number; fire: boolean };
+}
+
+export function createRemoteInput(remote: RemoteControl, seat: () => number): ShotInput {
+  let aimDelta = 0;
+  let power = 0;
+  let shot = false;
+  return {
+    get power() {
+      return power;
+    },
+    consumeAimDelta() {
+      const d = aimDelta;
+      aimDelta = 0;
+      return d;
+    },
+    consumeShot() {
+      const s = shot;
+      shot = false;
+      return s;
+    },
+    consumeOverviewToggle: () => false,
+    update() {
+      const r = remote.read(seat());
+      aimDelta += r.aimDelta;
+      power = r.power;
+      if (r.fire && power > 0.02) shot = true;
+    },
+    reset() {
+      aimDelta = 0;
+      power = 0;
+      shot = false;
+    },
+    dispose() {},
+  };
+}

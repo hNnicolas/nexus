@@ -124,6 +124,13 @@ export default async function GamePage({ params }: { params: Promise<{ slug: str
                 Jouer en ligne
               </Link>
             </p>
+            <p className="mt-2 text-silver">
+              Une télé et des téléphones ?{" "}
+              <Link href="/games/mini-golf-world/salon" className="text-ivory underline underline-offset-4">
+                Mode salon
+              </Link>{" "}
+              : la partie s&apos;affiche sur le grand écran, chaque joueur vise avec son téléphone.
+            </p>
           </section>
         )}
 

@@ -26,9 +26,9 @@ export class GolfRoom extends DurableObject<Env> {
     });
   }
 
-  async init(code: string, course: string): Promise<boolean> {
+  async init(code: string, course: string, salon = false): Promise<boolean> {
     if (this.room) return false;
-    this.room = createRoom(code, course, Date.now());
+    this.room = createRoom(code, course, Date.now(), salon);
     await this.save();
     return true;
   }
@@ -100,6 +100,10 @@ export class GolfRoom extends DurableObject<Env> {
           const seat = this.room?.players.findIndex((p) => p.token === token) ?? -1;
           if (seat >= 0) send(other, { type: "seat", seat });
         }
+      else if (e.kind === "screen")
+        for (const other of this.ctx.getWebSockets()) {
+          if ((other.deserializeAttachment() as Attachment | null)?.token === this.room?.salon?.token) send(other, e.message);
+        }
       else if (e.kind === "broadcast")
         for (const other of this.ctx.getWebSockets()) if (other.deserializeAttachment()) send(other, e.message);
     }
@@ -142,11 +146,12 @@ export default {
     if (url.pathname === "/rooms") {
       if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
       if (request.method !== "POST") return new Response(null, { status: 405, headers: cors });
-      const body = (await request.json().catch(() => ({}))) as { course?: unknown };
+      const body = (await request.json().catch(() => ({}))) as { course?: unknown; salon?: unknown };
       const course = typeof body.course === "string" ? body.course : "";
+      const salon = body.salon === true;
       for (let attempt = 0; attempt < 5; attempt++) {
         const code = newCode();
-        if (await env.ROOMS.get(env.ROOMS.idFromName(code)).init(code, course)) return Response.json({ code }, { status: 201, headers: cors });
+        if (await env.ROOMS.get(env.ROOMS.idFromName(code)).init(code, course, salon)) return Response.json({ code }, { status: 201, headers: cors });
       }
       return new Response(null, { status: 503, headers: cors });
     }

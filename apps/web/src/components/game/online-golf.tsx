@@ -214,7 +214,7 @@ function RoomEntry({ initialCode, onReady }: { initialCode: string | null; onRea
   );
 }
 
-const INITIAL: RoomSnapshot = { status: "connecting", seat: null, room: null, error: null };
+const INITIAL: RoomSnapshot = { status: "connecting", seat: null, room: null, error: null, salon: null };
 
 function RoomView({ client, onLeave }: { client: RoomClient; onLeave(): void }) {
   const snap = useSyncExternalStore(client.subscribe, client.getSnapshot, () => INITIAL);

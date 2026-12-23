@@ -116,4 +116,38 @@ describe("lockstep", () => {
     }
     expect(fresh.desyncs).toBe(0);
   });
+
+  it("lets a salon screen play every seat, concede a forfeited one and rebuild from the log", () => {
+    const screen = createLockstep(createMatch(R, NEON_CITY, 2, { reducedMotion: false }), "all");
+    const log: LogEntry[] = [];
+    let frames = 0;
+    while (!screen.match.finished) {
+      if (++frames > 200_000) throw new Error("stuck");
+      screen.advance(2, 240);
+      const sim = screen.match.sim;
+      if (sim.phase !== "aiming" || screen.match.finished) continue;
+      if (screen.match.hole === 1 && !log.some((e) => e.type === "forfeit")) {
+        const entry: LogEntry = { type: "forfeit", seat: 1 };
+        log.push(entry);
+        screen.push(entry);
+        continue;
+      }
+      const seat = screen.match.active;
+      const b = sim.physics.ball.translation();
+      const cup = sim.cup();
+      const d = Math.hypot(cup.x - b.x, cup.z - b.z);
+      const speed = Math.min(8, Math.max(0.35, d * 0.9));
+      const shot = screen.shoot(((cup.x - b.x) / d) * speed, ((cup.z - b.z) / d) * speed);
+      if (!shot) continue;
+      const entry: LogEntry = { type: "shot", seat, ...shot };
+      log.push(entry);
+      screen.push(entry);
+    }
+    expect(cards(screen)[1]!.slice(1)).toEqual(NEON_CITY.holes.slice(1).map((h) => h.par + 4));
+    const fresh = createLockstep(createMatch(R, NEON_CITY, 2, { reducedMotion: false }), "all");
+    for (const e of log) fresh.push(e);
+    fresh.advance(10_000_000, 10_000_000);
+    expect(cards(fresh)).toEqual(cards(screen));
+    expect(screen.desyncs + fresh.desyncs).toBe(0);
+  });
 });

@@ -7,9 +7,9 @@ import type { NexusGameSDK } from "@nexus/game-sdk";
 import type { RunStatus, RunTicket } from "@nexus/shared-types";
 import { createAudio } from "./audio";
 import { COURSES, getCourse, holeBounds, type HoleDef } from "./course";
-import { createInput } from "./input";
+import { createInput, createRemoteInput, type RemoteControl } from "./input";
 import { PHYSICS_STEP, SIM_HZ, loadRapier, spinnerAngle } from "./physics";
-import { BALL_RADIUS, PENALTY_STROKES, scoreLabel, shotSpeed, totals, type HoleScore } from "./rules";
+import { BALL_RADIUS, PENALTY_STROKES, PLAYER_COLORS, scoreLabel, shotSpeed, totals, type HoleScore } from "./rules";
 import type { LogEntry } from "@nexus/shared-types";
 import { createLockstep, type Lockstep, type OutgoingShot } from "./lockstep";
 import { createMatch, type MatchEvent, type MiniGolfMatch } from "./match";
@@ -93,6 +93,8 @@ export interface OnlineOptions {
   /** Journal de la salle : reçoit d'abord les entrées déjà connues, puis chaque nouvelle. */
   onEntry(fn: (entry: LogEntry) => void): () => void;
   send(shot: OutgoingShot): void;
+  /** Salon : cet écran joue pour le téléphone du joueur actif, `seat` est ignoré. */
+  remote?: RemoteControl;
 }
 
 export interface MountOptions {
@@ -114,7 +116,7 @@ export interface MountOptions {
   onMatchResult?(standings: PlayerStanding[]): void;
 }
 
-export const PLAYER_COLORS = ["#ffffff", "#ff6fb1", "#52dcff", "#ffd166"] as const;
+export { PLAYER_COLORS };
 
 export interface MiniGolfHandle {
   restart(): void;
@@ -248,16 +250,19 @@ export async function mountMiniGolf(container: HTMLElement, opts: MountOptions):
   disposables.push(confettiGeo, confettiMat);
 
   const R = await loadRapier();
-  const input = createInput(container);
+  const remote = opts.online?.remote ?? null;
+  let activeSeat = 0;
+  const input = remote ? createRemoteInput(remote, () => activeSeat) : createInput(container);
   const audio = createAudio();
-  const names = opts.players && opts.players.length > 1 ? opts.players.slice(0, 4) : ["Vous"];
-  const multiplayer = names.length > 1;
+  // Un salon peut ne compter qu'un téléphone : son nom reste affiché.
+  const names = opts.players && (opts.players.length > 1 || remote) ? opts.players.slice(0, 4) : ["Vous"];
+  const multiplayer = names.length > 1 || !!remote;
   const online = opts.online ?? null;
   // En ligne, tous les clients doivent compter les mêmes ticks : l'intro de chaque trou n'est pas raccourcie.
   const newMatch = () => createMatch(R, COURSE, names.length, { reducedMotion: online ? false : opts.reducedMotion });
   let match: MiniGolfMatch = newMatch();
   let sim: MiniGolfSimulation = match.sim;
-  const lockstep: Lockstep | null = online ? createLockstep(match, online.seat) : null;
+  const lockstep: Lockstep | null = online ? createLockstep(match, remote ? "all" : online.seat) : null;
   let received = 0;
   const unsubscribe = online
     ? online.onEntry((e) => {
@@ -266,7 +271,7 @@ export async function mountMiniGolf(container: HTMLElement, opts: MountOptions):
       })
     : () => {};
   const backlog = received;
-  const myTurn = () => !online || match.active === online.seat;
+  const myTurn = () => !online || !!remote || match.active === online.seat;
   let silent = false;
   let ticket: Promise<RunTicket> = Promise.resolve({ id: null });
 
@@ -292,7 +297,7 @@ export async function mountMiniGolf(container: HTMLElement, opts: MountOptions):
     const state: MiniGolfState = {
       phase: ready ? sim.phase : "loading",
       currentPlayer: ready ? match.active : 0,
-      localSeat: online ? online.seat : null,
+      localSeat: online && !remote ? online.seat : null,
       waiting: lockstep?.waiting ?? false,
       players: names.map((name, i) => ({
         name,
@@ -477,9 +482,10 @@ export async function mountMiniGolf(container: HTMLElement, opts: MountOptions):
     const vx = Math.sin(aim) * s;
     const vz = Math.cos(aim) * s;
     if (lockstep) {
+      const seat = match.active;
       const shot = lockstep.shoot(vx, vz);
       if (!shot) return;
-      online!.send(shot);
+      online!.send(remote ? { ...shot, seat } : shot);
       drainEvents();
     } else if (match.shoot(vx, vz)) drainEvents();
   };
@@ -513,6 +519,7 @@ export async function mountMiniGolf(container: HTMLElement, opts: MountOptions):
     last = now;
     if (paused) return;
     elapsed += dt;
+    activeSeat = match.active;
     input.update(dt);
 
     if (input.consumeOverviewToggle()) overview = !overview;

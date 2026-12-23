@@ -6,6 +6,8 @@ export interface OutgoingShot {
   tick: number;
   vx: number;
   vz: number;
+  /** Salon : siège pour lequel l'écran joue. */
+  seat?: number;
 }
 
 /**
@@ -15,7 +17,8 @@ export interface OutgoingShot {
  */
 export interface Lockstep {
   readonly match: MiniGolfMatch;
-  readonly seat: number;
+  /** "all" : écran d'un salon, qui joue tour à tour pour chaque téléphone. */
+  readonly seat: number | "all";
   /** Le joueur actif est distant et n'a pas encore joué. */
   readonly waiting: boolean;
   /** Coups reçus incohérents avec la simulation locale (jamais attendu : la physique est déterministe). */
@@ -31,7 +34,8 @@ export interface Lockstep {
   advance(steps: number, catchUp: number, untilIdle?: boolean): number;
 }
 
-export function createLockstep(match: MiniGolfMatch, seat: number): Lockstep {
+export function createLockstep(match: MiniGolfMatch, seat: number | "all"): Lockstep {
+  const local = (s: number) => seat === "all" || s === seat;
   const queues: LogEntry[][] = Array.from({ length: match.playerCount }, () => []);
   const forfeited = new Set<number>();
   let ownEchoes = 0;
@@ -48,7 +52,7 @@ export function createLockstep(match: MiniGolfMatch, seat: number): Lockstep {
       return desyncs;
     },
     push(entry) {
-      if (entry.type === "shot" && entry.seat === seat && ownEchoes > 0) {
+      if (entry.type === "shot" && local(entry.seat) && ownEchoes > 0) {
         ownEchoes--;
         return;
       }
@@ -56,7 +60,7 @@ export function createLockstep(match: MiniGolfMatch, seat: number): Lockstep {
     },
     shoot(vx, vz) {
       const sim = match.sim;
-      if (match.finished || match.active !== seat) return null;
+      if (match.finished || !local(match.active)) return null;
       const shot = { hole: sim.holeIndex, tick: sim.tick, vx, vz };
       if (!match.shoot(vx, vz)) return null;
       ownEchoes++;
@@ -72,8 +76,12 @@ export function createLockstep(match: MiniGolfMatch, seat: number): Lockstep {
         const sim = match.sim;
         // Les coups du joueur local présents dans le journal (reconnexion) se rejouent comme ceux des autres.
         const replaying = queues[active]!.length > 0;
-        if (active === seat && sim.phase === "aiming" && untilIdle && !replaying) break;
-        if ((active !== seat || replaying) && sim.phase === "aiming") {
+        if (seat === "all" && forfeited.has(active) && !replaying && sim.phase === "aiming") {
+          match.concede();
+          continue;
+        }
+        if (local(active) && sim.phase === "aiming" && untilIdle && !replaying) break;
+        if ((!local(active) || replaying) && sim.phase === "aiming") {
           const head = queues[active]![0];
           if (head?.type === "forfeit") {
             forfeited.add(active);

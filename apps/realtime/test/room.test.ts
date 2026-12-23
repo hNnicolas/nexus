@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ServerMessage } from "@nexus/shared-types";
-import { FORFEIT_AFTER_MS, MAX_LOG, ROOM_TTL_MS, cleanName, createRoom, disconnect, expire, handle, nextDeadline, parseMessage, type Effect, type RoomData } from "../src/room";
+import { FORFEIT_AFTER_MS, MAX_LOG, ROOM_TTL_MS, cleanName, createRoom, roomInfo as roomInfoOf, disconnect, expire, handle, nextDeadline, parseMessage, type Effect, type RoomData } from "../src/room";
 
 let n = 0;
 const token = () => `t${++n}`;
@@ -109,5 +109,60 @@ describe("room", () => {
     expect(cleanName("  Lé\u200ba\u0007  ", 0)).toBe("Léa");
     expect(cleanName("", 2)).toBe("Joueur 3");
     expect(cleanName("x".repeat(40), 0)).toHaveLength(16);
+  });
+
+  describe("salon", () => {
+    function salon() {
+      const room = createRoom("ABCDE", "coral-reef", 0, true);
+      const screen = bound(handle(room, null, { type: "join", name: "", screen: true }, token))!;
+      const phone = bound(join(room, "Léa"))!;
+      return { room, screen, phone };
+    }
+
+    it("seats the screen apart from the players and lets it host alone", () => {
+      const { room, screen, phone } = salon();
+      expect(roomInfoOf(room)).toMatchObject({ salon: true, screen: true, host: -1, players: [{ seat: 0, name: "Léa" }] });
+      expect(replies(handle(room, phone, { type: "start" }, token))).toEqual([{ type: "error", code: "not-host" }]);
+      handle(room, screen, { type: "start" }, token);
+      expect(room.phase).toBe("playing");
+    });
+
+    it("refuses a second screen and screens in ordinary rooms", () => {
+      const { room, screen } = salon();
+      expect(replies(handle(room, null, { type: "join", name: "", screen: true }, token))).toEqual([{ type: "error", code: "invalid" }]);
+      expect(bound(handle(room, null, { type: "join", name: "", screen: true, token: screen }, token))).toBe(screen);
+      const plain = createRoom("ABCDE", "coral-reef", 0);
+      expect(replies(handle(plain, null, { type: "join", name: "", screen: true }, token))).toEqual([{ type: "error", code: "invalid" }]);
+    });
+
+    it("forwards phone aim to the screen only and records shots the screen plays for a seat", () => {
+      const { room, screen, phone } = salon();
+      expect(replies(handle(room, phone, { type: "aim", dx: 0.1, power: 0.5, fire: false }, token))).toEqual([{ type: "error", code: "invalid" }]);
+      handle(room, screen, { type: "start" }, token);
+      expect(handle(room, phone, { type: "aim", dx: 0.1, power: 0.5, fire: true }, token)).toEqual([
+        { kind: "screen", message: { type: "aim", seat: 0, dx: 0.1, power: 0.5, fire: true } },
+      ]);
+      expect(replies(handle(room, phone, { type: "shot", hole: 0, tick: 1, vx: 1, vz: 2 }, token))).toEqual([{ type: "error", code: "not-host" }]);
+      expect(replies(handle(room, screen, { type: "shot", hole: 0, tick: 1, vx: 1, vz: 2, seat: 3 }, token))).toEqual([{ type: "error", code: "invalid" }]);
+      handle(room, screen, { type: "shot", hole: 0, tick: 1, vx: 1, vz: 2, seat: 0 }, token);
+      expect(room.log).toEqual([{ type: "shot", seat: 0, hole: 0, tick: 1, vx: 1, vz: 2 }]);
+    });
+
+    it("broadcasts the screen status and validates it", () => {
+      const { room, screen } = salon();
+      const status = { active: 0, hole: 1, holes: 3, aiming: true, finished: false, strokes: [2] };
+      expect(handle(room, screen, { type: "status", status }, token)).toEqual([{ kind: "broadcast", message: { type: "status", status } }]);
+      expect(parseMessage(JSON.stringify({ type: "status", status: { ...status, active: 9 } }))).toBeNull();
+      expect(parseMessage(JSON.stringify({ type: "aim", dx: 0, power: 2, fire: false }))).toBeNull();
+    });
+
+    it("stays alive while the screen is connected", () => {
+      const { room, screen, phone } = salon();
+      disconnect(room, phone, 10);
+      expect(expire(room, 20).dead).toBe(false);
+      disconnect(room, screen, 30);
+      expect(roomInfoOf(room).screen).toBe(false);
+      expect(expire(room, 40).dead).toBe(true);
+    });
   });
 });

@@ -7,6 +7,8 @@ export const MAX_SHOT_SPEED = 8;
 /** Toutes les surfaces jouables sont à y ≥ 0 : sous ce seuil la balle a quitté la piste. */
 export const OUT_OF_BOUNDS_DEPTH = 0.15;
 export const PENALTY_STROKES = 1;
+/** Couleur de la balle de chaque siège. */
+export const PLAYER_COLORS = ["#ffffff", "#ff6fb1", "#52dcff", "#ffd166"] as const;
 
 export function shotSpeed(power: number): number {
   const p = Math.min(1, Math.max(0, power));
