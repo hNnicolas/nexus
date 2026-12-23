@@ -4,7 +4,7 @@ Salles de jeu en ligne sur Cloudflare Workers + Durable Objects (offre gratuite 
 
 Le serveur ne simule rien : il attribue les sièges, fixe l'ordre des coups et les diffuse. Chaque client rejoue la même physique déterministe (`games/mini-golf-world/src/lockstep.ts`).
 
-- `src/room.ts` : logique pure de la salle (testée sous Node).
+- `src/room.ts` : logique pure de la salle (testée sous Node), mode salon compris : écran partagé hors siège, visée des téléphones relayée à l'écran, état de partie diffusé par l'écran.
 - `src/index.ts` : Worker (création de salle, origines autorisées) et Durable Object `GolfRoom`.
 
 ## Développement

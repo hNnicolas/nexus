@@ -1,4 +1,4 @@
-import type { ClientMessage, LogEntry, RoomErrorCode, RoomInfo, ServerMessage } from "@nexus/shared-types";
+import type { ClientMessage, LogEntry, RoomErrorCode, RoomInfo, SalonStatus, ServerMessage } from "@nexus/shared-types";
 
 export const REALTIME_URL = process.env.NEXT_PUBLIC_REALTIME_URL?.replace(/\/$/, "") || null;
 
@@ -12,14 +12,18 @@ export interface RoomSnapshot {
   seat: number | null;
   room: RoomInfo | null;
   error: RoomErrorCode | "network" | null;
+  /** Salon : dernier état de la partie diffusé par l'écran. */
+  salon: SalonStatus | null;
 }
 
-export async function createRoom(course: string): Promise<string> {
+export type AimMessage = Extract<ServerMessage, { type: "aim" }>;
+
+export async function createRoom(course: string, salon = false): Promise<string> {
   if (!REALTIME_URL) throw new Error("realtime disabled");
   const res = await fetch(`${REALTIME_URL}/rooms`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ course }),
+    body: JSON.stringify(salon ? { course, salon } : { course }),
   });
   if (!res.ok) throw new Error(`room ${res.status}`);
   return ((await res.json()) as { code: string }).code;
@@ -33,7 +37,8 @@ export const tokenKey = (code: string) => `nexus:room:${code}`;
  */
 export class RoomClient {
   private ws: WebSocket | null = null;
-  private snapshot: RoomSnapshot = { status: "connecting", seat: null, room: null, error: null };
+  private snapshot: RoomSnapshot = { status: "connecting", seat: null, room: null, error: null, salon: null };
+  private readonly aimListeners = new Set<(m: AimMessage) => void>();
   private readonly listeners = new Set<() => void>();
   private readonly entryListeners = new Set<(e: LogEntry) => void>();
   private log: LogEntry[] = [];
@@ -45,6 +50,8 @@ export class RoomClient {
   constructor(
     readonly code: string,
     private readonly name: string,
+    /** Écran partagé d'un salon : il affiche la partie sans prendre de place de joueur. */
+    private readonly screen = false,
   ) {
     this.open();
   }
@@ -61,6 +68,12 @@ export class RoomClient {
     for (const e of this.log) fn(e);
     this.entryListeners.add(fn);
     return () => this.entryListeners.delete(fn);
+  }
+
+  /** Salon, côté écran : visée envoyée par les téléphones. */
+  onAim(fn: (m: AimMessage) => void): () => void {
+    this.aimListeners.add(fn);
+    return () => this.aimListeners.delete(fn);
   }
 
   send(message: ClientMessage): void {
@@ -91,7 +104,7 @@ export class RoomClient {
     this.ws = ws;
     ws.onopen = () => {
       const token = sessionStorage.getItem(tokenKey(this.code));
-      ws.send(JSON.stringify({ type: "join", name: this.name, ...(token ? { token } : {}) } satisfies ClientMessage));
+      ws.send(JSON.stringify({ type: "join", name: this.name, ...(token ? { token } : {}), ...(this.screen ? { screen: true } : {}) } satisfies ClientMessage));
       this.ping = setInterval(() => ws.readyState === WebSocket.OPEN && ws.send("ping"), PING_MS);
     };
     ws.onmessage = (event) => {
@@ -133,6 +146,12 @@ export class RoomClient {
         if (msg.index !== this.log.length) return;
         this.log.push(msg.entry);
         for (const l of this.entryListeners) l(msg.entry);
+        break;
+      case "aim":
+        for (const l of this.aimListeners) l(msg);
+        break;
+      case "status":
+        this.set({ salon: msg.status });
         break;
       case "error":
         this.set({ error: msg.code });

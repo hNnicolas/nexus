@@ -75,3 +75,40 @@
     opacity: 0;
   }
 }
+
+/* Mode salon : arène de nuit aux néons. */
+@utility salon-bg {
+  background:
+    radial-gradient(60rem 30rem at 15% -10%, rgb(154 117 255 / 0.35), transparent 70%),
+    radial-gradient(50rem 28rem at 110% 110%, rgb(105 217 232 / 0.25), transparent 70%),
+    var(--color-void);
+}
+
+@utility salon-panel {
+  @apply rounded-2xl border border-white/10 bg-coal/80 backdrop-blur;
+  box-shadow: 0 0 0 1px rgb(154 117 255 / 0.12), 0 12px 40px rgb(0 0 0 / 0.35);
+}
+
+@utility salon-choice {
+  @apply relative transition duration-200;
+  &:has(input:checked) {
+    border-color: var(--color-cyan);
+    box-shadow: 0 0 24px rgb(105 217 232 / 0.35);
+  }
+  &:has(input:focus-visible) {
+    outline: 2px solid var(--color-cyan);
+    outline-offset: 3px;
+  }
+}
+
+@utility salon-check {
+  @apply absolute top-3 right-3 hidden rounded-full bg-cyan px-2 py-0.5 text-xs font-medium text-void;
+  :has(input:checked) > & {
+    display: block;
+  }
+}
+
+@utility salon-pad {
+  border: 2px dashed;
+  background: radial-gradient(circle at 50% 40%, rgb(255 255 255 / 0.08), transparent 70%);
+}
