@@ -38,6 +38,7 @@ const PLATFORM_CAST: Record<string, readonly Cast[]> = {
   "mini-golf-world": [{ id: "rogue", clip: "Cheer" }, { id: "barbarian", clip: "Idle" }],
   "kart-universe": [{ id: "knight", clip: "Cheer", weapon: "1H_Sword" }, { id: "rogue_hooded", clip: "Idle" }],
   "kawaii-town": [{ id: "mage", clip: "Cheer" }, { id: "rogue", clip: "Idle" }],
+  "lantern-duel": [{ id: "knight", clip: "Idle", weapon: "1H_Sword" }, { id: "barbarian", clip: "Cheer" }],
   "party-rush": [{ id: "barbarian", clip: "Cheer" }, { id: "mage", clip: "Idle", weapon: "2H_Staff" }],
   "dungeon-zero": [{ id: "skeleton_warrior", clip: "Idle" }, { id: "skeleton_mage", clip: "Spellcasting" }],
   neocity: [{ id: "mage", clip: "Spellcasting", weapon: "2H_Staff" }, { id: "knight", clip: "Idle", weapon: "1H_Sword" }],

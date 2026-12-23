@@ -1,0 +1,637 @@
+import * as THREE from "three";
+import { GLTFLoader, type GLTF } from "three/addons/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
+import { cpuInput, createCpu, type Difficulty } from "./ai";
+import { FIGHTERS, type FighterId } from "./fighters";
+import { Btn, FPS, METER_MAX, STAGE_HALF, createMatch, stepMatch, timerSeconds, type Fighter, type Match, type MatchEvent, type MatchPhase } from "./sim";
+
+export type DuelMode = "cpu" | "versus";
+
+export interface DuelFighterView {
+  id: FighterId;
+  name: string;
+  hp: number;
+  max: number;
+  meter: number;
+  rounds: number;
+}
+
+export interface DuelState {
+  phase: "loading" | MatchPhase;
+  loaded: number;
+  round: number;
+  timer: number;
+  fighters: [DuelFighterView, DuelFighterView];
+  /** Annonce en cours : « Manche 1 », « Combattez ! », « K.-O. ! »… */
+  banner: string | null;
+  /** Dernière annonce à lire aux lecteurs d'écran. */
+  announce: string;
+  winner: 0 | 1 | null;
+  combo: { who: 0 | 1; hits: number } | null;
+}
+
+export interface DuelOptions {
+  assetBase: string;
+  p1: FighterId;
+  p2: FighterId;
+  mode: DuelMode;
+  difficulty: Difficulty;
+  reducedMotion: boolean;
+  onState(state: DuelState): void;
+  onError(error: "webgl" | "assets"): void;
+}
+
+export interface DuelHandle {
+  setPaused(paused: boolean): void;
+  setMuted(muted: boolean): void;
+  /** Boutons tactiles du joueur 1 (masque de `Btn`). */
+  setTouch(mask: number): void;
+  rematch(): void;
+  dispose(): void;
+}
+
+const KEYS_P1: Record<string, number> = { z: Btn.up, w: Btn.up, q: Btn.left, a: Btn.left, s: Btn.down, d: Btn.right, j: Btn.light, k: Btn.heavy, l: Btn.special, " ": Btn.up };
+const KEYS_P2: Record<string, number> = { arrowup: Btn.up, arrowleft: Btn.left, arrowdown: Btn.down, arrowright: Btn.right, "1": Btn.light, "2": Btn.heavy, "3": Btn.special };
+const WEARABLE = /Helmet|Hat|Cape|Cloak|Hood|Eyes|Jaw/;
+
+export const hasWebGL2 = () => {
+  try {
+    return !!document.createElement("canvas").getContext("webgl2");
+  } catch {
+    return false;
+  }
+};
+
+function createAudio() {
+  let ctx: AudioContext | null = null;
+  let muted = false;
+  const tone = (freq: number, at: number, dur: number, gain = 0.08, type: OscillatorType = "triangle", slide = 1) => {
+    if (muted) return;
+    ctx ??= new AudioContext();
+    const t = ctx.currentTime + at;
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, t);
+    o.frequency.exponentialRampToValueAtTime(freq * slide, t + dur);
+    g.gain.setValueAtTime(gain, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(ctx.destination);
+    o.start(t);
+    o.stop(t + dur);
+  };
+  return {
+    set muted(m: boolean) {
+      muted = m;
+    },
+    swing: () => tone(420, 0, 0.09, 0.03, "sine", 0.5),
+    hit: (heavy: boolean) => tone(heavy ? 120 : 190, 0, heavy ? 0.22 : 0.12, heavy ? 0.16 : 0.11, "square", 0.4),
+    block: () => tone(1500, 0, 0.07, 0.05, "square", 0.8),
+    shoot: () => tone(700, 0, 0.25, 0.05, "sine", 2),
+    bell: () => [523, 784].forEach((f, i) => tone(f, i * 0.12, 0.6, 0.07, "sine")),
+    ko: () => tone(90, 0, 0.9, 0.18, "sawtooth", 0.3),
+    win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.14, 0.5)),
+    dispose: () => void ctx?.close(),
+  };
+}
+
+type View = { root: THREE.Group; mixer: THREE.AnimationMixer; actions: Record<string, THREE.AnimationAction>; current: string; key: string; flip: boolean };
+
+export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle | null {
+  if (!hasWebGL2()) {
+    opts.onError("webgl");
+    return null;
+  }
+  const lowPower = matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 820;
+  const renderer = new THREE.WebGLRenderer({ antialias: !lowPower, powerPreference: "high-performance" });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, lowPower ? 1.25 : 2));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.shadowMap.enabled = !lowPower;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  container.appendChild(renderer.domElement);
+  renderer.domElement.setAttribute("aria-hidden", "true");
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color("#1b1534");
+  scene.fog = new THREE.Fog("#1b1534", 14, 40);
+  const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 80);
+  const audio = createAudio();
+  const disposables: { dispose(): void }[] = [];
+  const keep = <T extends { dispose(): void }>(d: T) => (disposables.push(d), d);
+
+  // Lumières : lune froide, lanternes chaudes.
+  scene.add(new THREE.HemisphereLight("#8ea0ff", "#3a2430", 1.1));
+  const moon = new THREE.DirectionalLight("#c9d4ff", 1.6);
+  moon.position.set(-6, 12, 8);
+  moon.castShadow = !lowPower;
+  moon.shadow.mapSize.set(1024, 1024);
+  Object.assign(moon.shadow.camera, { left: -10, right: 10, top: 6, bottom: -3, near: 1, far: 30 });
+  scene.add(moon);
+  const warm = new THREE.PointLight("#ffb46b", 18, 14, 1.6);
+  warm.position.set(0, 3.6, -1.5);
+  scene.add(warm);
+
+  // Dojo : estrade en planches, mur de shōji éclairés, ciel de nuit étoilé.
+  const plank = document.createElement("canvas");
+  plank.width = 512;
+  plank.height = 128;
+  const pg = plank.getContext("2d")!;
+  for (let i = 0; i < 8; i++) {
+    pg.fillStyle = i % 2 ? "#8a5a3c" : "#7a4f35";
+    pg.fillRect(0, i * 16, 512, 16);
+    pg.fillStyle = "rgba(0,0,0,0.25)";
+    pg.fillRect(0, i * 16 + 15, 512, 1);
+    for (let k = 0; k < 3; k++) pg.fillRect(((i * 137 + k * 171) % 512) | 0, i * 16, 1, 16);
+  }
+  const plankTex = keep(new THREE.CanvasTexture(plank));
+  plankTex.colorSpace = THREE.SRGBColorSpace;
+  plankTex.wrapS = plankTex.wrapT = THREE.RepeatWrapping;
+  plankTex.repeat.set(3, 2);
+  const floor = new THREE.Mesh(keep(new THREE.BoxGeometry(STAGE_HALF * 2 + 4, 0.4, 7)), keep(new THREE.MeshStandardMaterial({ map: plankTex, roughness: 0.7 })));
+  floor.position.y = -0.2;
+  floor.receiveShadow = true;
+  scene.add(floor);
+  const stepMat = keep(new THREE.MeshStandardMaterial({ color: "#3b2a2a", roughness: 0.9 }));
+  const step = new THREE.Mesh(keep(new THREE.BoxGeometry(STAGE_HALF * 2 + 6, 0.3, 1.2)), stepMat);
+  step.position.set(0, -0.35, 4);
+  scene.add(step);
+
+  const shoji = document.createElement("canvas");
+  shoji.width = 512;
+  shoji.height = 256;
+  const sg = shoji.getContext("2d")!;
+  sg.fillStyle = "#fff1d6";
+  sg.fillRect(0, 0, 512, 256);
+  sg.strokeStyle = "#5b3a2a";
+  sg.lineWidth = 6;
+  for (let x = 0; x <= 512; x += 64) sg.strokeRect(x, 0, 64, 256);
+  sg.lineWidth = 2;
+  for (let x = 0; x < 512; x += 32) sg.strokeRect(x, 0, 32, 256);
+  for (let y = 0; y < 256; y += 42) sg.strokeRect(0, y, 512, 42);
+  const shojiTex = keep(new THREE.CanvasTexture(shoji));
+  shojiTex.colorSpace = THREE.SRGBColorSpace;
+  const wall = new THREE.Mesh(keep(new THREE.PlaneGeometry(22, 4.4)), keep(new THREE.MeshStandardMaterial({ map: shojiTex, emissive: new THREE.Color("#ffb46b"), emissiveMap: shojiTex, emissiveIntensity: 0.55 })));
+  wall.position.set(0, 2.2, -3.4);
+  scene.add(wall);
+  const beamMat = keep(new THREE.MeshStandardMaterial({ color: "#4a2c22", roughness: 0.8 }));
+  for (const x of [-11, -5.5, 0, 5.5, 11]) {
+    const post = new THREE.Mesh(keep(new THREE.BoxGeometry(0.35, 5, 0.35)), beamMat);
+    post.position.set(x, 2.3, -3.2);
+    post.castShadow = true;
+    scene.add(post);
+  }
+  const lintel = new THREE.Mesh(keep(new THREE.BoxGeometry(23, 0.4, 0.5)), beamMat);
+  lintel.position.set(0, 4.6, -3.2);
+  scene.add(lintel);
+
+  const starsGeo = keep(new THREE.BufferGeometry());
+  const starPos = new Float32Array(600 * 3);
+  for (let i = 0; i < 600; i++) starPos.set([(Math.random() - 0.5) * 80, 6 + Math.random() * 20, -20 - Math.random() * 10], i * 3);
+  starsGeo.setAttribute("position", new THREE.BufferAttribute(starPos, 3));
+  scene.add(new THREE.Points(starsGeo, keep(new THREE.PointsMaterial({ color: "#ffffff", size: 0.08, fog: false }))));
+
+  // Pétales qui tombent devant le mur.
+  const petalCount = opts.reducedMotion ? 0 : 160;
+  const petalGeo = keep(new THREE.BufferGeometry());
+  const petalPos = new Float32Array(petalCount * 3);
+  for (let i = 0; i < petalCount; i++) petalPos.set([(Math.random() - 0.5) * 24, Math.random() * 7, -2.5 + Math.random() * 5], i * 3);
+  petalGeo.setAttribute("position", new THREE.BufferAttribute(petalPos, 3));
+  const petals = new THREE.Points(petalGeo, keep(new THREE.PointsMaterial({ color: "#ffb3d1", size: 0.09 })));
+  scene.add(petals);
+
+  // Étincelles d'impact : un petit nuage de points qui s'écarte et s'éteint.
+  const sparks: { points: THREE.Points; vel: Float32Array; life: number }[] = [];
+  const spark = (x: number, y: number, color: string, n: number) => {
+    const geo = new THREE.BufferGeometry();
+    const pos = new Float32Array(n * 3);
+    const vel = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      pos.set([x, y, 0.3], i * 3);
+      const a = Math.random() * Math.PI * 2;
+      const s = 2 + Math.random() * 4;
+      vel.set([Math.cos(a) * s, Math.sin(a) * s, (Math.random() - 0.5) * 2], i * 3);
+    }
+    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    const points = new THREE.Points(geo, new THREE.PointsMaterial({ color, size: 0.12, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    scene.add(points);
+    sparks.push({ points, vel, life: 0.35 });
+  };
+
+  const projectileMeshes = new Map<object, THREE.Mesh>();
+  const projectileMats = {
+    orb: keep(new THREE.MeshBasicMaterial({ color: "#c9a2ff" })),
+    star: keep(new THREE.MeshBasicMaterial({ color: "#ffe08a" })),
+    bolt: keep(new THREE.MeshBasicMaterial({ color: "#fff4c2" })),
+  };
+  const sphereGeo = keep(new THREE.IcosahedronGeometry(0.5, 2));
+  const boltGeo = keep(new THREE.CylinderGeometry(0.04, 0.04, 1, 6).rotateZ(Math.PI / 2));
+
+  const views: (View | null)[] = [null, null];
+  let match: Match = createMatch(opts.p1, opts.p2);
+  const cpu = createCpu(opts.difficulty, 1 + Math.floor(Math.random() * 1e6));
+  let loaded = 0;
+  let ready = false;
+  let paused = false;
+  let disposed = false;
+  let banner: string | null = null;
+  let bannerUntil = 0;
+  let announce = "";
+  let combo: DuelState["combo"] = null;
+  let comboUntil = 0;
+  let shake = 0;
+  let clock = 0;
+
+  const say = (text: string, seconds = 1.4) => {
+    banner = text;
+    bannerUntil = clock + seconds;
+    announce = text;
+  };
+
+  // Chargement : les deux combattants et le décor de Sakura World.
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const urls = [
+    `${opts.assetBase}/characters/${FIGHTERS[opts.p1].model}.glb`,
+    `${opts.assetBase}/characters/${FIGHTERS[opts.p2].model}.glb`,
+    `${opts.assetBase}/../kawaii-town/props/japanese_paper_lantern.glb`,
+    `${opts.assetBase}/../kawaii-town/props/japanese_stone_lantern.glb`,
+    `${opts.assetBase}/../kawaii-town/vegetation/sakura_tree_low_poly.glb`,
+  ];
+  const unique = [...new Set(urls)];
+  let done = 0;
+  const cache = new Map(
+    unique.map((u) => [
+      u,
+      loader.loadAsync(u).then((g) => {
+        done++;
+        loaded = done / unique.length;
+        emit(true);
+        return g;
+      }),
+    ]),
+  );
+  const loads = urls.map((u) => cache.get(u)!);
+
+  const fit = (src: THREE.Object3D, height: number) => {
+    const o = src.clone(true);
+    const box = new THREE.Box3().setFromObject(o);
+    const s = height / (box.max.y - box.min.y || 1);
+    o.scale.multiplyScalar(s);
+    const c = box.getCenter(new THREE.Vector3());
+    o.position.set(-c.x * s, -box.min.y * s, -c.z * s);
+    const g = new THREE.Group();
+    g.add(o);
+    g.traverse((m) => m instanceof THREE.Mesh && (m.castShadow = !lowPower));
+    return g;
+  };
+
+  const makeView = (gltf: GLTF, id: FighterId): View => {
+    const def = FIGHTERS[id];
+    const root = cloneSkinned(gltf.scene) as THREE.Group;
+    root.traverse((o) => {
+      if (o instanceof THREE.Mesh) {
+        o.castShadow = !lowPower;
+        if (!(o instanceof THREE.SkinnedMesh)) o.visible = def.gear.includes(o.name) || WEARABLE.test(o.name);
+      }
+    });
+    const box = new THREE.Box3().setFromObject(root);
+    root.scale.setScalar(1.8 / (box.max.y - box.min.y || 1));
+    const holder = new THREE.Group();
+    holder.add(root);
+    scene.add(holder);
+    const mixer = new THREE.AnimationMixer(root);
+    const actions: Record<string, THREE.AnimationAction> = {};
+    for (const c of gltf.animations) actions[c.name] = mixer.clipAction(c);
+    actions[def.idle]?.play();
+    return { root: holder, mixer, actions, current: def.idle, key: "", flip: false };
+  };
+
+  Promise.all(loads)
+    .then(([g1, g2, lantern, stone, tree]) => {
+      if (disposed) return;
+      views[0] = makeView(g1!, opts.p1);
+      views[1] = makeView(g2!, opts.p2);
+      const [l, st, tr] = [lantern, stone, tree];
+      if (l) for (const x of [-8, -4, 0, 4, 8]) {
+        const o = fit(l.scene, 0.7);
+        o.position.set(x, 3.4, -2.4);
+        scene.add(o);
+      }
+      if (st) for (const x of [-9.5, 9.5]) {
+        const o = fit(st.scene, 1.6);
+        o.position.set(x, 0, 1.5);
+        scene.add(o);
+      }
+      if (tr) for (const [x, z, h] of [[-12, -5, 7], [12.5, -6, 8], [-15, 2, 6]] as const) {
+        const o = fit(tr.scene, h);
+        o.position.set(x, 0, z);
+        scene.add(o);
+      }
+      ready = true;
+      emit(true);
+    })
+    .catch((err: unknown) => {
+      console.error(err);
+      if (!disposed) opts.onError("assets");
+    });
+
+  // Entrées : clavier, manettes, boutons tactiles.
+  const keys = new Set<string>();
+  /** Touches enfoncées depuis la dernière image de simulation : un appui bref entre deux images compte quand même. */
+  const tapped = new Set<string>();
+  let touchMask = 0;
+  const onKeyDown = (e: KeyboardEvent) => {
+    const k = e.key.toLowerCase();
+    if (k in KEYS_P1 || k in KEYS_P2) e.preventDefault();
+    keys.add(k);
+    tapped.add(k);
+  };
+  const onKeyUp = (e: KeyboardEvent) => keys.delete(e.key.toLowerCase());
+  const onBlur = () => keys.clear();
+  container.addEventListener("keydown", onKeyDown);
+  container.addEventListener("keyup", onKeyUp);
+  container.addEventListener("blur", onBlur);
+
+  const fromKeys = (map: Record<string, number>) => {
+    let mask = 0;
+    for (const k of keys) mask |= map[k] ?? 0;
+    for (const k of tapped) mask |= map[k] ?? 0;
+    return mask;
+  };
+  const fromPad = (pad: Gamepad | null | undefined) => {
+    if (!pad?.connected) return 0;
+    const ax = pad.axes[0] ?? 0;
+    const ay = pad.axes[1] ?? 0;
+    const b = (i: number) => !!pad.buttons[i]?.pressed;
+    let mask = 0;
+    if (ax < -0.4 || b(14)) mask |= Btn.left;
+    if (ax > 0.4 || b(15)) mask |= Btn.right;
+    if (ay > 0.5 || b(13)) mask |= Btn.down;
+    if (ay < -0.6 || b(12) || b(0)) mask |= Btn.up;
+    if (b(2)) mask |= Btn.light;
+    if (b(3)) mask |= Btn.heavy;
+    if (b(1)) mask |= Btn.special;
+    if (b(5)) mask |= Btn.light | Btn.heavy;
+    return mask;
+  };
+
+  const handleEvents = (events: MatchEvent[]) => {
+    for (const e of events) {
+      if (e.type === "round") say(e.round === 1 && match.f[0].rounds === 0 && match.f[1].rounds === 0 ? "Manche 1" : `Manche ${e.round}`, 1.3);
+      else if (e.type === "fight") {
+        audio.bell();
+        say("Combattez !", 0.9);
+      } else if (e.type === "attack") audio.swing();
+      else if (e.type === "projectile") audio.shoot();
+      else if (e.type === "clash") spark(e.x, e.y, "#ffffff", 24);
+      else if (e.type === "hit") {
+        if (e.blocked) audio.block();
+        else audio.hit(e.heavy);
+        spark(e.x, e.y, e.blocked ? "#8fd3ff" : e.heavy ? "#ffb347" : "#fff1c2", e.blocked ? 10 : e.heavy ? 26 : 16);
+        if (!e.blocked && !opts.reducedMotion) shake = e.heavy ? 0.16 : 0.07;
+        if (!e.blocked && e.combo >= 2) {
+          combo = { who: e.who, hits: e.combo };
+          comboUntil = clock + 1.2;
+        }
+      } else if (e.type === "ko") {
+        audio.ko();
+        say(e.timeout ? "Temps écoulé !" : e.loser === null ? "Double K.-O. !" : "K.-O. !", 1.6);
+      } else if (e.type === "roundWin") {
+        const text = e.winner === null ? "Égalité pour cette manche" : `${match.f[e.winner].def.name} remporte la manche`;
+        setTimeout(() => !disposed && say(text, 1.4), 1600);
+      } else if (e.type === "match") {
+        audio.win();
+        say(e.winner === null ? "Match nul !" : `${match.f[e.winner].def.name} gagne le duel !`, 9999);
+      }
+    }
+  };
+
+  const clipFor = (f: Fighter, v: View): { name: string; once?: boolean; speed?: number; restart?: string } => {
+    const def = f.def;
+    if (f.move) {
+      const mv = def.moves[f.move];
+      const clip = v.actions[mv.clip]?.getClip();
+      const speed = clip ? clip.duration / ((mv.startup + mv.active + mv.recovery) / FPS) : 1;
+      return { name: mv.clip, once: true, speed: Math.min(3, Math.max(0.5, speed)), restart: `${f.move}` };
+    }
+    switch (f.state) {
+      case "walk":
+        return { name: "Walking_A" };
+      case "back":
+        return { name: "Walking_Backwards" };
+      case "jump":
+        return { name: "Jump_Idle" };
+      case "hit":
+        return { name: f.combo % 2 ? "Hit_A" : "Hit_B", once: true, restart: `hit${f.combo}` };
+      case "block":
+        return { name: "Block_Hit", once: true };
+      case "dodge":
+        return { name: Math.sign(f.vx) === f.facing ? "Dodge_Forward" : "Dodge_Backward", once: true, speed: 1.6 };
+      case "knockdown":
+        return f.hp > 0 && f.stun < 24 ? { name: "Lie_StandUp", once: true, speed: 1.6 } : { name: "Death_A", once: true, speed: 1.4 };
+      case "ko":
+        return { name: "Death_A", once: true };
+      case "win":
+        return { name: "Cheer" };
+      default:
+        return { name: def.idle };
+    }
+  };
+
+  const animate = (i: 0 | 1, dt: number, frozen: boolean) => {
+    const v = views[i];
+    if (!v) return;
+    const f = match.f[i];
+    v.root.position.set(f.x, f.y, 0);
+    v.root.rotation.y = f.facing === 1 ? Math.PI / 2 : -Math.PI / 2;
+    // Clignote pendant l'invulnérabilité au réveil.
+    v.root.visible = !(f.invuln > 0 && !f.move && f.state === "idle" && Math.floor(clock * 20) % 2 === 0);
+    const want = clipFor(f, v);
+    const action = v.actions[want.name] ?? v.actions[f.def.idle];
+    if (!action) return;
+    const key = `${want.name}:${want.restart ?? ""}:${f.state === "attack" || f.move ? f.t < 2 : ""}`;
+    if (want.name !== v.current || (want.restart && key !== v.key && (f.t < 2 || f.state === "hit"))) {
+      const prev = v.actions[v.current];
+      action.reset();
+      action.setLoop(want.once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity);
+      action.clampWhenFinished = !!want.once;
+      action.timeScale = want.speed ?? 1;
+      action.play();
+      if (prev && prev !== action) prev.crossFadeTo(action, 0.08, false);
+      v.current = want.name;
+    }
+    v.key = key;
+    if (!frozen) v.mixer.update(dt);
+  };
+
+  let lastEmit = 0;
+  let lastKey = "";
+  const emit = (force = false) => {
+    const now = performance.now();
+    if (!force && now - lastEmit < 100) return;
+    lastEmit = now;
+    const view = (f: Fighter): DuelFighterView => ({ id: f.id, name: f.def.name, hp: Math.ceil(f.hp), max: f.def.health, meter: Math.floor(f.meter), rounds: f.rounds });
+    const state: DuelState = {
+      phase: ready ? match.phase : "loading",
+      loaded,
+      round: match.round,
+      timer: timerSeconds(match),
+      fighters: [view(match.f[0]), view(match.f[1])],
+      banner: clock < bannerUntil ? banner : null,
+      announce,
+      winner: match.winner,
+      combo: clock < comboUntil ? combo : null,
+    };
+    const key = JSON.stringify(state);
+    if (key === lastKey) return;
+    lastKey = key;
+    opts.onState(state);
+  };
+
+  const resize = () => {
+    const w = container.clientWidth || 1;
+    const h = container.clientHeight || 1;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  };
+  const ro = new ResizeObserver(resize);
+  ro.observe(container);
+  resize();
+
+  let raf = 0;
+  let last = performance.now();
+  let acc = 0;
+  const camPos = new THREE.Vector3(0, 2, 9);
+  const frame = (now: number) => {
+    raf = requestAnimationFrame(frame);
+    const dt = Math.min(0.1, (now - last) / 1000);
+    last = now;
+    if (paused) return;
+    clock += dt;
+    if (ready && match.phase !== "over") {
+      acc += dt;
+      while (acc >= 1 / FPS) {
+        acc -= 1 / FPS;
+        const p1 = fromKeys(KEYS_P1) | (opts.mode === "cpu" ? fromKeys(KEYS_P2) : 0) | touchMask | fromPad(navigator.getGamepads?.()[0]);
+        const p2 = opts.mode === "cpu" ? cpuInput(match, 1, cpu) : fromKeys(KEYS_P2) | fromPad(navigator.getGamepads?.()[1]);
+        const hp = match.f[0].hp + match.f[1].hp;
+        tapped.clear();
+        handleEvents(stepMatch(match, [p1, p2]));
+        if (match.f[0].hp + match.f[1].hp !== hp) emit(true);
+      }
+    }
+    const frozen = match.hitstop > 0;
+    animate(0, dt, frozen);
+    animate(1, dt, frozen);
+
+    for (const p of match.projectiles) {
+      let mesh = projectileMeshes.get(p);
+      const mv = match.f[p.owner].def.moves[p.move].projectile!;
+      if (!mesh) {
+        mesh = new THREE.Mesh(mv.kind === "bolt" ? boltGeo : sphereGeo, projectileMats[mv.kind]);
+        mesh.scale.setScalar(mv.kind === "bolt" ? 0.8 : mv.size);
+        scene.add(mesh);
+        projectileMeshes.set(p, mesh);
+      }
+      mesh.position.set(p.x, p.y, 0);
+      if (mv.kind !== "bolt") mesh.rotation.y += dt * 6;
+    }
+    for (const [p, mesh] of projectileMeshes)
+      if (!match.projectiles.includes(p as Match["projectiles"][number])) {
+        scene.remove(mesh);
+        projectileMeshes.delete(p);
+      }
+
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const s = sparks[i]!;
+      s.life -= dt;
+      const pos = s.points.geometry.getAttribute("position") as THREE.BufferAttribute;
+      for (let k = 0; k < pos.count; k++) pos.setXYZ(k, pos.getX(k) + s.vel[k * 3]! * dt, pos.getY(k) + s.vel[k * 3 + 1]! * dt, pos.getZ(k) + s.vel[k * 3 + 2]! * dt);
+      pos.needsUpdate = true;
+      (s.points.material as THREE.PointsMaterial).opacity = Math.max(0, s.life / 0.35);
+      if (s.life <= 0) {
+        scene.remove(s.points);
+        s.points.geometry.dispose();
+        (s.points.material as THREE.Material).dispose();
+        sparks.splice(i, 1);
+      }
+    }
+
+    if (petalCount) {
+      for (let i = 0; i < petalCount; i++) {
+        petalPos[i * 3] = petalPos[i * 3]! + Math.sin(clock + i) * 0.3 * dt;
+        petalPos[i * 3 + 1] = petalPos[i * 3 + 1]! - 0.5 * dt;
+        if (petalPos[i * 3 + 1]! < 0) petalPos[i * 3 + 1] = 7;
+      }
+      petalGeo.attributes.position!.needsUpdate = true;
+    }
+    warm.intensity = 18 + Math.sin(clock * 3) * (opts.reducedMotion ? 0 : 1.5);
+
+    // Caméra latérale : centrée entre les deux combattants, recule quand ils s'éloignent.
+    const [a, b] = match.f;
+    const mid = THREE.MathUtils.clamp((a.x + b.x) / 2, -STAGE_HALF + 3, STAGE_HALF - 3);
+    const sep = Math.abs(a.x - b.x);
+    const aspect = Math.max(0.6, camera.aspect);
+    const dist = THREE.MathUtils.clamp((7.5 + sep * 0.8) / Math.min(1.2, aspect), 8.5, 18);
+    camPos.lerp(new THREE.Vector3(mid, 1.9 + Math.max(a.y, b.y) * 0.3, dist), 1 - Math.exp(-dt * 6));
+    camera.position.copy(camPos);
+    if (shake > 0) {
+      camera.position.x += (Math.random() - 0.5) * shake;
+      camera.position.y += (Math.random() - 0.5) * shake;
+      shake = Math.max(0, shake - dt);
+    }
+    camera.lookAt(camPos.x, 1.15, 0);
+    moon.target.position.set(mid, 0, 0);
+    moon.position.set(mid - 6, 12, 8);
+    renderer.render(scene, camera);
+    emit();
+  };
+  raf = requestAnimationFrame(frame);
+  emit(true);
+
+  return {
+    setPaused(v) {
+      paused = v;
+      keys.clear();
+      if (!v) {
+        last = performance.now();
+        container.focus();
+      }
+    },
+    setMuted(m) {
+      audio.muted = m;
+    },
+    setTouch(mask) {
+      touchMask = mask;
+    },
+    rematch() {
+      match = createMatch(opts.p1, opts.p2);
+      banner = null;
+      announce = "Revanche !";
+      combo = null;
+      acc = 0;
+      emit(true);
+      container.focus();
+    },
+    dispose() {
+      disposed = true;
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      container.removeEventListener("keydown", onKeyDown);
+      container.removeEventListener("keyup", onKeyUp);
+      container.removeEventListener("blur", onBlur);
+      audio.dispose();
+      scene.traverse((o) => {
+        if (o instanceof THREE.Mesh || o instanceof THREE.Points) {
+          o.geometry.dispose();
+          for (const m of [o.material].flat()) (m as THREE.Material).dispose();
+        }
+      });
+      for (const d of disposables) d.dispose();
+      renderer.dispose();
+      renderer.domElement.remove();
+    },
+  };
+}

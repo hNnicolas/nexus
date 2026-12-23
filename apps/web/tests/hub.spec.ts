@@ -12,7 +12,7 @@ test("hub renders the 3D city and lists every portal @responsive", async ({ page
   await page.goto("/hub");
   await expect(page.locator("h1")).toHaveText("La cité flottante");
   const portals = page.getByRole("region", { name: "Les portails" }).getByRole("link");
-  await expect(portals).toHaveCount(6);
+  await expect(portals).toHaveCount(7);
   await expect(portal(page, "Mini Golf World")).toHaveAttribute("href", "/games/mini-golf-world/play");
   await expect(portal(page, "Kart Universe")).toHaveAttribute("href", "/games/kart-universe/play");
   await expect(portal(page, "Party Rush")).toHaveAttribute("href", "/games/party-rush");

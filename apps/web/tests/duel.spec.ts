@@ -1,0 +1,39 @@
+import { expect, test } from "@playwright/test";
+
+test("lantern duel: pick fighters, fight the CPU, pause and resume", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => m.type() === "error" && !m.text().includes("Failed to load resource") && errors.push(m.text()));
+  await page.goto("/games/lantern-duel/play");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Lantern Duel");
+  await page.getByRole("group", { name: "Joueur 1 : votre combattant" }).getByText("Kaede").click();
+  await page.getByRole("group", { name: "Adversaire" }).getByText("Sora").click();
+  await page.getByRole("group", { name: "Difficulté" }).getByText("Facile").click();
+  await page.getByRole("button", { name: "Combattre" }).click();
+
+  const arena = page.getByRole("application", { name: "Arène de Lantern Duel" });
+  const p2 = page.getByRole("meter", { name: "Santé de Sora" });
+  await expect(p2).toHaveAttribute("aria-valuetext", "950 sur 950", { timeout: 90_000 });
+  await expect(page.getByRole("meter", { name: "Santé de Kaede" })).toBeVisible();
+  await expect(page.getByRole("status")).toHaveText("Combattez !", { timeout: 10_000 });
+  await expect(arena).toBeFocused();
+
+  await page.keyboard.down("d");
+  await page.waitForTimeout(1500);
+  await page.keyboard.up("d");
+  await expect(async () => {
+    await page.keyboard.press("j");
+    await page.keyboard.press("j");
+    await page.keyboard.down("d");
+    await page.waitForTimeout(200);
+    await page.keyboard.up("d");
+    expect(Number((await p2.getAttribute("aria-valuenow")) ?? 950)).toBeLessThan(950);
+  }).toPass({ timeout: 20_000 });
+
+  await page.keyboard.press("Escape");
+  const pause = page.getByRole("dialog", { name: "Pause" });
+  await expect(pause.getByRole("button", { name: "Reprendre" })).toBeFocused();
+  await pause.getByRole("button", { name: "Reprendre" }).click();
+  await expect(pause).toBeHidden();
+  expect(errors).toEqual([]);
+});

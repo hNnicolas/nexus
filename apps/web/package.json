@@ -19,6 +19,7 @@
     "@nexus/game-sdk": "workspace:*",
     "@nexus/kart-universe": "workspace:*",
     "@nexus/kawaii-town": "workspace:*",
+    "@nexus/lantern-duel": "workspace:*",
     "@nexus/mini-golf-world": "workspace:*",
     "@nexus/shared-types": "workspace:*",
     "next": "16.5.3",

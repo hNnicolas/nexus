@@ -88,6 +88,23 @@ explore.ts    boucle de jeu : entrées, interactions (E), animaux, objets à ram
 - **Saisons et météo** : printemps (pétales de sakura), été, automne (feuilles d'érable), hiver (neige qui tient au sol jusqu'au printemps). Beau temps, nuages, pluie ou neige : ciel désaturé, soleil et ombres voilés, brouillard plus proche, pluie en traits et neige en flocons autour du joueur (un appel de dessin chacune, rien si l'utilisateur préfère moins d'animations). La pluie arrose le potager et attire les koï dorées ; son bruit est synthétisé (bruit filtré), sans fichier audio. Le HUD écrit saison et météo en toutes lettres.
 - **Potager** : six parcelles au jardin de la vieille ville (Nature Kit de Kenney, CC0). Navet, carotte, potiron ; une plante ne pousse que dans une terre humide, assombrie après l'arrosage. Parcelles et carnet de pêche sont sauvegardés ; une ancienne sauvegarde reçoit un potager vide et les nouvelles missions débloquées.
 
+## Lantern Duel (combat)
+
+Le paquet `games/lantern-duel` sépare la simulation du rendu :
+
+```
+fighters.ts   cinq combattants originaux : statistiques, attaques (images de mise en route, frappe, récupération), portée, recul
+sim.ts        match à 60 images/s, sans rendu ni hasard : garde en reculant, esquive, sauts, projectiles qui s'annulent,
+              enchaînements (coup rapide annulé dans un coup fort), dégâts dégressifs, armure, mise au sol, arrêt sur image,
+              jauge de furie, manches de 99 s, deux manches gagnantes
+ai.ts         ordinateur en trois niveaux (temps de réaction, garde, enchaînements, anti-aérien), à graine
+game.ts       rendu Three.js vu de côté : dojo procédural, lanternes et cerisiers de Sakura World, étincelles, secousses
+```
+
+- **Modèles** : KayKit Adventurers (CC0), un fichier par combattant avec seulement ses animations (environ 690 Ko). Les pièces d'équipement inutiles sont masquées ; la durée de chaque clip est calée sur celle de l'attaque.
+- **Entrées** : clavier (deux joueurs sur le même clavier), manettes, boutons tactiles. Un appui plus bref qu'une image est conservé jusqu'à l'image de simulation suivante.
+- **Accessibilité** : santé et furie en `meter` avec valeur écrite, temps restant lisible, annonces (« Combattez ! », « K.-O. ! », vainqueur) dans une région `status`, pause en fenêtre modale.
+
 ## Kawaii Town
 
 - **Matsuri** : une journée de 10 h à 19 h (4 min). Trois des cinq stands de la ville (food truck, yatai, kakigōri, restaurant Kawazuya, soba Inakaya) passent commande à la fois ; la patience tient compte de la distance à parcourir. Le joueur ramasse les friandises demandées (six au plus) et sert à temps : combo jusqu'à ×3, pourboire, rush de midi ×1,5 ; commande perdue, le combo retombe. Distributeurs : 7 s de turbo. Objectifs : trois étoiles (2 500, 5 000, 8 000 ¥), feu d'artifice dès la première. Cinq tampons de lieux célèbres (300 ¥ chacun) remplissent un carnet gardé dans le navigateur, qui débloque des personnages.

@@ -3,7 +3,7 @@ import { COURSES, coursePar } from "@nexus/mini-golf-world/courses";
 import type { GameGenre, GameManifest, GameSlug } from "@nexus/shared-types";
 
 /**
- * Catalogue statique en attendant l'API : trois jeux sont jouables aujourd'hui,
+ * Catalogue statique en attendant l'API : quatre jeux sont jouables aujourd'hui,
  * les autres sont annoncés avec leur statut réel.
  */
 export const GAMES: readonly GameManifest[] = [
@@ -50,6 +50,21 @@ export const GAMES: readonly GameManifest[] = [
     controls: ["keyboard", "touch", "gamepad"],
     palette: { from: "#ff9ec7", via: "#ffd6e7", to: "#9fe3d0", accent: "#ff7eb6" },
     features: ["Monde ouvert et 5 habitants", "8 missions, sac et boutique", "Pêche à l'étang et potager", "Saisons, pluie et neige", "Cycle jour/nuit, sauvegarde", "Défi Matsuri chronométré"],
+    sdkVersion: "0.1.0",
+  },
+  {
+    slug: "lantern-duel",
+    title: "Lantern Duel",
+    tagline: "Duels en deux manches gagnantes dans un dojo éclairé aux lanternes.",
+    description:
+      "Un jeu de combat en 3D vu de côté. Cinq combattants originaux, chacun avec son style : Tetsu et son bouclier, Brann et sa hache, Lumi et ses orbes de lumière, Kaede et ses dagues, Sora et son arbalète. Coups rapides et coups forts, attaque spéciale, garde en reculant, esquive roulée, enchaînements et jauge de furie pour une attaque ultime. Affrontez l'ordinateur en trois niveaux de difficulté, ou un ami sur le même clavier.",
+    genre: "fighting",
+    availability: "playable",
+    modes: ["solo", "multiplayer"],
+    players: { min: 1, max: 2 },
+    controls: ["keyboard", "touch", "gamepad"],
+    palette: { from: "#1b1534", via: "#5a2a4a", to: "#ffb46b", accent: "#ffb46b" },
+    features: ["5 combattants originaux", "Garde, esquive, enchaînements", "Jauge de furie et attaques ultimes", "Contre l'ordinateur ou à deux"],
     sdkVersion: "0.1.0",
   },
   {
@@ -106,6 +121,7 @@ export const GENRE_LABELS: Record<GameGenre, string> = {
   "action-rpg": "Action-RPG",
   strategy: "Stratégie",
   casual: "Détente",
+  fighting: "Combat",
 };
 
 export const MODE_LABELS = { solo: "Solo", multiplayer: "Multijoueur", coop: "Coopération" } as const;
