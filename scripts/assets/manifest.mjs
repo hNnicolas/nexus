@@ -36,7 +36,7 @@ for (const a of await loadSources()) {
   const integrated = code.includes(a.id);
   const tested = files.some((f) => e2e.includes(`${a.category}/${f}`));
   const status = tested ? "TESTED" : integrated ? "INTEGRATED" : files.length ? "OPTIMIZED" : meta.id ? "DOWNLOADED" : "LICENSE_VERIFIED";
-  const optim = { model: `GLB meshopt, textures WebP ${a.textureSize ?? 512} px`, texture: "WebP 1024 px", hdri: "aucune (HDR 1k d'origine)", bundle: `GLB unique meshopt (${a.files?.length} modèles), texture WebP 512 px` }[a.kind];
+  const optim = { model: `GLB meshopt, textures WebP ${a.textureSize ?? 512} px`, texture: "WebP 1024 px", hdri: "aucune (HDR 1k d'origine)", bundle: `GLB unique meshopt (${a.files?.length} modèles), texture WebP 512 px`, animations: `GLB meshopt, ${a.keepAnimations?.length} animations rééchantillonnées, sans maillage` }[a.kind];
   credits.push({
     name: meta.name ?? a.id,
     authors: meta.authors ?? [],

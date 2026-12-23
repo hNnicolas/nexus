@@ -3,7 +3,7 @@ import { copyFile, mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
-import { dedup, mergeDocuments, meshopt, prune, simplify, textureCompress, unpartition, weld } from "@gltf-transform/functions";
+import { dedup, mergeDocuments, meshopt, prune, resample, simplify, textureCompress, unpartition, weld } from "@gltf-transform/functions";
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from "meshoptimizer";
 import sharp from "sharp";
 import { ASSETS, CACHE, exists, loadSources, outputDir } from "./lib.mjs";
@@ -136,6 +136,36 @@ async function optimizeBundle(asset, src, out) {
   return { files: [file], triangles: { before, after: triangleCount(doc) } };
 }
 
+/** Bibliothèque d'animations partagée : les clips de plusieurs fichiers sur un même squelette, sans maillage. */
+async function optimizeAnimations(asset, src, out) {
+  const doc = await io.read(join(src, asset.files[0]));
+  const bones = new Map(doc.getRoot().listNodes().map((n) => [n.getName(), n]));
+  for (const file of asset.files.slice(1)) {
+    const part = await io.read(join(src, file));
+    const map = mergeDocuments(doc, part);
+    for (const anim of part.getRoot().listAnimations())
+      for (const channel of map.get(anim).listChannels()) channel.setTargetNode(bones.get(channel.getTargetNode()?.getName()) ?? null);
+    for (const scene of part.getRoot().listScenes()) map.get(scene).dispose();
+    for (const node of part.getRoot().listNodes()) map.get(node).dispose();
+  }
+  keepAnimations(doc, asset.keepAnimations);
+  // Seules les rotations voyagent d'un corps à l'autre : les translations des os imposeraient les proportions du mannequin.
+  const moving = new Set(asset.translationBones ?? []);
+  for (const anim of doc.getRoot().listAnimations())
+    for (const channel of anim.listChannels()) {
+      const path = channel.getTargetPath();
+      if (path === "rotation" || (path === "translation" && moving.has(channel.getTargetNode()?.getName()))) continue;
+      channel.getSampler()?.dispose();
+      channel.dispose();
+    }
+  for (const skin of doc.getRoot().listSkins()) skin.dispose();
+  for (const mesh of doc.getRoot().listMeshes()) mesh.dispose();
+  await doc.transform(unpartition(), resample(), dedup(), prune({ keepLeaves: true }), meshopt({ encoder: MeshoptEncoder, level: "high" }));
+  const file = join(out, `${asset.id}.glb`);
+  await io.write(file, doc);
+  return { files: [file] };
+}
+
 async function optimizeTexture(asset, src, out) {
   const files = [];
   for (const suffix of ["diff", "nor", "rough"]) {
@@ -160,7 +190,7 @@ for (const asset of await loadSources()) {
   const src = join(CACHE, asset.source, asset.id);
   const out = outputDir(asset);
   await mkdir(out, { recursive: true });
-  const fn = { model: optimizeModel, texture: optimizeTexture, hdri: optimizeHdri, bundle: optimizeBundle }[asset.kind];
+  const fn = { model: optimizeModel, texture: optimizeTexture, hdri: optimizeHdri, bundle: optimizeBundle, animations: optimizeAnimations }[asset.kind];
   const result = await fn(asset, src, out);
   const bytes = (await Promise.all(result.files.map((f) => stat(f)))).reduce((s, st) => s + st.size, 0);
   report[asset.id] = { ...result, bytes, files: result.files.map((f) => relative(ASSETS, f)) };

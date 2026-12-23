@@ -95,6 +95,15 @@ describe("duel", () => {
     expect(m.phase).toBe("over");
   });
 
+  it("keeps fighters apart even when one is pinned against a wall", () => {
+    const m = fight("kaede", "tetsu");
+    m.f[0].x = -6.5;
+    m.f[1].x = -5;
+    run(m, () => [Btn.left, Btn.left], 240);
+    expect(m.f[0].x).toBeGreaterThanOrEqual(-7);
+    expect(m.f[1].x - m.f[0].x).toBeGreaterThan(0.85);
+  });
+
   it("decides a timeout on remaining health", () => {
     const m = fight();
     m.f[0].hp -= 100;

@@ -7,7 +7,7 @@ export const ROUND_SECONDS = 99;
 export const ROUNDS_TO_WIN = 2;
 export const METER_MAX = 1000;
 const GRAVITY = 30;
-const BODY = 0.38;
+const BODY = 0.45;
 const INTRO_FRAMES = 90;
 const KO_FRAMES = 180;
 const BUFFER = 6;
@@ -330,6 +330,14 @@ function separate(m: Match) {
       f.x = Math.sign(f.x) * STAGE_HALF;
       if (f.state === "hit" || f.state === "block") o.x -= Math.sign(f.x) * out;
     }
+  }
+  // Le mur a pu ramener l'un sur l'autre : celui qui n'est pas acculé recule de tout le chevauchement.
+  const d = b.x - a.x;
+  const left = BODY * 2 - Math.abs(d);
+  if (left > 0 && Math.abs(a.y - b.y) < 1.6) {
+    const s = Math.sign(d) || 1;
+    if (Math.abs(a.x) >= STAGE_HALF) b.x += s * left;
+    else a.x -= s * left;
   }
 }
 
