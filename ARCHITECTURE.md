@@ -101,7 +101,9 @@ ai.ts         ordinateur en trois niveaux (temps de réaction, garde, enchaînem
 game.ts       rendu Three.js vu de côté : dojo procédural, lanternes et cerisiers de Sakura World, étincelles, secousses
 ```
 
-- **Modèles** : KayKit Adventurers (CC0), un fichier par combattant avec seulement ses animations (environ 690 Ko). Les pièces d'équipement inutiles sont masquées ; la durée de chaque clip est calée sur celle de l'attaque.
+- **Personnages** : Universal Base Characters de Quaternius (CC0), deux corps humains (≈ 420 Ko chacun) et un lot de coiffures rattachées au squelette du corps par nom d'os. Les tenues (gi, débardeur, pantalon, ceinture, bandes de mains) n'ajoutent aucun fichier : `avatar.ts` les peint dans le shader d'après l'os dominant de chaque sommet et les gonfle le long de la normale.
+- **Animations** : Universal Animation Library 1 et 2 (CC0, même squelette), réunies par le pipeline (`kind: "animations"`) en une bibliothèque sans maillage de 24 clips (≈ 520 Ko au lieu de 15,7 Mo) ; seules les rotations des os et la translation du bassin sont gardées, pour ne pas imposer les proportions du mannequin. En jeu, les clips sont remis sur place et le bassin est mis à la hauteur de chaque corps ; la durée de chaque clip est calée sur celle de l'attaque.
+- **Caméra** : distance calculée pour que les deux combattants et une marge tiennent dans le champ, quelle que soit l'orientation ; elle ne sort jamais des bords de l'arène, plus large dans le décor que l'arène elle-même.
 - **Entrées** : clavier (deux joueurs sur le même clavier), manettes, boutons tactiles. Un appui plus bref qu'une image est conservé jusqu'à l'image de simulation suivante.
 - **Accessibilité** : santé et furie en `meter` avec valeur écrite, temps restant lisible, annonces (« Combattez ! », « K.-O. ! », vainqueur) dans une région `status`, pause en fenêtre modale.
 

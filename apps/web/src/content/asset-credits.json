@@ -772,61 +772,6 @@
     "use": "Potager de Sakura World : terre, pousses, navets, carottes, potirons, clôture ; bambous"
   },
   {
-    "name": "Knight",
-    "authors": [
-      "Kay Lousberg"
-    ],
-    "license": "CC0 1.0",
-    "url": "https://kaylousberg.itch.io/kaykit-adventurers",
-    "source": "KayKit (GitHub officiel)",
-    "game": "lantern-duel",
-    "use": "Tetsu, combattant de Lantern Duel"
-  },
-  {
-    "name": "Barbarian",
-    "authors": [
-      "Kay Lousberg"
-    ],
-    "license": "CC0 1.0",
-    "url": "https://kaylousberg.itch.io/kaykit-adventurers",
-    "source": "KayKit (GitHub officiel)",
-    "game": "lantern-duel",
-    "use": "Brann, combattant de Lantern Duel"
-  },
-  {
-    "name": "Mage",
-    "authors": [
-      "Kay Lousberg"
-    ],
-    "license": "CC0 1.0",
-    "url": "https://kaylousberg.itch.io/kaykit-adventurers",
-    "source": "KayKit (GitHub officiel)",
-    "game": "lantern-duel",
-    "use": "Lumi, combattant de Lantern Duel"
-  },
-  {
-    "name": "Rogue",
-    "authors": [
-      "Kay Lousberg"
-    ],
-    "license": "CC0 1.0",
-    "url": "https://kaylousberg.itch.io/kaykit-adventurers",
-    "source": "KayKit (GitHub officiel)",
-    "game": "lantern-duel",
-    "use": "Kaede, combattant de Lantern Duel"
-  },
-  {
-    "name": "Rogue Hooded",
-    "authors": [
-      "Kay Lousberg"
-    ],
-    "license": "CC0 1.0",
-    "url": "https://kaylousberg.itch.io/kaykit-adventurers",
-    "source": "KayKit (GitHub officiel)",
-    "game": "lantern-duel",
-    "use": "Sora, combattant de Lantern Duel"
-  },
-  {
     "name": "Mini Characters 1.0",
     "authors": [
       "Kenney"
@@ -1078,5 +1023,49 @@
     "source": "Kenney (miroir GitHub)",
     "game": "kawaii-town",
     "use": "Animaux de Sakura World : chat, renard, chien, lapins, oiseaux, cerfs"
+  },
+  {
+    "name": "Universal Base Characters — Superhero Male",
+    "authors": [
+      "Quaternius"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://quaternius.itch.io/universal-base-characters",
+    "source": "Quaternius (miroir GitHub clintcan/3d-fighter)",
+    "game": "lantern-duel",
+    "use": "Corps des combattants de Lantern Duel"
+  },
+  {
+    "name": "Universal Base Characters — Superhero Female",
+    "authors": [
+      "Quaternius"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://quaternius.itch.io/universal-base-characters",
+    "source": "Quaternius (miroir GitHub clintcan/3d-fighter)",
+    "game": "lantern-duel",
+    "use": "Corps des combattantes de Lantern Duel"
+  },
+  {
+    "name": "Universal Base Characters — coiffures",
+    "authors": [
+      "Quaternius"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://quaternius.itch.io/universal-base-characters",
+    "source": "Quaternius (miroir GitHub clintcan/3d-fighter)",
+    "game": "lantern-duel",
+    "use": "Coiffures des combattants de Lantern Duel"
+  },
+  {
+    "name": "Universal Animation Library 1 & 2",
+    "authors": [
+      "Quaternius"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://quaternius.itch.io/universal-animation-library",
+    "source": "Quaternius (miroir GitHub clintcan/3d-fighter)",
+    "game": "lantern-duel",
+    "use": "Animations de combat de Lantern Duel"
   }
 ]

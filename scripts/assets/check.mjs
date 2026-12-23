@@ -3,7 +3,7 @@ import { readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { exists, loadSources, outputDir } from "./lib.mjs";
 
-const BUDGET_KB = { model: 500, texture: 1200, hdri: 1500, bundle: 900 };
+const BUDGET_KB = { model: 500, texture: 1200, hdri: 1500, bundle: 900, animations: 900 };
 let failed = false;
 for (const a of await loadSources()) {
   const dir = outputDir(a);

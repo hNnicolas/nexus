@@ -1,8 +1,8 @@
 import * as THREE from "three";
 import { GLTFLoader, type GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
-import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
 import { cpuInput, createCpu, type Difficulty } from "./ai";
+import { buildAvatar } from "./avatar";
 import { FIGHTERS, type FighterId } from "./fighters";
 import { Btn, FPS, METER_MAX, STAGE_HALF, createMatch, stepMatch, timerSeconds, type Fighter, type Match, type MatchEvent, type MatchPhase } from "./sim";
 
@@ -53,7 +53,8 @@ export interface DuelHandle {
 
 const KEYS_P1: Record<string, number> = { z: Btn.up, w: Btn.up, q: Btn.left, a: Btn.left, s: Btn.down, d: Btn.right, j: Btn.light, k: Btn.heavy, l: Btn.special, " ": Btn.up };
 const KEYS_P2: Record<string, number> = { arrowup: Btn.up, arrowleft: Btn.left, arrowdown: Btn.down, arrowright: Btn.right, "1": Btn.light, "2": Btn.heavy, "3": Btn.special };
-const WEARABLE = /Helmet|Hat|Cape|Cloak|Hood|Eyes|Jaw/;
+/** Demi-largeur du décor : bien plus large que l'arène pour ne jamais voir ses bords. */
+const DECOR_HALF = 30;
 
 export const hasWebGL2 = () => {
   try {
@@ -96,6 +97,25 @@ function createAudio() {
   };
 }
 
+/** Clips adaptés à un corps : sur place (la simulation déplace), bassin à la hauteur de ce corps. */
+function retarget(clips: THREE.AnimationClip[], from: THREE.Vector3, to: THREE.Vector3) {
+  const k = to.z / (from.z || 1);
+  return clips.map((clip) => {
+    const c = clip.clone();
+    c.tracks = c.tracks.filter((t) => t.name !== "root.position");
+    for (const t of c.tracks) {
+      if (t.name !== "pelvis.position") continue;
+      const v = t.values;
+      for (let i = 0; i < v.length; i += 3) {
+        v[i] = to.x;
+        v[i + 1] = to.y;
+        v[i + 2] = v[i + 2]! * k;
+      }
+    }
+    return c;
+  });
+}
+
 type View = { root: THREE.Group; mixer: THREE.AnimationMixer; actions: Record<string, THREE.AnimationAction>; current: string; key: string; flip: boolean };
 
 export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle | null {
@@ -125,6 +145,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
   scene.add(new THREE.HemisphereLight("#8ea0ff", "#3a2430", 1.1));
   const moon = new THREE.DirectionalLight("#c9d4ff", 1.6);
   moon.position.set(-6, 12, 8);
+  scene.add(moon.target);
   moon.castShadow = !lowPower;
   moon.shadow.mapSize.set(1024, 1024);
   Object.assign(moon.shadow.camera, { left: -10, right: 10, top: 6, bottom: -3, near: 1, far: 30 });
@@ -148,15 +169,27 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
   const plankTex = keep(new THREE.CanvasTexture(plank));
   plankTex.colorSpace = THREE.SRGBColorSpace;
   plankTex.wrapS = plankTex.wrapT = THREE.RepeatWrapping;
-  plankTex.repeat.set(3, 2);
-  const floor = new THREE.Mesh(keep(new THREE.BoxGeometry(STAGE_HALF * 2 + 4, 0.4, 7)), keep(new THREE.MeshStandardMaterial({ map: plankTex, roughness: 0.7 })));
+  plankTex.repeat.set(10, 2);
+  // Le décor déborde largement de l'arène : la caméra ne voit jamais le vide, même contre un mur.
+  const floor = new THREE.Mesh(keep(new THREE.BoxGeometry(DECOR_HALF * 2, 0.4, 7)), keep(new THREE.MeshStandardMaterial({ map: plankTex, roughness: 0.7 })));
   floor.position.y = -0.2;
   floor.receiveShadow = true;
   scene.add(floor);
   const stepMat = keep(new THREE.MeshStandardMaterial({ color: "#3b2a2a", roughness: 0.9 }));
-  const step = new THREE.Mesh(keep(new THREE.BoxGeometry(STAGE_HALF * 2 + 6, 0.3, 1.2)), stepMat);
+  const step = new THREE.Mesh(keep(new THREE.BoxGeometry(DECOR_HALF * 2, 0.3, 1.2)), stepMat);
   step.position.set(0, -0.35, 4);
   scene.add(step);
+  const gravel = new THREE.Mesh(keep(new THREE.PlaneGeometry(DECOR_HALF * 2, 40).rotateX(-Math.PI / 2)), keep(new THREE.MeshStandardMaterial({ color: "#3a3346", roughness: 1 })));
+  gravel.position.set(0, -0.5, 24);
+  gravel.receiveShadow = true;
+  scene.add(gravel);
+  // Bornes de l'arène : un liseré clair au sol à chaque extrémité.
+  const edgeMat = keep(new THREE.MeshBasicMaterial({ color: "#ffb46b", transparent: true, opacity: 0.35 }));
+  for (const x of [-STAGE_HALF - 0.5, STAGE_HALF + 0.5]) {
+    const edge = new THREE.Mesh(keep(new THREE.PlaneGeometry(0.08, 6).rotateX(-Math.PI / 2)), edgeMat);
+    edge.position.set(x, 0.01, 0);
+    scene.add(edge);
+  }
 
   const shoji = document.createElement("canvas");
   shoji.width = 512;
@@ -172,17 +205,19 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
   for (let y = 0; y < 256; y += 42) sg.strokeRect(0, y, 512, 42);
   const shojiTex = keep(new THREE.CanvasTexture(shoji));
   shojiTex.colorSpace = THREE.SRGBColorSpace;
-  const wall = new THREE.Mesh(keep(new THREE.PlaneGeometry(22, 4.4)), keep(new THREE.MeshStandardMaterial({ map: shojiTex, emissive: new THREE.Color("#ffb46b"), emissiveMap: shojiTex, emissiveIntensity: 0.55 })));
+  shojiTex.wrapS = THREE.RepeatWrapping;
+  shojiTex.repeat.set(DECOR_HALF / 11, 1);
+  const wall = new THREE.Mesh(keep(new THREE.PlaneGeometry(DECOR_HALF * 2, 4.4)), keep(new THREE.MeshStandardMaterial({ map: shojiTex, emissive: new THREE.Color("#ffb46b"), emissiveMap: shojiTex, emissiveIntensity: 0.55 })));
   wall.position.set(0, 2.2, -3.4);
   scene.add(wall);
   const beamMat = keep(new THREE.MeshStandardMaterial({ color: "#4a2c22", roughness: 0.8 }));
-  for (const x of [-11, -5.5, 0, 5.5, 11]) {
+  for (let x = -DECOR_HALF + 0.5; x <= DECOR_HALF; x += 5.5) {
     const post = new THREE.Mesh(keep(new THREE.BoxGeometry(0.35, 5, 0.35)), beamMat);
     post.position.set(x, 2.3, -3.2);
     post.castShadow = true;
     scene.add(post);
   }
-  const lintel = new THREE.Mesh(keep(new THREE.BoxGeometry(23, 0.4, 0.5)), beamMat);
+  const lintel = new THREE.Mesh(keep(new THREE.BoxGeometry(DECOR_HALF * 2, 0.4, 0.5)), beamMat);
   lintel.position.set(0, 4.6, -3.2);
   scene.add(lintel);
 
@@ -196,7 +231,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
   const petalCount = opts.reducedMotion ? 0 : 160;
   const petalGeo = keep(new THREE.BufferGeometry());
   const petalPos = new Float32Array(petalCount * 3);
-  for (let i = 0; i < petalCount; i++) petalPos.set([(Math.random() - 0.5) * 24, Math.random() * 7, -2.5 + Math.random() * 5], i * 3);
+  for (let i = 0; i < petalCount; i++) petalPos.set([(Math.random() - 0.5) * 36, Math.random() * 7, -2.5 + Math.random() * 5], i * 3);
   petalGeo.setAttribute("position", new THREE.BufferAttribute(petalPos, 3));
   const petals = new THREE.Points(petalGeo, keep(new THREE.PointsMaterial({ color: "#ffb3d1", size: 0.09 })));
   scene.add(petals);
@@ -252,8 +287,10 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
   // Chargement : les deux combattants et le décor de Sakura World.
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const urls = [
-    `${opts.assetBase}/characters/${FIGHTERS[opts.p1].model}.glb`,
-    `${opts.assetBase}/characters/${FIGHTERS[opts.p2].model}.glb`,
+    `${opts.assetBase}/characters/duel_body_${FIGHTERS[opts.p1].look.body}.glb`,
+    `${opts.assetBase}/characters/duel_body_${FIGHTERS[opts.p2].look.body}.glb`,
+    `${opts.assetBase}/characters/duel_hair.glb`,
+    `${opts.assetBase}/characters/duel_moves.glb`,
     `${opts.assetBase}/../kawaii-town/props/japanese_paper_lantern.glb`,
     `${opts.assetBase}/../kawaii-town/props/japanese_stone_lantern.glb`,
     `${opts.assetBase}/../kawaii-town/vegetation/sakura_tree_low_poly.glb`,
@@ -286,44 +323,40 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
     return g;
   };
 
-  const makeView = (gltf: GLTF, id: FighterId): View => {
+  const makeView = (body: GLTF, hair: GLTF, moves: GLTF, id: FighterId): View => {
     const def = FIGHTERS[id];
-    const root = cloneSkinned(gltf.scene) as THREE.Group;
-    root.traverse((o) => {
-      if (o instanceof THREE.Mesh) {
-        o.castShadow = !lowPower;
-        if (!(o instanceof THREE.SkinnedMesh)) o.visible = def.gear.includes(o.name) || WEARABLE.test(o.name);
-      }
-    });
+    const root = buildAvatar(body.scene, hair.scene, def.look, !lowPower);
+    const pelvis = (o: THREE.Object3D) => o.getObjectByName("pelvis")?.position ?? new THREE.Vector3();
+    const clips = retarget(moves.animations, pelvis(moves.scene), pelvis(body.scene));
     const box = new THREE.Box3().setFromObject(root);
-    root.scale.setScalar(1.8 / (box.max.y - box.min.y || 1));
+    root.scale.setScalar(def.look.height / (box.max.y - box.min.y || 1));
     const holder = new THREE.Group();
     holder.add(root);
     scene.add(holder);
     const mixer = new THREE.AnimationMixer(root);
     const actions: Record<string, THREE.AnimationAction> = {};
-    for (const c of gltf.animations) actions[c.name] = mixer.clipAction(c);
+    for (const c of clips) actions[c.name] = mixer.clipAction(c);
     actions[def.idle]?.play();
     return { root: holder, mixer, actions, current: def.idle, key: "", flip: false };
   };
 
   Promise.all(loads)
-    .then(([g1, g2, lantern, stone, tree]) => {
+    .then(([g1, g2, hair, moves, lantern, stone, tree]) => {
       if (disposed) return;
-      views[0] = makeView(g1!, opts.p1);
-      views[1] = makeView(g2!, opts.p2);
+      views[0] = makeView(g1!, hair!, moves!, opts.p1);
+      views[1] = makeView(g2!, hair!, moves!, opts.p2);
       const [l, st, tr] = [lantern, stone, tree];
-      if (l) for (const x of [-8, -4, 0, 4, 8]) {
+      if (l) for (const x of [-12, -8, -4, 0, 4, 8, 12]) {
         const o = fit(l.scene, 0.7);
-        o.position.set(x, 3.4, -2.4);
+        o.position.set(x, 3.2, -2.4);
         scene.add(o);
       }
-      if (st) for (const x of [-9.5, 9.5]) {
+      if (st) for (const x of [-STAGE_HALF - 1.4, STAGE_HALF + 1.4]) {
         const o = fit(st.scene, 1.6);
-        o.position.set(x, 0, 1.5);
+        o.position.set(x, 0, -1.6);
         scene.add(o);
       }
-      if (tr) for (const [x, z, h] of [[-12, -5, 7], [12.5, -6, 8], [-15, 2, 6]] as const) {
+      if (tr) for (const [x, z, h] of [[-13, -5, 7], [13.5, -6, 8], [-20, -5, 6.5], [21, -5, 7]] as const) {
         const o = fit(tr.scene, h);
         o.position.set(x, 0, z);
         scene.add(o);
@@ -417,23 +450,23 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
     }
     switch (f.state) {
       case "walk":
-        return { name: "Walking_A" };
+        return { name: "Walk_Loop", speed: 1.2 };
       case "back":
-        return { name: "Walking_Backwards" };
+        return { name: "Walk_Loop", speed: -1 };
       case "jump":
-        return { name: "Jump_Idle" };
+        return { name: "Jump_Loop" };
       case "hit":
-        return { name: f.combo % 2 ? "Hit_A" : "Hit_B", once: true, restart: `hit${f.combo}` };
+        return { name: f.combo % 2 ? "Hit_Head" : "Hit_Chest", once: true, restart: `hit${f.combo}` };
       case "block":
-        return { name: "Block_Hit", once: true };
+        return { name: "Sword_Block", once: true, speed: 1.6 };
       case "dodge":
-        return { name: Math.sign(f.vx) === f.facing ? "Dodge_Forward" : "Dodge_Backward", once: true, speed: 1.6 };
+        return { name: "Roll", once: true, speed: 1.6 };
       case "knockdown":
-        return f.hp > 0 && f.stun < 24 ? { name: "Lie_StandUp", once: true, speed: 1.6 } : { name: "Death_A", once: true, speed: 1.4 };
+        return f.hp > 0 && f.stun < 24 ? { name: "LayToIdle", once: true, speed: 1.6 } : { name: "Hit_Knockback", once: true };
       case "ko":
-        return { name: "Death_A", once: true };
+        return { name: "Death01", once: true };
       case "win":
-        return { name: "Cheer" };
+        return { name: "Yes" };
       default:
         return { name: def.idle };
     }
@@ -571,18 +604,30 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
 
     // Caméra latérale : centrée entre les deux combattants, recule quand ils s'éloignent.
     const [a, b] = match.f;
-    const mid = THREE.MathUtils.clamp((a.x + b.x) / 2, -STAGE_HALF + 3, STAGE_HALF - 3);
     const sep = Math.abs(a.x - b.x);
-    const aspect = Math.max(0.6, camera.aspect);
-    const dist = THREE.MathUtils.clamp((7.5 + sep * 0.8) / Math.min(1.2, aspect), 8.5, 18);
-    camPos.lerp(new THREE.Vector3(mid, 1.9 + Math.max(a.y, b.y) * 0.3, dist), 1 - Math.exp(-dt * 6));
+    // Distance qui fait tenir les deux combattants et une marge dans la largeur de l'image, quel que soit le format.
+    const portrait = camera.aspect < 1;
+    const fov = portrait ? 50 : 36;
+    if (camera.fov !== fov) {
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+    }
+    const tanH = Math.tan(THREE.MathUtils.degToRad(fov / 2)) * camera.aspect;
+    const half = portrait ? Math.max(3, sep / 2 + 1.3) : Math.max(5, sep / 2 + 2.6);
+    const dist = THREE.MathUtils.clamp(half / tanH, 8, 22);
+    const mid = THREE.MathUtils.clamp((a.x + b.x) / 2, -STAGE_HALF + half - 1.5, STAGE_HALF - half + 1.5);
+    camPos.lerp(new THREE.Vector3(mid, 2.4 + Math.max(a.y, b.y) * 0.3, dist), 1 - Math.exp(-dt * 6));
     camera.position.copy(camPos);
+    // Le brouillard ne touche que l'arrière-plan, même quand la caméra recule.
+    (scene.fog as THREE.Fog).near = camPos.z + 4;
+    (scene.fog as THREE.Fog).far = camPos.z + 30;
     if (shake > 0) {
       camera.position.x += (Math.random() - 0.5) * shake;
       camera.position.y += (Math.random() - 0.5) * shake;
       shake = Math.max(0, shake - dt);
     }
-    camera.lookAt(camPos.x, 1.15, 0);
+    // En portrait, les commandes tactiles occupent le bas : la scène remonte dans l'image.
+    camera.lookAt(camPos.x, portrait ? 0.2 : 1.3, 0);
     moon.target.position.set(mid, 0, 0);
     moon.position.set(mid - 6, 12, 8);
     renderer.render(scene, camera);
