@@ -1,20 +1,31 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
-const CHUNK = 24;
-const INSTANCE_CHUNK = 48;
+const CHUNK = 16;
+const INSTANCE_CHUNK = 32;
 const MIN_INSTANCES = 3;
 
 /** Copie d'une géométrie aux attributs en Float32 : les attributs quantifiés (meshopt) ne supportent pas une transformation monde. */
 function toFloat(geo: THREE.BufferGeometry): THREE.BufferGeometry {
   const out = new THREE.BufferGeometry();
   for (const [name, attr] of Object.entries(geo.attributes)) {
-    const a = attr as THREE.BufferAttribute;
-    const data = new Float32Array(a.count * a.itemSize);
-    for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) data[i * a.itemSize + k] = a.getComponent(i, k);
+    const a = attr as THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
+    const n = a.count * a.itemSize;
+    let data: Float32Array;
+    if (a instanceof THREE.InterleavedBufferAttribute) {
+      data = new Float32Array(n);
+      for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) data[i * a.itemSize + k] = a.getComponent(i, k);
+    } else if (a.array instanceof Float32Array) data = a.array.slice(0, n);
+    else {
+      data = Float32Array.from(a.array.subarray(0, n) as ArrayLike<number>);
+      if (a.normalized) {
+        const max = a.array instanceof Int8Array ? 127 : a.array instanceof Uint8Array ? 255 : a.array instanceof Int16Array ? 32767 : 65535;
+        for (let i = 0; i < n; i++) data[i] = Math.max(-1, data[i]! / max);
+      }
+    }
     out.setAttribute(name, new THREE.BufferAttribute(data, a.itemSize));
   }
-  if (geo.index) out.setIndex(Array.from(geo.index.array));
+  if (geo.index) out.setIndex(new THREE.BufferAttribute(geo.index.array.slice(), 1));
   return out;
 }
 

@@ -94,6 +94,16 @@ export function createAudio() {
   };
 }
 
+/** Vrai si WebGL tourne sur un rendu logiciel (SwiftShader, llvmpipe…). */
+function softwareRenderer(): boolean {
+  const gl = document.createElement("canvas").getContext("webgl2");
+  if (!gl) return false;
+  const info = gl.getExtension("WEBGL_debug_renderer_info");
+  const name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+  gl.getExtension("WEBGL_lose_context")?.loseContext();
+  return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
+}
+
 export type Actor = { root: THREE.Object3D; mixer: THREE.AnimationMixer; actions: Record<string, THREE.AnimationAction>; current: string };
 
 export function playClip(who: Actor, name: string, fade = 0.2) {
@@ -140,9 +150,11 @@ const CITY_PATHS = {
  * Chaque mode ajoute ses objets dans `dynamic`, pilote la caméra et appelle `render` à chaque image.
  */
 export function createStage(container: HTMLElement, opts: { assetBase: string; extra: string[]; wind: boolean; onProgress(loaded: number): void }) {
-  const lowPower = matchMedia("(pointer: coarse)").matches || Math.min(screen.width, screen.height) < 700;
+  const software = softwareRenderer();
+  // Rendu logiciel (GPU absent ou bloqué) : chaque triangle coûte du CPU, on passe en mode économie.
+  const lowPower = matchMedia("(pointer: coarse)").matches || Math.min(screen.width, screen.height) < 700 || software;
   const renderer = new THREE.WebGLRenderer({ antialias: !lowPower, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, lowPower ? 1.5 : 2));
+  renderer.setPixelRatio(software ? 1 : Math.min(devicePixelRatio, lowPower ? 1.5 : 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
