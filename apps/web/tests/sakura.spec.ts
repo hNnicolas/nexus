@@ -50,6 +50,47 @@ test("sakura world starts, shows the quest log, the bag and saves the game", asy
       "/assets/kawaii-town/characters/kawaii_mini_characters.glb",
       "/assets/kawaii-town/vegetation/kawaii_maple_tree.glb",
       "/assets/mini-golf-world/props/kenney_nature_kit.glb",
+      "/assets/kawaii-town/props/kawaii_garden_kit.glb",
     ]),
   );
+});
+
+test("sakura world harvests the garden and casts a fishing line", async ({ page }) => {
+  await page.goto("/");
+  const save = (pos: { x: number; z: number }) =>
+    page.evaluate(
+      (pos) =>
+        localStorage.setItem(
+          "nexus:sakura:save",
+          JSON.stringify({ v: 1, hour: 12, pos, inventory: { rod: 1 }, plots: [null, null, { crop: "pumpkin", growth: 20, water: 0 }] }),
+        ),
+      pos,
+    );
+  const play = async () => {
+    await page.goto("/games/kawaii-town/play");
+    const resume = page.getByRole("button", { name: "Continuer" });
+    await expect(resume).toBeEnabled({ timeout: 90_000 });
+    await resume.click();
+  };
+
+  await save({ x: 64, z: 29.4 });
+  await play();
+  const action = page.locator("button[aria-keyshortcuts=E]");
+  await expect(action).toContainText("Récolter : potiron");
+  await page.keyboard.press("e");
+  await expect(page.getByRole("status")).toContainText("Récolte : 1 × potiron");
+  await page.keyboard.press("i");
+  await page.getByRole("dialog", { name: "Sac" }).getByRole("button", { name: "Potager" }).click();
+  await expect(page.getByRole("button", { name: "Potiron, 1" })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await page.goto("/");
+  await save({ x: 7, z: 68.6 });
+  await play();
+  await expect(action).toContainText("Pêcher dans l'étang");
+  await page.keyboard.press("e");
+  await expect(page.getByRole("button", { name: "Ferrer" })).toBeVisible();
+  await page.getByRole("button", { name: "Ranger la canne" }).click();
+  await expect(page.getByRole("status")).toHaveText("Vous rangez la canne.");
+  await expect(page.getByRole("application", { name: "Sakura Village" })).toBeFocused();
 });

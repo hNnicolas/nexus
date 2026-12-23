@@ -89,6 +89,8 @@ export function createAudio() {
     meow: () => [1100, 900].forEach((f, i) => tone(f, i * 0.12, 0.2, 0.05, "sine")),
     coin: () => [1568, 2093].forEach((f, i) => tone(f, i * 0.05, 0.15, 0.05, "square")),
     boom: () => tone(70 + Math.random() * 40, 0, 0.6, 0.12, "sawtooth"),
+    splash: () => tone(160, 0, 0.25, 0.05, "sine"),
+    bite: () => [440, 440, 660].forEach((f, i) => tone(f, i * 0.09, 0.08, 0.07, "square")),
     end: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.16, 0.5)),
     dispose: () => void ctx?.close(),
   };

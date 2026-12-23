@@ -67,7 +67,9 @@ world/        logique pure, testée sans rendu
   controller  marche, course, saut et gravité sur la grille praticable
   pathfind    A* 8-connexe, lissage par lignes de vue
   walker      suivi de chemin des habitants et des animaux
-  quests      six missions : étapes, validation automatique, récompenses, déblocages
+  quests      huit missions : étapes, validation automatique, récompenses, déblocages
+  fishing     pêche : lancer, attente, touche, combat dans une jauge (mode « pêche facile »)
+  garden      potager : planter, arroser (12 h d'humidité), pousser en heures de jeu, récolter
   npcs        habitants : routine horaire (travail, place du soir, maison), répliques selon les missions
   items       objets : icône, catégorie, rareté, prix, effet
   progress    sac, économie, personnages, sauvegarde versionnée (v1) et relecture défensive
@@ -81,6 +83,8 @@ explore.ts    boucle de jeu : entrées, interactions (E), animaux, objets à ram
 - **Sauvegarde** : `localStorage` (`nexus:sakura:save`), automatique toutes les 30 s, à chaque étape de mission et à la pause, ou manuelle. Le JSON reste sous quelques kilooctets, IndexedDB n'apporterait rien. Une version future ou un fichier corrompu sont ignorés, chaque champ invalide reprend sa valeur par défaut.
 - **Diagnostic** (F3) : images/s, durée d'image, temps CPU de mise à jour, appels de dessin, triangles, géométries et textures relevés par le moteur. La mémoire GPU n'est pas affichée : WebGL ne l'expose pas.
 - **Qualité** basse, moyenne ou haute : densité de pixels et ombres.
+- **Pêche** : à l'étang du sanctuaire, avec la canne prêtée par Ren ou achetée chez Momo. Medaka, carpe koï et koï dorée (plus fréquente la nuit). Après la touche, maintenir E fait monter la zone, la relâcher la fait descendre : le poisson doit y rester jusqu'à remplir la prise. La jauge est mise à jour directement dans le DOM, sans re-rendu React ; la prise est un `progressbar`, l'état « dans la zone » est écrit en toutes lettres. Les carpes de l'étang sont procédurales.
+- **Potager** : six parcelles au jardin de la vieille ville (Nature Kit de Kenney, CC0). Navet, carotte, potiron ; une plante ne pousse que dans une terre humide, assombrie après l'arrosage. Parcelles et carnet de pêche sont sauvegardés ; une ancienne sauvegarde reçoit un potager vide et les nouvelles missions débloquées.
 
 ## Kawaii Town
 

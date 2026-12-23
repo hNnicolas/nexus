@@ -4,7 +4,7 @@ import type { Progress } from "./progress";
 export type NpcId = "momo" | "hana" | "kaito" | "yuki" | "ren";
 export type AnimalTarget = "cat" | "fox";
 export type PlaceId = "foxDen";
-export type QuestId = "welcome" | "cat" | "parcel" | "petals" | "fox" | "matsuri";
+export type QuestId = "welcome" | "cat" | "parcel" | "petals" | "fox" | "matsuri" | "garden" | "fishing";
 
 export type Step =
   | { kind: "talk"; npc: NpcId; text: string }
@@ -100,6 +100,32 @@ export const QUESTS: Record<QuestId, QuestDef> = {
     requires: ["parcel"],
     steps: [{ kind: "matsuri", stars: 1, text: "Décrochez une étoile au défi Matsuri (écran d'accueil)" }],
     reward: { yen: 800, items: { mochi: 1 } },
+  },
+  garden: {
+    title: "Le potager de Hana",
+    giver: "hana",
+    description: "Hana prête un coin du jardin de la vieille ville pour y faire pousser des légumes.",
+    intro: [
+      "Mochi est rentré, alors j'ai enfin le temps de jardiner !",
+      "Voici des graines de navet. Le potager est au milieu du jardin de la vieille ville, à l'est : plantez, arrosez, et rapportez-moi trois navets.",
+    ],
+    requires: ["cat"],
+    start: { seedTurnip: 4 },
+    steps: [{ kind: "give", item: "turnip", count: 3, npc: "hana", text: "Faites pousser 3 navets au potager et apportez-les à Hana" }],
+    reward: { yen: 250, items: { seedCarrot: 3, seedPumpkin: 1 } },
+  },
+  fishing: {
+    title: "Les carpes du sanctuaire",
+    giver: "ren",
+    description: "Ren veut savoir si les carpes koï de l'étang du sanctuaire se portent bien.",
+    intro: [
+      "Les carpes de l'étang sont là depuis plus longtemps que moi.",
+      "Prenez cette canne : pêchez une carpe koï et montrez-la moi. Je la remettrai à l'eau, promis.",
+    ],
+    requires: ["parcel"],
+    start: { rod: 1 },
+    steps: [{ kind: "give", item: "koi", count: 1, npc: "ren", text: "Pêchez une carpe koï dans l'étang et montrez-la à Ren" }],
+    reward: { yen: 400, items: { fishTreat: 2 } },
   },
 };
 
@@ -230,11 +256,18 @@ function complete(p: Progress, id: QuestId, notices: QuestNotice[]) {
     gifts.push("un nouveau personnage");
   }
   notices.push({ kind: "done", quest: id, text: `Mission accomplie : ${def.title}. +${def.reward.yen} ¥${gifts.length ? `, ${gifts.join(", ")}` : ""}.` });
-  for (const other of QUEST_IDS) {
-    const o = p.quests[other]!;
-    if (o.status === "locked" && QUESTS[other].requires.every((r) => p.quests[r]?.status === "done")) {
-      o.status = "available";
-      notices.push({ kind: "unlocked", quest: other, text: `${NPC_SHORT[QUESTS[other].giver]} a quelque chose à vous demander : ${QUESTS[other].title}.` });
+  notices.push(...refreshUnlocks(p));
+}
+
+/** Rend disponibles les missions verrouillées dont tous les prérequis sont terminés. */
+export function refreshUnlocks(p: Progress): QuestNotice[] {
+  const notices: QuestNotice[] = [];
+  for (const id of QUEST_IDS) {
+    const q = p.quests[id]!;
+    if (q.status === "locked" && QUESTS[id].requires.every((r) => p.quests[r]?.status === "done")) {
+      q.status = "available";
+      notices.push({ kind: "unlocked", quest: id, text: `${NPC_SHORT[QUESTS[id].giver]} a quelque chose à vous demander : ${QUESTS[id].title}.` });
     }
   }
+  return notices;
 }

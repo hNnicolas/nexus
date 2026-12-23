@@ -1,6 +1,8 @@
 import { CHARACTER_PRICES, STARTING_CHARACTERS } from "./characters";
+import { FISH_IDS, type FishId } from "./fishing";
+import { CROP_IDS, PLOT_COUNT, WATER_HOURS, newPlots, type CropId, type Plot } from "./garden";
 import { ITEMS, ITEM_IDS, type ItemId } from "./items";
-import { QUEST_IDS, initialQuests, type QuestState } from "./quests";
+import { QUEST_IDS, initialQuests, refreshUnlocks, type QuestState } from "./quests";
 
 export const SAVE_VERSION = 1;
 export const ENERGY_MAX = 100;
@@ -23,6 +25,9 @@ export interface Progress {
   unlocked: number[];
   /** Le chat de Hana suit le joueur. */
   catFollows: boolean;
+  plots: Plot[];
+  /** Carnet de pêche : prises par espèce. */
+  caught: Partial<Record<FishId, number>>;
 }
 
 export function newProgress(): Progress {
@@ -39,6 +44,8 @@ export function newProgress(): Progress {
     character: 0,
     unlocked: [...STARTING_CHARACTERS],
     catFollows: false,
+    plots: newPlots(),
+    caught: {},
   };
 }
 
@@ -138,5 +145,18 @@ export function parseSave(raw: string | null): Progress | null {
   if (Array.isArray(d.unlocked)) p.unlocked = [...new Set([...STARTING_CHARACTERS, ...d.unlocked.filter((i): i is number => isNum(i) && i >= 0 && i < 12)])];
   if (isNum(d.character) && p.unlocked.includes(d.character)) p.character = d.character;
   p.catFollows = d.catFollows === true;
+  if (Array.isArray(d.plots))
+    d.plots.slice(0, PLOT_COUNT).forEach((raw: unknown, i) => {
+      const o = (raw ?? {}) as Record<string, unknown>;
+      if (!CROP_IDS.includes(o.crop as CropId)) return;
+      p.plots[i] = { crop: o.crop as CropId, growth: isNum(o.growth) ? Math.max(0, o.growth) : 0, water: isNum(o.water) ? Math.max(0, Math.min(WATER_HOURS, o.water)) : 0 };
+    });
+  if (d.caught && typeof d.caught === "object")
+    for (const id of FISH_IDS) {
+      const n = (d.caught as Record<string, unknown>)[id];
+      if (isNum(n) && n > 0) p.caught[id] = Math.floor(n);
+    }
+  // Missions ajoutées depuis la sauvegarde : débloquées si leurs prérequis sont faits.
+  refreshUnlocks(p);
   return p;
 }
