@@ -17,7 +17,9 @@ const FRICTION = 0.86;
 /** Vitesse initiale qui, freinée par FRICTION à chaque image, parcourt un mètre. */
 const SLIDE = (1 - FRICTION) * FPS;
 
-export const Btn = { left: 1, right: 2, up: 4, down: 8, light: 16, heavy: 32, special: 64 } as const;
+/** `tech` et `rise` : touches directes des techniques, sans combinaison (tactile, accessibilité). */
+export const Btn = { left: 1, right: 2, up: 4, down: 8, light: 16, heavy: 32, special: 64, tech: 128, rise: 256 } as const;
+const ATTACK_BTNS = Btn.light | Btn.heavy | Btn.special | Btn.tech | Btn.rise;
 
 export type FighterState = "idle" | "walk" | "back" | "jump" | "attack" | "hit" | "block" | "knockdown" | "dodge" | "ko" | "win";
 
@@ -140,16 +142,21 @@ const actionable = (f: Fighter) => f.state === "idle" || f.state === "walk" || f
 
 /** Bouton d'attaque mémorisé quelques images, pour qu'un appui un peu tôt ne soit pas perdu. */
 function bufferInput(f: Fighter, input: number) {
-  const pressed = input & ~f.prev & (Btn.light | Btn.heavy | Btn.special);
+  const pressed = input & ~f.prev & ATTACK_BTNS;
   if (pressed) f.buffer = { btn: f.buffer.frames > 0 ? f.buffer.btn | pressed : pressed, frames: BUFFER };
   else if (f.buffer.frames > 0) f.buffer.frames--;
 }
 
-function wantedMove(f: Fighter): MoveId | null {
+function wantedMove(f: Fighter, input: number): MoveId | null {
   if (f.buffer.frames <= 0) return null;
   const b = f.buffer.btn;
   if (b & Btn.light && b & Btn.heavy && f.meter >= METER_MAX) return "super";
-  if (b & Btn.special) return "special";
+  if (b & Btn.rise) return "rise";
+  if (b & Btn.tech) return "tech";
+  if (b & Btn.special) {
+    if (input & Btn.down) return "rise";
+    return input & (f.facing === 1 ? Btn.right : Btn.left) ? "tech" : "special";
+  }
   if (b & Btn.heavy) return "heavy";
   if (b & Btn.light) return "light";
   return null;
@@ -165,6 +172,8 @@ function startMove(m: Match, i: 0 | 1, id: MoveId, events: MatchEvent[]) {
   else {
     f.vx = 0;
     setState(f, "attack");
+    const launch = f.def.moves[id].launch;
+    if (launch) f.vy = launch;
   }
   f.t = 0;
   events.push({ type: "attack", who: i, move: id });
@@ -176,7 +185,7 @@ const canCancel = (f: Fighter, next: MoveId) => f.state === "attack" && f.move =
 function control(m: Match, i: 0 | 1, input: number, events: MatchEvent[]) {
   const f = m.f[i];
   bufferInput(f, input);
-  const want = wantedMove(f);
+  const want = wantedMove(f, input);
   const fwd = f.facing === 1 ? Btn.right : Btn.left;
   const backBtn = f.facing === 1 ? Btn.left : Btn.right;
   if (want && (actionable(f) || canCancel(f, want))) return startMove(m, i, want, events);
@@ -281,7 +290,7 @@ function attackFrame(m: Match, i: 0 | 1, inputs: [number, number], events: Match
   const k = f.t - mv.startup;
   if (mv.projectile && k >= 0 && k < mv.active && Math.floor(k / step) === f.hitsDone && f.hitsDone < hits) {
     f.hitsDone++;
-    m.projectiles.push({ owner: i, move: f.move, x: f.x + f.facing * 0.7, y: f.y + 1, vx: f.facing * mv.projectile.speed, life: mv.projectile.life });
+    m.projectiles.push({ owner: i, move: f.move, x: f.x + f.facing * 0.7, y: f.y + (mv.projectile.y ?? 1), vx: f.facing * mv.projectile.speed, life: mv.projectile.life });
     events.push({ type: "projectile", who: i, move: f.move });
     return;
   }

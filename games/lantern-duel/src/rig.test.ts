@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { retargetToMixamo } from "./rig";
+import { mixamoName, retargetToMixamo } from "./rig";
 
 function node<T extends THREE.Object3D>(o: T, name: string, parent: THREE.Object3D | null, pos: [number, number, number]) {
   o.name = name;
@@ -75,5 +75,15 @@ describe("retargetToMixamo", () => {
     const hips = tgt.getObjectByName("mixamorigHips_01")!.getWorldPosition(new THREE.Vector3());
     expect(hips.y - hipsY).toBeCloseTo(-0.2 * scale, 3);
     expect(hips.x).toBeCloseTo(0, 5);
+  });
+});
+
+describe("mixamoName", () => {
+  it("reconnaît les os Mixamo et Biped, préfixes et suffixes d'export compris", () => {
+    expect(mixamoName("mixamorigLeftForeArm_10")).toBe("LeftForeArm");
+    expect(mixamoName("mixamorig:Hips_01")).toBe("Hips");
+    expect(mixamoName("Bip001_L_Forearm_08")).toBe("LeftForeArm");
+    expect(mixamoName("Bip001 Pelvis_02")).toBe("Hips");
+    expect(mixamoName("Bip001_R_Toe0_65")).toBe("RightToeBase");
   });
 });

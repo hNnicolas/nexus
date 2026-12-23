@@ -40,6 +40,8 @@ export interface DuelOptions {
   mode: DuelMode;
   difficulty: Difficulty;
   reducedMotion: boolean;
+  /** Commandes tactiles à l'écran : la scène se cadre plus serrée et plus haut. */
+  touch?: boolean;
   onState(state: DuelState): void;
   onError(error: "webgl" | "assets"): void;
 }
@@ -53,8 +55,8 @@ export interface DuelHandle {
   dispose(): void;
 }
 
-const KEYS_P1: Record<string, number> = { z: Btn.up, w: Btn.up, q: Btn.left, a: Btn.left, s: Btn.down, d: Btn.right, j: Btn.light, k: Btn.heavy, l: Btn.special, " ": Btn.up };
-const KEYS_P2: Record<string, number> = { arrowup: Btn.up, arrowleft: Btn.left, arrowdown: Btn.down, arrowright: Btn.right, "1": Btn.light, "2": Btn.heavy, "3": Btn.special };
+const KEYS_P1: Record<string, number> = { z: Btn.up, w: Btn.up, q: Btn.left, a: Btn.left, s: Btn.down, d: Btn.right, j: Btn.light, k: Btn.heavy, l: Btn.special, u: Btn.tech, i: Btn.rise, " ": Btn.up };
+const KEYS_P2: Record<string, number> = { arrowup: Btn.up, arrowleft: Btn.left, arrowdown: Btn.down, arrowright: Btn.right, "1": Btn.light, "2": Btn.heavy, "3": Btn.special, "4": Btn.tech, "5": Btn.rise };
 /** Demi-largeur du décor : bien plus large que l'arène pour ne jamais voir ses bords. */
 const DECOR_HALF = 30;
 
@@ -263,6 +265,13 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
     orb: keep(new THREE.MeshBasicMaterial({ color: "#c9a2ff" })),
     star: keep(new THREE.MeshBasicMaterial({ color: "#ffe08a" })),
     bolt: keep(new THREE.MeshBasicMaterial({ color: "#fff4c2" })),
+    fire: keep(new THREE.MeshBasicMaterial({ color: "#ffd27a" })),
+    wave: keep(new THREE.MeshBasicMaterial({ color: "#bff6ff" })),
+  };
+  /** Halo additif autour des boules de feu et des ondes. */
+  const haloMats = {
+    fire: keep(new THREE.MeshBasicMaterial({ color: "#ff5a1f", transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false })),
+    wave: keep(new THREE.MeshBasicMaterial({ color: "#3fc8ff", transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false })),
   };
   const sphereGeo = keep(new THREE.IcosahedronGeometry(0.5, 2));
   const boltGeo = keep(new THREE.CylinderGeometry(0.04, 0.04, 1, 6).rotateZ(Math.PI / 2));
@@ -431,6 +440,8 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
     if (b(3)) mask |= Btn.heavy;
     if (b(1)) mask |= Btn.special;
     if (b(5)) mask |= Btn.light | Btn.heavy;
+    if (b(4)) mask |= Btn.tech;
+    if (b(6)) mask |= Btn.rise;
     return mask;
   };
 
@@ -440,7 +451,11 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
       else if (e.type === "fight") {
         audio.bell();
         say("Combattez !", 0.9);
-      } else if (e.type === "attack") audio.swing();
+      } else if (e.type === "attack") {
+        audio.swing();
+        // Le nom des techniques s'affiche et s'annonce.
+        if (e.move === "tech" || e.move === "rise" || e.move === "super") say(match.f[e.who].def.moves[e.move].name, 0.9);
+      }
       else if (e.type === "projectile") audio.shoot();
       else if (e.type === "clash") spark(e.x, e.y, "#ffffff", 24);
       else if (e.type === "hit") {
@@ -590,11 +605,19 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
       if (!mesh) {
         mesh = new THREE.Mesh(mv.kind === "bolt" ? boltGeo : sphereGeo, projectileMats[mv.kind]);
         mesh.scale.setScalar(mv.kind === "bolt" ? 0.8 : mv.size);
+        if (mv.kind === "wave") mesh.scale.set(mv.size * 1.6, mv.size * 0.45, mv.size);
+        if (mv.kind === "fire" || mv.kind === "wave") {
+          const halo = new THREE.Mesh(sphereGeo, haloMats[mv.kind]);
+          halo.scale.setScalar(1.7);
+          mesh.add(halo);
+        }
         scene.add(mesh);
         projectileMeshes.set(p, mesh);
       }
       mesh.position.set(p.x, p.y, 0);
       if (mv.kind !== "bolt") mesh.rotation.y += dt * 6;
+      const halo = mesh.children[0];
+      if (halo) halo.scale.setScalar(1.6 + Math.sin(clock * 30 + p.x * 3) * 0.2);
     }
     for (const [p, mesh] of projectileMeshes)
       if (!match.projectiles.includes(p as Match["projectiles"][number])) {
@@ -638,7 +661,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
       camera.updateProjectionMatrix();
     }
     const tanH = Math.tan(THREE.MathUtils.degToRad(fov / 2)) * camera.aspect;
-    const half = portrait ? Math.max(3.2, sep / 2 + 1.5) : Math.max(6.2, sep / 2 + 3.2);
+    const half = portrait ? Math.max(2.6, sep / 2 + 1.2) : opts.touch ? Math.max(4.6, sep / 2 + 2.2) : Math.max(6.2, sep / 2 + 3.2);
     const dist = THREE.MathUtils.clamp(half / tanH, 8, 22);
     const mid = THREE.MathUtils.clamp((a.x + b.x) / 2, -STAGE_HALF + half - 1.5, STAGE_HALF - half + 1.5);
     camPos.lerp(new THREE.Vector3(mid, 2.4 + Math.max(a.y, b.y) * 0.3, dist), 1 - Math.exp(-dt * 6));
@@ -651,8 +674,8 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
       camera.position.y += (Math.random() - 0.5) * shake;
       shake = Math.max(0, shake - dt);
     }
-    // En portrait, les commandes tactiles occupent le bas : la scène remonte dans l'image.
-    camera.lookAt(camPos.x, portrait ? 0.2 : 1.3, 0);
+    // Les commandes tactiles occupent le bas : la scène remonte dans l'image.
+    camera.lookAt(camPos.x, portrait ? 0.2 : opts.touch ? 0.5 : 1.3, 0);
     moon.target.position.set(mid, 0, 0);
     moon.position.set(mid - 6, 12, 8);
     renderer.render(scene, camera);

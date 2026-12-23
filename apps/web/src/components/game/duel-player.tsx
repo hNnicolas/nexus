@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from "react";
-import { Btn, FIGHTERS, FIGHTER_IDS, METER_MAX, ROUNDS_TO_WIN, type Difficulty, type DuelHandle, type DuelMode, type DuelState, type FighterId } from "@nexus/lantern-duel";
+import { Btn, FIGHTERS, FIGHTER_IDS, METER_MAX, ROUNDS_TO_WIN, type Difficulty, type DuelHandle, type DuelMode, type DuelState, type FighterId, type MoveId } from "@nexus/lantern-duel";
 
 const coarse = (cb: () => void) => {
   const mq = matchMedia("(pointer: coarse)");
@@ -40,6 +40,9 @@ function FighterPicker({ name, legend, value, onChange, random }: { name: string
               <span className="block text-xs text-silver">{f.title}</span>
               <span className="mt-1 block text-sm">{f.description}</span>
               <span className="mt-2 block text-xs text-silver">{STATS.map((s) => `${s.label} ${f.stats[s.key]}/5`).join(" · ")}</span>
+              <span className="mt-1 block text-xs">
+                <span className="text-silver">Techniques :</span> {f.moves.tech.name} · {f.moves.rise.name}
+              </span>
             </label>
           );
         })}
@@ -57,7 +60,7 @@ function FighterPicker({ name, legend, value, onChange, random }: { name: string
 
 function Bar({ label, value, max, valuetext, color, flip }: { label: string; value: number; max: number; valuetext: string; color: string; flip?: boolean }) {
   return (
-    <div role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={max} aria-valuenow={value} aria-valuetext={valuetext} className="h-3 overflow-hidden rounded-full bg-ivory/15 sm:h-4">
+    <div role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={max} aria-valuenow={value} aria-valuetext={valuetext} className="h-2.5 overflow-hidden rounded-full bg-ivory/15 roomy:h-4">
       <div className={`h-full transition-[width] duration-150 ${flip ? "ml-auto" : ""}`} style={{ width: `${(value / max) * 100}%`, background: color }} />
     </div>
   );
@@ -69,11 +72,14 @@ const PAD: { label: string; mask: number; cls: string }[] = [
   { label: "Droite", mask: Btn.right, cls: "col-start-3 row-start-2" },
   { label: "Bas (esquive avec une direction)", mask: Btn.down, cls: "col-start-2 row-start-3" },
 ];
-const ATTACKS: { label: string; short: string; mask: number }[] = [
-  { label: "Coup rapide", short: "Rapide", mask: Btn.light },
-  { label: "Coup fort", short: "Fort", mask: Btn.heavy },
-  { label: "Attaque spéciale", short: "Spécial", mask: Btn.special },
-  { label: "Furie (jauge pleine)", short: "Furie", mask: Btn.light | Btn.heavy },
+/** Boutons d'attaque tactiles : le nom du coup du combattant choisi est lu par les lecteurs d'écran. */
+const ATTACKS: { move: MoveId; label: string; short: string; mask: number }[] = [
+  { move: "light", label: "Coup rapide", short: "Rapide", mask: Btn.light },
+  { move: "heavy", label: "Coup fort", short: "Fort", mask: Btn.heavy },
+  { move: "special", label: "Attaque spéciale", short: "Spécial", mask: Btn.special },
+  { move: "tech", label: "Technique", short: "Tech.", mask: Btn.tech },
+  { move: "rise", label: "Technique d'envol", short: "Envol", mask: Btn.rise },
+  { move: "super", label: "Furie (jauge pleine)", short: "Furie", mask: Btn.light | Btn.heavy },
 ];
 
 export function DuelPlayer() {
@@ -107,6 +113,7 @@ export function DuelPlayer() {
           mode: setup.mode,
           difficulty: setup.difficulty,
           reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches,
+          touch: matchMedia("(pointer: coarse)").matches,
           onState: (s) => !disposed && setState(s),
           onError: (e) => !disposed && setError(e),
         });
@@ -230,17 +237,21 @@ export function DuelPlayer() {
               </h2>
               <dl className="mt-2 grid gap-x-6 gap-y-1 sm:grid-cols-[auto_1fr]">
                 <dt className="text-silver">Joueur 1</dt>
-                <dd>ZQSD ou WASD pour bouger{setup.mode === "cpu" ? " (ou les flèches)" : ""}, J coup rapide, K coup fort, L spéciale, J + K furie</dd>
+                <dd>ZQSD ou WASD pour bouger{setup.mode === "cpu" ? " (ou les flèches)" : ""}, J coup rapide, K coup fort, L spéciale, U technique, I technique d’envol, J + K furie</dd>
                 {setup.mode === "versus" && (
                   <>
                     <dt className="text-silver">Joueur 2</dt>
-                    <dd>Flèches pour bouger, 1 coup rapide, 2 coup fort, 3 spéciale, 1 + 2 furie</dd>
+                    <dd>Flèches pour bouger, 1 coup rapide, 2 coup fort, 3 spéciale, 4 technique, 5 technique d’envol, 1 + 2 furie</dd>
                   </>
                 )}
                 <dt className="text-silver">Défense</dt>
                 <dd>Reculer pour se mettre en garde, bas + direction pour esquiver, haut pour sauter</dd>
                 <dt className="text-silver">Manette</dt>
-                <dd>Stick ou croix, A sauter, X rapide, Y fort, B spéciale, RB furie</dd>
+                <dd>Stick ou croix, A sauter, X rapide, Y fort, B spéciale, LB technique, LT envol, RB furie</dd>
+                <dt className="text-silver">Combinaisons</dt>
+                <dd>Avant + spéciale lance la technique, bas + spéciale la technique d’envol</dd>
+                <dt className="text-silver">Écran tactile</dt>
+                <dd>Croix à gauche, six boutons d’attaque à droite, dont un par technique</dd>
               </dl>
             </section>
             <div className="flex flex-wrap gap-3">
@@ -281,21 +292,22 @@ export function DuelPlayer() {
         }}
       />
       <p id={helpId} className="sr-only">
-        Joueur 1 : ZQSD pour bouger, J, K et L pour attaquer. Reculer pour se mettre en garde. Échap pour la pause.
+        Joueur 1 : ZQSD pour bouger, J, K et L pour attaquer, U et I pour les techniques. Reculer pour se mettre en garde. Échap pour la pause.
       </p>
 
       {a && b && phase !== "loading" && (
-        <header className="pointer-events-none absolute inset-x-0 top-0 grid grid-cols-[1fr_auto_1fr] items-start gap-3 p-3 sm:p-5">
+        <header className="pointer-events-none absolute inset-x-0 top-0 grid grid-cols-[1fr_auto_1fr] items-start gap-2 p-[max(0.5rem,env(safe-area-inset-top))] px-[max(0.5rem,env(safe-area-inset-left))] roomy:gap-3 roomy:p-5">
           {[a, b].map((f, i) => (
-            <section key={i} aria-label={`Joueur ${i + 1} : ${f.name}`} className={`rounded-2xl bg-void/70 p-2 backdrop-blur sm:p-3 ${i ? "col-start-3 text-right" : ""}`}>
-              <p className="text-sm font-semibold">
+            <section key={i} aria-label={`Joueur ${i + 1} : ${f.name}`} className={`rounded-xl bg-void/60 px-2 py-1 backdrop-blur roomy:rounded-2xl roomy:bg-void/70 roomy:p-3 ${i ? "col-start-3 text-right" : ""}`}>
+              <p className="text-xs font-semibold roomy:text-sm">
                 {f.name}{" "}
                 <span className="text-xs font-normal text-silver">
-                  · manches {f.rounds}/{ROUNDS_TO_WIN}
+                  · <span className="sr-only roomy:not-sr-only">manches </span>
+                  {f.rounds}/{ROUNDS_TO_WIN}
                 </span>
               </p>
               <Bar label={`Santé de ${f.name}`} value={f.hp} max={f.max} valuetext={`${f.hp} sur ${f.max}`} color={f.hp / f.max < 0.3 ? "#ff6b6b" : "#9ff0b0"} flip={!!i} />
-              <div className="mt-1 w-2/3 sm:w-1/2" style={i ? { marginLeft: "auto" } : undefined}>
+              <div className="mt-1 w-2/3 roomy:w-1/2" style={i ? { marginLeft: "auto" } : undefined}>
                 <Bar
                   label={`Furie de ${f.name}`}
                   value={f.meter}
@@ -308,19 +320,33 @@ export function DuelPlayer() {
               {f.meter >= METER_MAX && <p className="text-xs font-semibold text-[#ffb46b]">Furie prête !</p>}
             </section>
           ))}
-          <p aria-label={`Temps restant : ${state?.timer ?? 0} secondes`} className="col-start-2 row-start-1 rounded-2xl bg-void/70 px-3 py-2 text-center font-display text-3xl tabular-nums backdrop-blur">
-            {state?.timer}
-          </p>
+          <div className="col-start-2 row-start-1 flex flex-col items-center gap-1">
+            <p aria-label={`Temps restant : ${state?.timer ?? 0} secondes`} className="rounded-xl bg-void/60 px-2 py-0.5 text-center font-display text-xl tabular-nums backdrop-blur roomy:rounded-2xl roomy:bg-void/70 roomy:px-3 roomy:py-2 roomy:text-3xl">
+              {state?.timer}
+            </p>
+            {!over && (
+              <div className="pointer-events-auto flex gap-1">
+                <button type="button" aria-pressed={muted} className="min-h-11 min-w-11 rounded-full bg-void/60 px-2 text-xs font-semibold backdrop-blur roomy:px-3 roomy:text-sm" onClick={() => setMuted((m) => !m)}>
+                  <span aria-hidden="true">{muted ? "🔇" : "🔊"}</span>
+                  <span className="sr-only roomy:not-sr-only roomy:ml-1">Couper le son</span>
+                </button>
+                <button type="button" className="min-h-11 min-w-11 rounded-full bg-void/60 px-2 text-xs font-semibold backdrop-blur roomy:px-3 roomy:text-sm" aria-keyshortcuts="Escape" onClick={openPause}>
+                  <span aria-hidden="true">❚❚</span>
+                  <span className="sr-only roomy:not-sr-only roomy:ml-1">Pause</span>
+                </button>
+              </div>
+            )}
+          </div>
         </header>
       )}
 
       {state?.banner && (
-        <p aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-1/3 text-center font-display text-5xl text-[#ffe0b0] drop-shadow-[0_4px_8px_rgba(0,0,0,0.8)] sm:text-7xl">
+        <p aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-1/4 px-4 text-center font-display text-4xl text-[#ffe0b0] drop-shadow-[0_4px_8px_rgba(0,0,0,0.8)] roomy:text-7xl">
           {state.banner}
         </p>
       )}
       {state?.combo && (
-        <p aria-hidden="true" className={`pointer-events-none absolute top-44 font-display text-2xl text-[#ffd166] ${state.combo.who === 0 ? "left-5" : "right-5"}`}>
+        <p aria-hidden="true" className={`pointer-events-none absolute top-24 font-display text-xl text-[#ffd166] roomy:top-44 roomy:text-2xl ${state.combo.who === 0 ? "left-5" : "right-5"}`}>
           {state.combo.hits} coups !
         </p>
       )}
@@ -328,29 +354,24 @@ export function DuelPlayer() {
         {state?.announce ?? ""}
       </p>
 
-      {phase !== "loading" && !over && (
-        <div className="absolute top-24 right-3 flex gap-2 sm:top-28 sm:right-5">
-          <button type="button" className="rounded-full bg-void/70 px-3 py-1.5 text-sm font-semibold backdrop-blur" onClick={() => setMuted((m) => !m)}>
-            {muted ? "Son coupé" : "Son actif"}
-          </button>
-          <button type="button" className="rounded-full bg-void/70 px-3 py-1.5 text-sm font-semibold backdrop-blur" aria-keyshortcuts="Escape" onClick={openPause}>
-            Pause
-          </button>
-        </div>
-      )}
-
       {touchDevice && phase === "fight" && (
-        <div className="absolute inset-x-0 bottom-0 flex items-end justify-between p-4 pb-6">
-          <div className="grid grid-cols-3 grid-rows-3 gap-1">
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between px-[max(0.75rem,env(safe-area-inset-left))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <div className="pointer-events-auto grid grid-cols-3 grid-rows-3 gap-0.5 opacity-80">
             {PAD.map((p) => (
-              <button key={p.label} type="button" aria-label={p.label} {...press(p.mask)} className={`size-14 touch-none rounded-xl bg-void/60 backdrop-blur active:bg-ivory/30 ${p.cls}`}>
+              <button key={p.label} type="button" aria-label={p.label} {...press(p.mask)} className={`size-12 touch-none rounded-xl bg-void/45 active:bg-ivory/30 ${p.cls}`}>
                 <span aria-hidden="true">{p.mask === Btn.up ? "▲" : p.mask === Btn.down ? "▼" : p.mask === Btn.left ? "◀" : "▶"}</span>
               </button>
             ))}
           </div>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="pointer-events-auto grid grid-cols-3 gap-1.5 opacity-85">
             {ATTACKS.map((t) => (
-              <button key={t.label} type="button" aria-label={t.label} {...press(t.mask)} className="size-16 touch-none rounded-full bg-void/60 text-sm font-semibold backdrop-blur active:bg-ivory/30">
+              <button
+                key={t.label}
+                type="button"
+                aria-label={`${t.label} : ${FIGHTERS[fight.p1].moves[t.move].name}`}
+                {...press(t.mask)}
+                className={`size-13 touch-none rounded-full text-xs font-semibold active:bg-ivory/30 ${t.move === "super" ? (a && a.meter >= METER_MAX ? "bg-[#ffb46b]/80 text-[#1b1534]" : "bg-void/45 text-ivory/60") : "bg-void/45"}`}
+              >
                 {t.short}
               </button>
             ))}

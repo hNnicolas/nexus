@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Écran assez large et assez haut : un téléphone en paysage reste en affichage compact. */
+@custom-variant roomy (@media (min-width: 640px) and (min-height: 521px));
+
 @theme {
   --color-void: #08090d;
   --color-coal: #11141b;

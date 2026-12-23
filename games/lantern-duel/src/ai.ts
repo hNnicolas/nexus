@@ -51,9 +51,10 @@ export function cpuInput(m: Match, me: 0 | 1, c: Cpu): number {
   const moves = f.def.moves;
   const lightReach = moves.light.reach[1];
   const ranged = !!moves.special.projectile;
+  const techRanged = !!moves.tech.projectile;
 
   if (threat && rand(c) < lv.block) return (c.hold = back);
-  if (o.state === "jump" && dist < 2.2 && rand(c) < lv.anti) return press(Btn.heavy);
+  if (o.state === "jump" && dist < 2.2 && rand(c) < lv.anti) return press(rand(c) < 0.6 ? Btn.down | Btn.special : Btn.heavy);
   if ((o.state === "hit" || o.state === "block") && f.state === "attack" && rand(c) < lv.combo) {
     c.wait = 2;
     return press(rand(c) < 0.5 ? Btn.special : Btn.heavy);
@@ -66,7 +67,8 @@ export function cpuInput(m: Match, me: 0 | 1, c: Cpu): number {
     if (r < lv.attack + 0.15) return (c.hold = back);
     return press(Btn.down | back);
   }
-  if (ranged && dist > 3.5 && rand(c) < lv.attack * 0.7) return press(Btn.special);
+  if ((ranged || techRanged) && dist > 3.5 && rand(c) < lv.attack * 0.7) return press(techRanged && (!ranged || rand(c) < 0.5) ? fwd | Btn.special : Btn.special);
+  if (!techRanged && dist > 1.6 && dist < 3.2 && rand(c) < lv.attack * 0.3) return press(fwd | Btn.special);
   if (dist > 4 && rand(c) < 0.1) return (c.hold = Btn.up | fwd);
   if (dist < moves.heavy.reach[1] + 0.3 && rand(c) < lv.attack * 0.5) return press(Btn.heavy);
   return (c.hold = rand(c) < 0.85 ? fwd : back);

@@ -3,7 +3,7 @@ import { copyFile, mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
-import { dedup, mergeDocuments, meshopt, prune, resample, simplify, textureCompress, unpartition, weld } from "@gltf-transform/functions";
+import { dedup, mergeDocuments, meshopt, metalRough, prune, resample, simplify, textureCompress, unpartition, weld } from "@gltf-transform/functions";
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from "meshoptimizer";
 import sharp from "sharp";
 import { ASSETS, CACHE, exists, loadSources, outputDir } from "./lib.mjs";
@@ -56,6 +56,9 @@ async function optimizeModel(asset, src, out) {
   const glb = join(src, asset.files?.[0] ?? `${asset.id}.glb`);
   const doc = await io.read((await exists(glb)) ? glb : join(src, `${asset.id}.gltf`));
   keepAnimations(doc, asset.keepAnimations);
+  // Accessoires inutiles en jeu (arme d'un personnage qui se bat à mains nues…).
+  for (const node of doc.getRoot().listNodes())
+    if (asset.dropMeshes?.some((name) => node.getMesh()?.getName().includes(name) || node.getName().includes(name))) node.setMesh(null);
   const foliage = await restoreAlpha(doc, join(src, `${asset.id}_alpha.jpg`));
   const before = triangleCount(doc);
   // Les feuillages sont des cartes à découpe alpha : les simplifier détruit UV et silhouettes.
@@ -64,6 +67,8 @@ async function optimizeModel(asset, src, out) {
   // Personnages : seule la première image de l'animation sert (pose figée en jeu).
   if (asset.pose) for (const anim of doc.getRoot().listAnimations()) freezeFirstFrame(anim);
   const steps = [dedup(), weld()];
+  // three.js ne lit plus les matériaux spéculaire/brillance.
+  if (doc.getRoot().listExtensionsUsed().some((e) => e.extensionName === "KHR_materials_pbrSpecularGlossiness")) steps.unshift(metalRough());
   // Tolérance d'erreur relevée pour les modèles très denses (scans, objets sculptés) qui n'atteindraient pas leur budget.
   if (ratio < 1) steps.push(simplify({ simplifier: MeshoptSimplifier, ratio, error: asset.simplifyError ?? 0.01 }));
   steps.push(

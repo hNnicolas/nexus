@@ -1100,5 +1100,38 @@
     "source": "Sketchfab",
     "game": "lantern-duel",
     "use": "Sora, le lanceur de shuriken"
+  },
+  {
+    "name": "Warriror Monk",
+    "authors": [
+      "bigrad1"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/warriror-monk-e7280e57dd9a4ce08bdcb671d1b66147",
+    "source": "Sketchfab",
+    "game": "lantern-duel",
+    "use": "Tetsu, le moine"
+  },
+  {
+    "name": "Game character, Girl. Rigged, textured, animated",
+    "authors": [
+      "gbarzu"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/game-character-girl-rigged-textured-animated-e304748a4d704299bb1c37bb6f8cf40e",
+    "source": "Sketchfab",
+    "game": "lantern-duel",
+    "use": "Lumi, l'éveilleuse"
+  },
+  {
+    "name": "LowPoly Anime Character CyberStyle",
+    "authors": [
+      "DanlyVostok"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/lowpoly-anime-character-cyberstyle-9c284506f1e247348acd0de4151974d6",
+    "source": "Sketchfab",
+    "game": "lantern-duel",
+    "use": "Yuna, la frappeuse néon"
   }
 ]
