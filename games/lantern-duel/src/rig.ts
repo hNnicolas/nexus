@@ -29,7 +29,37 @@ export const UAL_TO_MIXAMO: Record<string, string> = {
   ),
 };
 
-const mixamoName = (name: string) => name.replace(/^mixamorig:?/, "").replace(/_\d+$/, "");
+/** Os d'un squelette 3ds Max (Biped) → nom Mixamo. */
+const BIPED: Record<string, string> = {
+  Pelvis: "Hips",
+  Spine: "Spine",
+  Spine1: "Spine1",
+  Spine2: "Spine2",
+  Neck: "Neck",
+  Head: "Head",
+  ...Object.fromEntries(
+    SIDES.flatMap(([s, S]) => {
+      const b = s.toUpperCase();
+      return [
+        [`${b} Clavicle`, `${S}Shoulder`],
+        [`${b} UpperArm`, `${S}Arm`],
+        [`${b} Forearm`, `${S}ForeArm`],
+        [`${b} Hand`, `${S}Hand`],
+        [`${b} Thigh`, `${S}UpLeg`],
+        [`${b} Calf`, `${S}Leg`],
+        [`${b} Foot`, `${S}Foot`],
+        [`${b} Toe0`, `${S}ToeBase`],
+      ];
+    }),
+  ),
+};
+
+/** Nom Mixamo d'un os, sans le préfixe ni le suffixe d'export ; le chargeur remplace les espaces par « _ ». */
+export function mixamoName(name: string): string {
+  const n = name.replace(/^mixamorig:?/, "").replace(/_\d+$/, "");
+  const biped = /^Bip0*1[ _](.+)$/.exec(n);
+  return biped ? (BIPED[biped[1]!.replace(/_/g, " ")] ?? n) : n;
+}
 
 const FPS = 30;
 const _q = new THREE.Quaternion();
@@ -64,7 +94,7 @@ function hipsFrame(hips: THREE.Object3D, up: THREE.Object3D, left: THREE.Object3
 }
 
 /**
- * Transpose des clips UAL sur un squelette Mixamo, en espace monde : chaque os cible reçoit la rotation
+ * Transpose des clips UAL sur un squelette Mixamo ou Biped, en espace monde : chaque os cible reçoit la rotation
  * de son homologue depuis le repos, après alignement des deux poses de repos (T ou A). Le bassin ne
  * garde que son mouvement vertical, mis à l'échelle : la simulation déplace le combattant.
  */

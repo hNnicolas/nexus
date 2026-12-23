@@ -127,4 +127,38 @@ describe("duel", () => {
       expect(m.winner, id).toBe(1);
     }
   });
+
+  it("déclenche les techniques avec avant + spéciale et bas + spéciale", () => {
+    const m = fight("tetsu", "brann");
+    m.f[1].x = m.f[0].x + 5;
+    const ev = run(m, (k) => [k < 3 ? Btn.right | (k === 0 ? Btn.special : 0) : 0, 0], 60);
+    expect(ev.some((e) => e.type === "attack" && e.move === "tech")).toBe(true);
+    expect(ev.some((e) => e.type === "projectile" && e.move === "tech")).toBe(true);
+
+    const r = fight("tetsu", "brann");
+    r.f[1].x = r.f[0].x + 1;
+    let peak = 0;
+    const evr = run(r, (k) => {
+      peak = Math.max(peak, r.f[0].y);
+      return [k < 3 ? Btn.down | (k === 0 ? Btn.special : 0) : 0, 0];
+    }, 50);
+    expect(evr.some((e) => e.type === "attack" && e.move === "rise")).toBe(true);
+    expect(peak).toBeGreaterThan(0.8);
+    expect(evr.some((e) => e.type === "hit" && !e.blocked)).toBe(true);
+  });
+
+  it("une onde au sol passe sous un adversaire en l'air", () => {
+    const m = fight("brann", "tetsu");
+    m.f[1].x = m.f[0].x + 4;
+    const ev = run(m, (k) => [k < 3 ? Btn.right | (k === 0 ? Btn.special : 0) : 0, k === 34 ? Btn.up : 0], 70);
+    expect(ev.some((e) => e.type === "projectile" && e.move === "tech")).toBe(true);
+    expect(ev.some((e) => e.type === "hit" && e.who === 0)).toBe(false);
+  });
+
+  it("chaque combattant a ses deux techniques", () => {
+    for (const id of FIGHTER_IDS) {
+      expect(FIGHTERS[id].moves.tech.name).toBeTruthy();
+      expect(FIGHTERS[id].moves.rise.name).toBeTruthy();
+    }
+  });
 });
