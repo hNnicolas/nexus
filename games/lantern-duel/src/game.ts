@@ -130,6 +130,8 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.shadowMap.enabled = !lowPower;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  // Taille d'affichage fixée par le CSS : sans elle, un écran à densité 2 montrerait le canvas deux fois trop grand, rogné.
+  Object.assign(renderer.domElement.style, { display: "block", width: "100%", height: "100%" });
   container.appendChild(renderer.domElement);
   renderer.domElement.setAttribute("aria-hidden", "true");
 
@@ -613,7 +615,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
       camera.updateProjectionMatrix();
     }
     const tanH = Math.tan(THREE.MathUtils.degToRad(fov / 2)) * camera.aspect;
-    const half = portrait ? Math.max(3, sep / 2 + 1.3) : Math.max(5, sep / 2 + 2.6);
+    const half = portrait ? Math.max(3.2, sep / 2 + 1.5) : Math.max(6.2, sep / 2 + 3.2);
     const dist = THREE.MathUtils.clamp(half / tanH, 8, 22);
     const mid = THREE.MathUtils.clamp((a.x + b.x) / 2, -STAGE_HALF + half - 1.5, STAGE_HALF - half + 1.5);
     camPos.lerp(new THREE.Vector3(mid, 2.4 + Math.max(a.y, b.y) * 0.3, dist), 1 - Math.exp(-dt * 6));
