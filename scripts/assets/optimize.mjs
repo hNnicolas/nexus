@@ -100,6 +100,87 @@ async function optimizeModel(asset, src, out) {
 }
 
 /** Personnages : on ne garde que les animations jouées en jeu (liste vide : aucune). */
+const ARM_BONE = /clavicle|upperarm|lowerarm|hand|index|middle|pinky|ring|thumb/i;
+const SPINE_BONE = /spine|neck|head/i;
+
+function sampleChannel(sampler, t) {
+  const times = sampler.getInput().getArray();
+  const out = sampler.getOutput();
+  const n = out.getElementSize();
+  const at = (i) => out.getElement(i, new Array(n).fill(0));
+  if (t <= times[0]) return at(0);
+  const last = times.length - 1;
+  if (t >= times[last]) return at(last);
+  let i = 0;
+  while (times[i + 1] < t) i++;
+  const k = sampler.getInterpolation() === "STEP" ? 0 : (t - times[i]) / (times[i + 1] - times[i]);
+  return blend(at(i), at(i + 1), k);
+}
+
+// Mélange linéaire ; les quaternions (4 composantes) sont pris par le plus court chemin puis renormalisés.
+function blend(a, b, k) {
+  if (a.length === 4 && a.reduce((s, v, i) => s + v * b[i], 0) < 0) b = b.map((v) => -v);
+  const v = a.map((x, i) => x + (b[i] - x) * k);
+  if (v.length !== 4) return v;
+  const len = Math.hypot(...v) || 1;
+  return v.map((x) => x / len);
+}
+
+const qmul = (a, b) => [
+  a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
+  a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+  a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
+  a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
+];
+const qinv = (a) => [-a[0], -a[1], -a[2], a[3]];
+const CLAVICLE_PARENTS = ["root", "pelvis", "spine_01", "spine_02", "spine_03"];
+
+/**
+ * Compose un clip à partir de poses figées d'autres clips : à chaque clé, la pose `base`,
+ * fondue vers la pose `over` avec un poids pour les bras (`arms`), le buste (`spine`, `body` par défaut) et le reste du corps (`body`).
+ * Les poses sont désignées par [clip, fraction de sa durée]. Avec `arms` à 1, les clavicules sont recalculées
+ * pour que les bras gardent leur orientation de la pose `over`, même si le buste est moins penché.
+ */
+function composeAnimation(doc, spec) {
+  const anims = new Map(doc.getRoot().listAnimations().map((a) => [a.getName(), a]));
+  const pose = ([name, at]) => {
+    const anim = anims.get(name);
+    if (!anim) throw new Error(`${spec.name} : clip ${name} introuvable`);
+    const end = Math.max(...anim.listSamplers().map((sp) => sp.getInput().getMax([])[0]));
+    const map = new Map();
+    for (const ch of anim.listChannels()) map.set(`${ch.getTargetNode().getName()}|${ch.getTargetPath()}`, { node: ch.getTargetNode(), path: ch.getTargetPath(), value: sampleChannel(ch.getSampler(), at * end) });
+    return map;
+  };
+  const keys = spec.keys.map((k) => ({ t: k.t, base: pose(k.base), over: k.over ? pose(k.over) : null, arms: k.arms ?? 0, spine: k.spine ?? k.body ?? 0, body: k.body ?? 0 }));
+  const buffer = doc.getRoot().listBuffers()[0];
+  const input = doc.createAccessor().setType("SCALAR").setArray(new Float32Array(keys.map((k) => k.t))).setBuffer(buffer);
+  const anim = doc.createAnimation(spec.name);
+  const nodes = new Map(doc.getRoot().listNodes().map((n) => [n.getName(), n]));
+  const poses = keys.map((k) => {
+    const out = new Map();
+    for (const [id, { node, value }] of k.base) {
+      const o = k.over?.get(id);
+      const w = ARM_BONE.test(node.getName()) ? k.arms : SPINE_BONE.test(node.getName()) ? k.spine : k.body;
+      out.set(id, o && w > 0 ? blend(value, o.value, w) : value);
+    }
+    if (k.over && k.arms >= 1) {
+      const world = (get) => CLAVICLE_PARENTS.reduce((q, name) => qmul(q, get(`${name}|rotation`) ?? nodes.get(name).getRotation()), [0, 0, 0, 1]);
+      const fix = qmul(qinv(world((id) => out.get(id))), world((id) => k.over.get(id)?.value));
+      for (const side of ["l", "r"]) {
+        const id = `clavicle_${side}|rotation`;
+        if (k.over.has(id)) out.set(id, qmul(fix, k.over.get(id).value));
+      }
+    }
+    return out;
+  });
+  for (const [id, { node, path }] of keys[0].base) {
+    const values = poses.flatMap((p) => p.get(id));
+    const output = doc.createAccessor().setType(path === "rotation" ? "VEC4" : "VEC3").setArray(new Float32Array(values)).setBuffer(buffer);
+    const sampler = doc.createAnimationSampler().setInput(input).setOutput(output).setInterpolation("LINEAR");
+    anim.addSampler(sampler).addChannel(doc.createAnimationChannel().setTargetNode(node).setTargetPath(path).setSampler(sampler));
+  }
+}
+
 function keepAnimations(doc, keep) {
   if (!keep) return;
   for (const anim of doc.getRoot().listAnimations()) {
@@ -170,6 +251,7 @@ async function optimizeAnimations(asset, src, out) {
     for (const scene of part.getRoot().listScenes()) map.get(scene).dispose();
     for (const node of part.getRoot().listNodes()) map.get(node).dispose();
   }
+  for (const spec of asset.compose ?? []) composeAnimation(doc, spec);
   keepAnimations(doc, asset.keepAnimations);
   // Seules les rotations voyagent d'un corps à l'autre : les translations des os imposeraient les proportions du mannequin.
   const moving = new Set(asset.translationBones ?? []);

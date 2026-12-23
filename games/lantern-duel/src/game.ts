@@ -358,13 +358,14 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
     return m;
   };
   const glowMats = new Map<string, THREE.SpriteMaterial>();
-  const glowMat = (tile: number, color: string) => {
-    const key = `${tile}${color}`;
+  /** `variant` sépare les sprites qui tournent de ceux qui restent alignés (un matériau porte sa rotation). */
+  const glowMat = (tile: number, color: string, variant = "") => {
+    const key = `${tile}${color}${variant}`;
     let m = glowMats.get(key);
     if (!m) glowMats.set(key, (m = keep(new THREE.SpriteMaterial({ map: tiles[tile]!, color, opacity: 0.8, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }))));
     return m;
   };
-  type Shot = { group: THREE.Group; core: THREE.Object3D | null; glow: THREE.Sprite; glowSize: THREE.Vector2; flame: THREE.Sprite | null; color: string; kind: string; size: number; trail: number; x: number; y: number };
+  type Shot = { group: THREE.Group; core: THREE.Object3D | null; glow: THREE.Sprite; glowSize: THREE.Vector2; flame: THREE.Sprite | null; ring: THREE.Sprite | null; color: string; kind: string; size: number; trail: number; x: number; y: number };
   const shots = new Map<object, Shot>();
   const boltGeo = keep(new THREE.CylinderGeometry(0.04, 0.04, 1, 6).rotateZ(Math.PI / 2));
   const boltMat = keep(new THREE.MeshBasicMaterial({ color: "#fff8e0" }));
@@ -394,8 +395,62 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
       flame.position.x = -facing * size * 0.5;
       group.add(flame);
     }
+    // Boule d'énergie : noyau blanc brûlant, anneau tournoyant et longue traînée de lumière.
+    let ring: THREE.Sprite | null = null;
+    if (kind === "fire" || kind === "orb") {
+      const hot = new THREE.Sprite(glowMat(T.light, "#ffffff", "core"));
+      hot.scale.setScalar(size * 1.3);
+      hot.renderOrder = 2;
+      group.add(hot);
+      ring = new THREE.Sprite(glowMat(T.twirl, color, "ring"));
+      ring.scale.setScalar(size * 2.1);
+      group.add(ring);
+      const tail = new THREE.Sprite(glowMat(T.light, color, "tail"));
+      tail.scale.set(size * 5.5, size * 1.4, 1);
+      tail.position.x = -facing * size * 2.2;
+      group.add(tail);
+    }
     scene.add(group);
-    return { group, core, glow, glowSize, flame, color, kind, size, trail: 0, x: 0, y: 0 };
+    return { group, core, glow, glowSize, flame, ring, color, kind, size, trail: 0, x: 0, y: 0 };
+  };
+
+  // Formation de la boule entre les mains pendant la mise en route d'un tir d'énergie.
+  const charges = ([0, 1] as const).map(() => {
+    const glow = new THREE.Sprite(keep(new THREE.SpriteMaterial({ map: tiles[T.light]!, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })));
+    const ring = new THREE.Sprite(keep(new THREE.SpriteMaterial({ map: tiles[T.twirl]!, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })));
+    glow.visible = ring.visible = false;
+    scene.add(glow, ring);
+    return { glow, ring, pull: 0 };
+  });
+  const updateCharge = (i: 0 | 1, dt: number) => {
+    const c = charges[i]!;
+    const f = match.f[i];
+    const mv = f.move ? f.def.moves[f.move] : null;
+    const pj = mv?.projectile;
+    const on = !!mv && !!pj && (pj.kind === "fire" || pj.kind === "orb") && f.t <= mv.startup;
+    c.glow.visible = c.ring.visible = on;
+    if (!on) return;
+    const color = pj.color ?? f.def.color;
+    const k = Math.min(1, f.t / Math.max(1, mv.startup));
+    const x = f.x + f.facing * 0.6;
+    const y = f.y + (pj.y ?? 1);
+    const flicker = 1 + Math.sin(clock * 50) * 0.08;
+    c.glow.material.color.set(color).lerp(new THREE.Color("#ffffff"), 0.3 + k * 0.4);
+    c.glow.material.opacity = 0.4 + k * 0.6;
+    c.glow.position.set(x, y, 0.4);
+    c.glow.scale.setScalar(pj.size * (0.5 + 2.2 * k) * flicker);
+    c.ring.material.color.set(color);
+    c.ring.material.rotation -= dt * 14;
+    c.ring.position.set(x, y, 0.45);
+    c.ring.scale.setScalar(pj.size * (1.7 - 0.6 * k));
+    // Étincelles aspirées vers le centre.
+    c.pull -= dt;
+    if (c.pull <= 0 && dt > 0) {
+      c.pull = lowPower ? 0.05 : 0.025;
+      const a = Math.random() * Math.PI * 2;
+      const r = 0.9 + Math.random() * 0.5;
+      puff(pick(T.spark), color, x + Math.cos(a) * r, y + Math.sin(a) * r, 0.3, 0.18, { vx: -Math.cos(a) * r * 5, vy: -Math.sin(a) * r * 5, grow: 0.4 });
+    }
   };
 
   const views: (View | null)[] = [null, null];
@@ -742,6 +797,8 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
     animate(0, dt, frozen);
     animate(1, dt, frozen);
 
+    updateCharge(0, frozen ? 0 : dt);
+    updateCharge(1, frozen ? 0 : dt);
     for (const p of match.projectiles) {
       let shot = shots.get(p);
       const owner = match.f[p.owner];
@@ -755,6 +812,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
       shot.glow.scale.set(shot.glowSize.x * pulse, shot.glowSize.y * pulse, 1);
       if (shot.core && shot.kind !== "bolt") shot.core.rotation.set(shot.core.rotation.x + dt * 5, shot.core.rotation.y + dt * 7, 0);
       if (shot.flame) shot.flame.scale.setScalar(mv.size * (2.2 + Math.sin(clock * 40) * 0.25));
+      if (shot.ring) shot.ring.material.rotation -= dt * 10;
       // Traînée : sprites lâchés derrière le projectile, qui s'éteignent en rétrécissant.
       shot.trail -= dt;
       if (shot.trail <= 0 && !frozen) {
