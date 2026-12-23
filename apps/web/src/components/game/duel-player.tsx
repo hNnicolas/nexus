@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from "react";
-import { Btn, FIGHTERS, FIGHTER_IDS, METER_MAX, ROUNDS_TO_WIN, type Difficulty, type DuelHandle, type DuelMode, type DuelState, type FighterId, type MoveId } from "@nexus/lantern-duel";
+import { Btn, FIGHTERS, FIGHTER_IDS, METER_MAX, ROUNDS_TO_WIN, STAGES, STAGE_IDS, type Difficulty, type DuelHandle, type DuelMode, type DuelState, type FighterId, type MoveId, type StageId } from "@nexus/lantern-duel";
 
 const coarse = (cb: () => void) => {
   const mq = matchMedia("(pointer: coarse)");
@@ -10,7 +10,7 @@ const coarse = (cb: () => void) => {
   return () => mq.removeEventListener("change", cb);
 };
 
-type Setup = { mode: DuelMode; p1: FighterId; p2: FighterId | "random"; difficulty: Difficulty };
+type Setup = { mode: DuelMode; p1: FighterId; p2: FighterId | "random"; stage: StageId | "random"; difficulty: Difficulty };
 const DIFFICULTIES: { id: Difficulty; label: string }[] = [
   { id: "easy", label: "Facile" },
   { id: "normal", label: "Normal" },
@@ -87,8 +87,8 @@ export function DuelPlayer() {
   const handleRef = useRef<DuelHandle | null>(null);
   const pauseRef = useRef<HTMLDialogElement>(null);
   const touchRef = useRef(new Map<number, number>());
-  const [setup, setSetup] = useState<Setup>({ mode: "cpu", p1: "tetsu", p2: "random", difficulty: "normal" });
-  const [fight, setFight] = useState<{ p1: FighterId; p2: FighterId; key: number } | null>(null);
+  const [setup, setSetup] = useState<Setup>({ mode: "cpu", p1: "tetsu", p2: "random", stage: "random", difficulty: "normal" });
+  const [fight, setFight] = useState<{ p1: FighterId; p2: FighterId; stage: StageId; key: number } | null>(null);
   const [state, setState] = useState<DuelState | null>(null);
   const [error, setError] = useState<"webgl" | "assets" | "crash" | null>(null);
   const [muted, setMuted] = useState(false);
@@ -110,6 +110,7 @@ export function DuelPlayer() {
           assetBase: "/assets/lantern-duel",
           p1: fight.p1,
           p2: fight.p2,
+          stage: fight.stage,
           mode: setup.mode,
           difficulty: setup.difficulty,
           reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches,
@@ -139,7 +140,8 @@ export function DuelPlayer() {
     const p2 = setup.p2 === "random" ? others[Math.floor(Math.random() * others.length)]! : setup.p2;
     setState(null);
     setError(null);
-    setFight({ p1: setup.p1, p2, key: Date.now() });
+    const stage = setup.stage === "random" ? STAGE_IDS[Math.floor(Math.random() * STAGE_IDS.length)]! : setup.stage;
+    setFight({ p1: setup.p1, p2, stage, key: Date.now() });
   };
   const backToSelect = () => {
     pauseRef.current?.close();
@@ -218,6 +220,25 @@ export function DuelPlayer() {
               random={setup.mode === "cpu"}
               onChange={(v) => setSetup((s) => ({ ...s, p2: v as Setup["p2"] }))}
             />
+            <fieldset>
+              <legend className="font-semibold">Arène</legend>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {[...STAGE_IDS, "random" as const].map((id) => {
+                  const st = id === "random" ? null : STAGES[id];
+                  return (
+                    <label key={id} className="cursor-pointer rounded-2xl border-2 border-ivory/15 bg-ivory/5 p-3 has-checked:border-[#ffb46b] has-checked:bg-[#ffb46b]/10 has-focus-visible:outline-2 has-focus-visible:outline-ivory">
+                      <input type="radio" name="duel-stage" value={id} checked={setup.stage === id} onChange={() => setSetup((s) => ({ ...s, stage: id }))} className="sr-only" />
+                      <span className="flex items-center gap-2 font-semibold">
+                        <span aria-hidden="true" className="size-3 rounded-full border border-ivory/40" style={{ background: st?.sky ?? "conic-gradient(#1b1534, #3a2140, #16213a, #241838)" }} />
+                        {st?.name ?? "Au hasard"}
+                        {setup.stage === id && <span className="ml-auto text-xs text-[#ffb46b]">✓ choisie</span>}
+                      </span>
+                      <span className="mt-1 block text-sm">{st?.blurb ?? "Une arène tirée au sort à chaque combat."}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
             {setup.mode === "cpu" && (
               <fieldset>
                 <legend className="font-semibold">Difficulté</legend>

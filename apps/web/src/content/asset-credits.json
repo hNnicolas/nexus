@@ -1188,5 +1188,71 @@
     "source": "Sketchfab",
     "game": "lantern-duel",
     "use": "Cœur tournoyant des boules d'énergie de Lantern Duel"
+  },
+  {
+    "name": "Dark Wooden Planks",
+    "authors": [
+      "Amal Kumar"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://polyhaven.com/a/dark_wooden_planks",
+    "source": "Poly Haven",
+    "game": "lantern-duel",
+    "use": "Plancher du dojo de Lantern Duel"
+  },
+  {
+    "name": "Cobblestone Large 01",
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://polyhaven.com/a/cobblestone_large_01",
+    "source": "Poly Haven",
+    "game": "lantern-duel",
+    "use": "Dalles du sanctuaire de Lantern Duel"
+  },
+  {
+    "name": "Flower Scattered Gravel",
+    "authors": [
+      "Dimitrios Savva"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://polyhaven.com/a/flower_scattered_gravel",
+    "source": "Poly Haven",
+    "game": "lantern-duel",
+    "use": "Gravier du temple des nuages de Lantern Duel"
+  },
+  {
+    "name": "Asian Shrine",
+    "authors": [
+      "Pikas"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/asian-shrine-e9c5a53fdb09482ab64ac3024b0e2522",
+    "source": "Sketchfab",
+    "game": "lantern-duel",
+    "use": "Sanctuaire au fond de l'arène du même nom"
+  },
+  {
+    "name": "Stylized Dojo",
+    "authors": [
+      "L. Virolainen"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/stylized-dojo-a1386bb6ee5f4f2fa2123f46586a7936",
+    "source": "Sketchfab",
+    "game": "lantern-duel",
+    "use": "Temple de l'arène du temple des nuages"
+  },
+  {
+    "name": "Treehouse Samurai Dojo",
+    "authors": [
+      "Petar_Trichkov"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/treehouse-samurai-dojo-96bcffbe8c5e44fcb9991fc9e4f0ca2a",
+    "source": "Sketchfab",
+    "game": "lantern-duel",
+    "use": "Dojo perché de l'arène du grand cerisier"
   }
 ]

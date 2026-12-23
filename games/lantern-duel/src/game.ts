@@ -6,6 +6,7 @@ import { cpuInput, createCpu, type Difficulty } from "./ai";
 import { buildAvatar } from "./avatar";
 import { retargetToMixamo } from "./rig";
 import { FIGHTERS, type FighterId } from "./fighters";
+import { STAGES, type StageId } from "./stages";
 import { Btn, FPS, METER_MAX, STAGE_HALF, createMatch, stepMatch, timerSeconds, type Fighter, type Match, type MatchEvent, type MatchPhase } from "./sim";
 
 export type DuelMode = "cpu" | "versus";
@@ -37,6 +38,7 @@ export interface DuelOptions {
   assetBase: string;
   p1: FighterId;
   p2: FighterId;
+  stage?: StageId;
   mode: DuelMode;
   difficulty: Difficulty;
   reducedMotion: boolean;
@@ -141,45 +143,45 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
   container.appendChild(renderer.domElement);
   renderer.domElement.setAttribute("aria-hidden", "true");
 
+  const stage = STAGES[opts.stage ?? "dojo"];
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color("#1b1534");
-  scene.fog = new THREE.Fog("#1b1534", 14, 40);
+  scene.background = new THREE.Color(stage.sky);
+  scene.fog = new THREE.Fog(stage.sky, 14, 40);
   const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 80);
   const audio = createAudio();
   const disposables: { dispose(): void }[] = [];
   const keep = <T extends { dispose(): void }>(d: T) => (disposables.push(d), d);
 
-  // Lumières : lune froide, lanternes chaudes.
-  scene.add(new THREE.HemisphereLight("#8ea0ff", "#3a2430", 1.1));
-  const moon = new THREE.DirectionalLight("#c9d4ff", 1.6);
+  // Lumières : lune ou couchant, lanternes chaudes.
+  scene.add(new THREE.HemisphereLight(stage.light.sky, stage.light.ground, 1.1));
+  const moon = new THREE.DirectionalLight(stage.light.moon, 1.6);
   moon.position.set(-6, 12, 8);
   scene.add(moon.target);
   moon.castShadow = !lowPower;
   moon.shadow.mapSize.set(1024, 1024);
   Object.assign(moon.shadow.camera, { left: -10, right: 10, top: 6, bottom: -3, near: 1, far: 30 });
   scene.add(moon);
-  const warm = new THREE.PointLight("#ffb46b", 18, 14, 1.6);
+  const warm = new THREE.PointLight(stage.light.warm, stage.light.warmIntensity, 14, 1.6);
   warm.position.set(0, 3.6, -1.5);
   scene.add(warm);
 
-  // Dojo : estrade en planches, mur de shōji éclairés, ciel de nuit étoilé.
-  const plank = document.createElement("canvas");
-  plank.width = 512;
-  plank.height = 128;
-  const pg = plank.getContext("2d")!;
-  for (let i = 0; i < 8; i++) {
-    pg.fillStyle = i % 2 ? "#8a5a3c" : "#7a4f35";
-    pg.fillRect(0, i * 16, 512, 16);
-    pg.fillStyle = "rgba(0,0,0,0.25)";
-    pg.fillRect(0, i * 16 + 15, 512, 1);
-    for (let k = 0; k < 3; k++) pg.fillRect(((i * 137 + k * 171) % 512) | 0, i * 16, 1, 16);
-  }
-  const plankTex = keep(new THREE.CanvasTexture(plank));
-  plankTex.colorSpace = THREE.SRGBColorSpace;
-  plankTex.wrapS = plankTex.wrapT = THREE.RepeatWrapping;
-  plankTex.repeat.set(10, 2);
+  // Sols Poly Haven : couleur, relief et rugosité, répétés au mètre près.
+  const texLoader = new THREE.TextureLoader();
+  const pbr = (id: string, w: number, h: number, tile = 2.5) => {
+    const load = (suffix: string, srgb = false) => {
+      const t = keep(texLoader.load(`${opts.assetBase}/textures/${id}_${suffix}.webp`));
+      if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(w / tile, h / tile);
+      t.anisotropy = lowPower ? 1 : 4;
+      return t;
+    };
+    // Mobile modeste : la couleur seule, sans relief ni rugosité (deux tiers du poids en moins).
+    if (lowPower) return keep(new THREE.MeshStandardMaterial({ map: load("diff", true), roughness: 0.8 }));
+    return keep(new THREE.MeshStandardMaterial({ map: load("diff", true), normalMap: load("nor"), roughnessMap: load("rough") }));
+  };
   // Le décor déborde largement de l'arène : la caméra ne voit jamais le vide, même contre un mur.
-  const floor = new THREE.Mesh(keep(new THREE.BoxGeometry(DECOR_HALF * 2, 0.4, 7)), keep(new THREE.MeshStandardMaterial({ map: plankTex, roughness: 0.7 })));
+  const floor = new THREE.Mesh(keep(new THREE.BoxGeometry(DECOR_HALF * 2, 0.4, 7)), pbr(stage.floor, DECOR_HALF * 2, 7, stage.floor === stage.ground ? 2.5 : 3));
   floor.position.y = -0.2;
   floor.receiveShadow = true;
   scene.add(floor);
@@ -187,10 +189,19 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
   const step = new THREE.Mesh(keep(new THREE.BoxGeometry(DECOR_HALF * 2, 0.3, 1.2)), stepMat);
   step.position.set(0, -0.35, 4);
   scene.add(step);
-  const gravel = new THREE.Mesh(keep(new THREE.PlaneGeometry(DECOR_HALF * 2, 40).rotateX(-Math.PI / 2)), keep(new THREE.MeshStandardMaterial({ color: "#3a3346", roughness: 1 })));
+  const groundMat = pbr(stage.ground, DECOR_HALF * 2, 40, 4);
+  groundMat.color.set("#8a8090");
+  const gravel = new THREE.Mesh(keep(new THREE.PlaneGeometry(DECOR_HALF * 2, 40).rotateX(-Math.PI / 2)), groundMat);
   gravel.position.set(0, -0.5, 24);
   gravel.receiveShadow = true;
   scene.add(gravel);
+  // En extérieur, le sol file jusqu'au décor du fond.
+  if (!stage.wall) {
+    const back = new THREE.Mesh(keep(new THREE.PlaneGeometry(DECOR_HALF * 3, 40).rotateX(-Math.PI / 2)), pbr(stage.ground, DECOR_HALF * 3, 40, 4));
+    back.position.set(0, -0.01, -23.5);
+    back.receiveShadow = true;
+    scene.add(back);
+  }
   // Bornes de l'arène : un liseré clair au sol à chaque extrémité.
   const edgeMat = keep(new THREE.MeshBasicMaterial({ color: "#ffb46b", transparent: true, opacity: 0.35 }));
   for (const x of [-STAGE_HALF - 0.5, STAGE_HALF + 0.5]) {
@@ -199,35 +210,37 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
     scene.add(edge);
   }
 
-  const shoji = document.createElement("canvas");
-  shoji.width = 512;
-  shoji.height = 256;
-  const sg = shoji.getContext("2d")!;
-  sg.fillStyle = "#fff1d6";
-  sg.fillRect(0, 0, 512, 256);
-  sg.strokeStyle = "#5b3a2a";
-  sg.lineWidth = 6;
-  for (let x = 0; x <= 512; x += 64) sg.strokeRect(x, 0, 64, 256);
-  sg.lineWidth = 2;
-  for (let x = 0; x < 512; x += 32) sg.strokeRect(x, 0, 32, 256);
-  for (let y = 0; y < 256; y += 42) sg.strokeRect(0, y, 512, 42);
-  const shojiTex = keep(new THREE.CanvasTexture(shoji));
-  shojiTex.colorSpace = THREE.SRGBColorSpace;
-  shojiTex.wrapS = THREE.RepeatWrapping;
-  shojiTex.repeat.set(DECOR_HALF / 11, 1);
-  const wall = new THREE.Mesh(keep(new THREE.PlaneGeometry(DECOR_HALF * 2, 4.4)), keep(new THREE.MeshStandardMaterial({ map: shojiTex, emissive: new THREE.Color("#ffb46b"), emissiveMap: shojiTex, emissiveIntensity: 0.55 })));
-  wall.position.set(0, 2.2, -3.4);
-  scene.add(wall);
-  const beamMat = keep(new THREE.MeshStandardMaterial({ color: "#4a2c22", roughness: 0.8 }));
-  for (let x = -DECOR_HALF + 0.5; x <= DECOR_HALF; x += 5.5) {
-    const post = new THREE.Mesh(keep(new THREE.BoxGeometry(0.35, 5, 0.35)), beamMat);
-    post.position.set(x, 2.3, -3.2);
-    post.castShadow = true;
-    scene.add(post);
+  if (stage.wall) {
+    const shoji = document.createElement("canvas");
+    shoji.width = 512;
+    shoji.height = 256;
+    const sg = shoji.getContext("2d")!;
+    sg.fillStyle = "#fff1d6";
+    sg.fillRect(0, 0, 512, 256);
+    sg.strokeStyle = "#5b3a2a";
+    sg.lineWidth = 6;
+    for (let x = 0; x <= 512; x += 64) sg.strokeRect(x, 0, 64, 256);
+    sg.lineWidth = 2;
+    for (let x = 0; x < 512; x += 32) sg.strokeRect(x, 0, 32, 256);
+    for (let y = 0; y < 256; y += 42) sg.strokeRect(0, y, 512, 42);
+    const shojiTex = keep(new THREE.CanvasTexture(shoji));
+    shojiTex.colorSpace = THREE.SRGBColorSpace;
+    shojiTex.wrapS = THREE.RepeatWrapping;
+    shojiTex.repeat.set(DECOR_HALF / 11, 1);
+    const wall = new THREE.Mesh(keep(new THREE.PlaneGeometry(DECOR_HALF * 2, 4.4)), keep(new THREE.MeshStandardMaterial({ map: shojiTex, emissive: new THREE.Color("#ffb46b"), emissiveMap: shojiTex, emissiveIntensity: 0.55 })));
+    wall.position.set(0, 2.2, -3.4);
+    scene.add(wall);
+    const beamMat = keep(new THREE.MeshStandardMaterial({ color: "#4a2c22", roughness: 0.8 }));
+    for (let x = -DECOR_HALF + 0.5; x <= DECOR_HALF; x += 5.5) {
+      const post = new THREE.Mesh(keep(new THREE.BoxGeometry(0.35, 5, 0.35)), beamMat);
+      post.position.set(x, 2.3, -3.2);
+      post.castShadow = true;
+      scene.add(post);
+    }
+    const lintel = new THREE.Mesh(keep(new THREE.BoxGeometry(DECOR_HALF * 2, 0.4, 0.5)), beamMat);
+    lintel.position.set(0, 4.6, -3.2);
+    scene.add(lintel);
   }
-  const lintel = new THREE.Mesh(keep(new THREE.BoxGeometry(DECOR_HALF * 2, 0.4, 0.5)), beamMat);
-  lintel.position.set(0, 4.6, -3.2);
-  scene.add(lintel);
 
   const starsGeo = keep(new THREE.BufferGeometry());
   const starPos = new Float32Array(600 * 3);
@@ -421,6 +434,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
     `${opts.assetBase}/../kawaii-town/props/japanese_paper_lantern.glb`,
     `${opts.assetBase}/../kawaii-town/props/japanese_stone_lantern.glb`,
     `${opts.assetBase}/../kawaii-town/vegetation/sakura_tree_low_poly.glb`,
+    ...stage.backdrops.map((b) => `${opts.assetBase}/environment/${b.model}.glb`),
   ];
   const unique = [...new Set(urls)];
   let done = 0;
@@ -484,26 +498,33 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
   };
 
   Promise.all(loads)
-    .then(([g1, g2, hair, moves, lantern, stone, tree]) => {
+    .then(([g1, g2, hair, moves, lantern, stone, tree, ...backdrops]) => {
       if (disposed) return;
       views[0] = makeView(g1!, hair!, moves!, opts.p1);
       views[1] = makeView(g2!, hair!, moves!, opts.p2);
       const [l, st, tr] = [lantern, stone, tree];
-      if (l) for (const x of [-12, -8, -4, 0, 4, 8, 12]) {
+      if (l && stage.hanging) for (const x of [-12, -8, -4, 0, 4, 8, 12]) {
         const o = fit(l.scene, 0.7);
         o.position.set(x, 3.2, -2.4);
         scene.add(o);
       }
-      if (st) for (const x of [-STAGE_HALF - 1.4, STAGE_HALF + 1.4]) {
+      if (st) for (const [x, z] of [[-STAGE_HALF - 1.4, -1.6], [STAGE_HALF + 1.4, -1.6], ...stage.stones]) {
         const o = fit(st.scene, 1.6);
-        o.position.set(x, 0, -1.6);
+        o.position.set(x!, 0, z!);
         scene.add(o);
       }
-      if (tr) for (const [x, z, h] of [[-13, -5, 7], [13.5, -6, 8], [-20, -5, 6.5], [21, -5, 7]] as const) {
+      if (tr) for (const [x, z, h] of stage.trees) {
         const o = fit(tr.scene, h);
         o.position.set(x, 0, z);
         scene.add(o);
       }
+      stage.backdrops.forEach((b, i) => {
+        const g = backdrops[i];
+        if (!g) return;
+        const o = fit(g.scene, b.height);
+        o.position.set(b.x, b.y ?? 0, b.z);
+        scene.add(o);
+      });
       ready = true;
       emit(true);
     })
@@ -800,7 +821,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
     camera.position.copy(camPos);
     // Le brouillard ne touche que l'arrière-plan, même quand la caméra recule.
     (scene.fog as THREE.Fog).near = camPos.z + 4;
-    (scene.fog as THREE.Fog).far = camPos.z + 30;
+    (scene.fog as THREE.Fog).far = camPos.z + (stage.wall ? 30 : 50);
     if (shake > 0) {
       camera.position.x += (Math.random() - 0.5) * shake;
       camera.position.y += (Math.random() - 0.5) * shake;
