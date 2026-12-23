@@ -1,8 +1,10 @@
 import * as THREE from "three";
 import { GLTFLoader, type GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
 import { cpuInput, createCpu, type Difficulty } from "./ai";
 import { buildAvatar } from "./avatar";
+import { retargetToMixamo } from "./rig";
 import { FIGHTERS, type FighterId } from "./fighters";
 import { Btn, FPS, METER_MAX, STAGE_HALF, createMatch, stepMatch, timerSeconds, type Fighter, type Match, type MatchEvent, type MatchPhase } from "./sim";
 
@@ -288,10 +290,15 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
 
   // Chargement : les deux combattants et le décor de Sakura World.
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const bodyUrl = (id: FighterId) => {
+    const look = FIGHTERS[id].look;
+    return `${opts.assetBase}/characters/${"model" in look ? look.model : `duel_body_${look.body}`}.glb`;
+  };
+  const needsHair = [opts.p1, opts.p2].some((id) => !("model" in FIGHTERS[id].look));
   const urls = [
-    `${opts.assetBase}/characters/duel_body_${FIGHTERS[opts.p1].look.body}.glb`,
-    `${opts.assetBase}/characters/duel_body_${FIGHTERS[opts.p2].look.body}.glb`,
-    `${opts.assetBase}/characters/duel_hair.glb`,
+    bodyUrl(opts.p1),
+    bodyUrl(opts.p2),
+    needsHair ? `${opts.assetBase}/characters/duel_hair.glb` : bodyUrl(opts.p1),
     `${opts.assetBase}/characters/duel_moves.glb`,
     `${opts.assetBase}/../kawaii-town/props/japanese_paper_lantern.glb`,
     `${opts.assetBase}/../kawaii-town/props/japanese_stone_lantern.glb`,
@@ -327,11 +334,27 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
 
   const makeView = (body: GLTF, hair: GLTF, moves: GLTF, id: FighterId): View => {
     const def = FIGHTERS[id];
-    const root = buildAvatar(body.scene, hair.scene, def.look, !lowPower);
-    const pelvis = (o: THREE.Object3D) => o.getObjectByName("pelvis")?.position ?? new THREE.Vector3();
-    const clips = retarget(moves.animations, pelvis(moves.scene), pelvis(body.scene));
+    const look = def.look;
+    let root: THREE.Object3D;
+    let clips: THREE.AnimationClip[];
+    if ("model" in look) {
+      root = cloneSkinned(body.scene);
+      root.traverse((o) => {
+        if (!(o instanceof THREE.Mesh)) return;
+        o.castShadow = !lowPower;
+        o.frustumCulled = false;
+      });
+      clips = retargetToMixamo(moves.animations, cloneSkinned(moves.scene), root);
+    } else {
+      root = buildAvatar(body.scene, hair.scene, look, !lowPower);
+      const pelvis = (o: THREE.Object3D) => o.getObjectByName("pelvis")?.position ?? new THREE.Vector3();
+      clips = retarget(moves.animations, pelvis(moves.scene), pelvis(body.scene));
+    }
     const box = new THREE.Box3().setFromObject(root);
-    root.scale.setScalar(def.look.height / (box.max.y - box.min.y || 1));
+    const k = look.height / (box.max.y - box.min.y || 1);
+    root.scale.setScalar(k);
+    // Les modèles Sketchfab n'ont pas leur origine aux pieds.
+    if ("model" in look) root.position.set(-(box.min.x + box.max.x) * k / 2, -box.min.y * k, -(box.min.z + box.max.z) * k / 2);
     const holder = new THREE.Group();
     holder.add(root);
     scene.add(holder);

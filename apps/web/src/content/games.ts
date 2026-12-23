@@ -57,7 +57,7 @@ export const GAMES: readonly GameManifest[] = [
     title: "Lantern Duel",
     tagline: "Duels en deux manches gagnantes dans un dojo éclairé aux lanternes.",
     description:
-      "Un jeu de combat en 3D vu de côté. Cinq combattants originaux, chacun avec son style : Tetsu et son bouclier, Brann et sa hache, Lumi et ses orbes de lumière, Kaede et ses dagues, Sora et son arbalète. Coups rapides et coups forts, attaque spéciale, garde en reculant, esquive roulée, enchaînements et jauge de furie pour une attaque ultime. Affrontez l'ordinateur en trois niveaux de difficulté, ou un ami sur le même clavier.",
+      "Un jeu de combat en 3D vu de côté. Cinq combattants originaux, chacun avec son style : Tetsu le karatéka, Brann le boxeur, Lumi et ses orbes de lumière, Kaede la kunoichi, Sora et ses shuriken. Coups rapides et coups forts, attaque spéciale, garde en reculant, esquive roulée, enchaînements et jauge de furie pour une attaque ultime. Affrontez l'ordinateur en trois niveaux de difficulté, ou un ami sur le même clavier.",
     genre: "fighting",
     availability: "playable",
     modes: ["solo", "multiplayer"],

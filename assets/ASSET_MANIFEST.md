@@ -105,6 +105,9 @@ Licences acceptées : CC0 1.0 (domaine public) et CC BY 4.0 (attribution obligat
 | Universal Base Characters — Superhero Female | lantern-duel | characters | Quaternius (miroir GitHub clintcan/3d-fighter) | https://quaternius.itch.io/universal-base-characters | CC0 1.0 | Quaternius | glb | 434 Ko | OPTIMIZED | GLB meshopt, textures WebP 1024 px | Corps des combattantes de Lantern Duel |
 | Universal Base Characters — coiffures | lantern-duel | characters | Quaternius (miroir GitHub clintcan/3d-fighter) | https://quaternius.itch.io/universal-base-characters | CC0 1.0 | Quaternius | glb | 313 Ko | INTEGRATED | GLB unique meshopt (5 modèles), texture WebP 512 px | Coiffures des combattants de Lantern Duel |
 | Universal Animation Library 1 & 2 | lantern-duel | characters | Quaternius (miroir GitHub clintcan/3d-fighter) | https://quaternius.itch.io/universal-animation-library | CC0 1.0 | Quaternius | glb | 521 Ko | INTEGRATED | GLB meshopt, 24 animations rééchantillonnées, sans maillage | Animations de combat de Lantern Duel |
+| Kunoichi | lantern-duel | characters | Sketchfab | https://sketchfab.com/3d-models/kunoichi-1668768ad0aa4f88ac3bc234d0bfc582 | CC BY 4.0 | Otherspectre | glb | 795 Ko | OPTIMIZED | GLB meshopt, textures WebP 768 px | Kaede, la ninja |
+| Boxing Character – Handpainted | lantern-duel | characters | Sketchfab | https://sketchfab.com/3d-models/boxing-character-handpainted-4fddd9021cd246f6a459efb112f5bb8b | CC BY 4.0 | Tishkok | glb | 222 Ko | OPTIMIZED | GLB meshopt, textures WebP 1024 px | Brann, le boxeur |
+| Saboteur Ninja Animated | lantern-duel | characters | Sketchfab | https://sketchfab.com/3d-models/saboteur-ninja-animated-3cbc15c178f943a1b4511b973f27a033 | CC BY 4.0 | klava88 | glb | 234 Ko | OPTIMIZED | GLB meshopt, textures WebP 1024 px | Sora, le lanceur de shuriken |
 
 ## Éléments générés par le code (pas des substituts)
 

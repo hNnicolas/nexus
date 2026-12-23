@@ -1067,5 +1067,38 @@
     "source": "Quaternius (miroir GitHub clintcan/3d-fighter)",
     "game": "lantern-duel",
     "use": "Animations de combat de Lantern Duel"
+  },
+  {
+    "name": "Kunoichi",
+    "authors": [
+      "Otherspectre"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/kunoichi-1668768ad0aa4f88ac3bc234d0bfc582",
+    "source": "Sketchfab",
+    "game": "lantern-duel",
+    "use": "Kaede, la ninja"
+  },
+  {
+    "name": "Boxing Character – Handpainted",
+    "authors": [
+      "Tishkok"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/boxing-character-handpainted-4fddd9021cd246f6a459efb112f5bb8b",
+    "source": "Sketchfab",
+    "game": "lantern-duel",
+    "use": "Brann, le boxeur"
+  },
+  {
+    "name": "Saboteur Ninja Animated",
+    "authors": [
+      "klava88"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/saboteur-ninja-animated-3cbc15c178f943a1b4511b973f27a033",
+    "source": "Sketchfab",
+    "game": "lantern-duel",
+    "use": "Sora, le lanceur de shuriken"
   }
 ]
