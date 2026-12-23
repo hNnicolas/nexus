@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from "react";
 import { createGuestSdk } from "@nexus/game-sdk";
-import { CHARACTER_NAMES, ENERGY_MAX, GOALS, QUESTS, newProgress, parseSave, type ExploreHandle, type ExploreState, type FishingGauge as Gauge, type Progress } from "@nexus/kawaii-town";
+import { CHARACTER_NAMES, ENERGY_MAX, GOALS, QUESTS, SEASON_INFO, WEATHER_INFO, newProgress, parseSave, type ExploreHandle, type ExploreState, type FishingGauge as Gauge, type Progress } from "@nexus/kawaii-town";
 import { FishingGauge } from "./fishing-gauge";
 import { DebugPanel, InventoryContent, MenuContent, Panel, QuestContent, ShopContent, yen } from "./sakura-panels";
 
@@ -245,6 +245,11 @@ export function SakuraPlayer() {
                 <p className="text-silver">
                   Jour {state.day} · {state.clock}
                   {state.night ? " · nuit" : ""}
+                </p>
+                <p className="text-xs text-silver">
+                  <span aria-hidden="true">{SEASON_INFO[state.season].icon} </span>
+                  {SEASON_INFO[state.season].name} · <span aria-hidden="true">{WEATHER_INFO[state.weather].icon} </span>
+                  {WEATHER_INFO[state.weather].name}
                 </p>
                 <div
                   role="meter"

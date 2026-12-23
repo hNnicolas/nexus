@@ -75,9 +75,36 @@ export function createAudio() {
     o.start(t);
     o.stop(t + dur);
   };
+  let rainGain: GainNode | null = null;
+  /** Bruit filtré en boucle : la pluie, sans fichier audio. */
+  const rainNode = (c: AudioContext) => {
+    const buffer = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    const src = c.createBufferSource();
+    src.buffer = buffer;
+    src.loop = true;
+    const filter = c.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = 1400;
+    const g = c.createGain();
+    g.gain.value = 0;
+    src.connect(filter).connect(g).connect(c.destination);
+    src.start();
+    return g;
+  };
   return {
     set muted(m: boolean) {
       muted = m;
+      if (m && rainGain) rainGain.gain.value = 0;
+    },
+    /** À appeler sur un geste du joueur : les navigateurs bloquent le son avant. */
+    unlock: () => void (ctx ??= new AudioContext()),
+    rain(level: number) {
+      if (!ctx || (muted && !rainGain)) return;
+      if (level <= 0.01 && !rainGain) return;
+      rainGain ??= rainNode(ctx);
+      rainGain.gain.setTargetAtTime(muted ? 0 : level * 0.06, ctx.currentTime, 0.5);
     },
     pickup: () => [880, 1320].forEach((f, i) => tone(f, i * 0.07, 0.18)),
     full: () => tone(220, 0, 0.25, 0.06),
@@ -334,7 +361,9 @@ export function createStage(container: HTMLElement, opts: { assetBase: string; e
   /** Ciel, soleil et lanternes interpolés entre deux clés encadrant p. */
   const tmp = new THREE.Color();
   let elevation = 1;
-  const applySky = (keys: readonly SkyKey[], p: number) => {
+  const grey = new THREE.Color();
+  /** `overcast` de 0 à 1 : ciel gris, soleil voilé, brouillard plus proche. */
+  const applySky = (keys: readonly SkyKey[], p: number, overcast = 0) => {
     let i = 0;
     while (i < keys.length - 2 && p > keys[i + 1]!.p) i++;
     const a = keys[i]!;
@@ -351,6 +380,18 @@ export function createStage(container: HTMLElement, opts: { assetBase: string; e
     elevation = THREE.MathUtils.lerp(a.elevation, b.elevation, t);
     const lamps = THREE.MathUtils.lerp(a.lamps, b.lamps, t);
     for (const m of city?.glow ?? []) m.emissiveIntensity = lamps * 2.2;
+    if (overcast > 0) {
+      for (const c of [skyMat.uniforms.uTop!.value as THREE.Color, skyMat.uniforms.uHorizon!.value as THREE.Color]) {
+        const l = c.getHSL({ h: 0, s: 0, l: 0 }).l;
+        c.lerp(grey.setRGB(l, l, l * 1.04), overcast * 0.8);
+      }
+      fog.color.copy(skyMat.uniforms.uHorizon!.value);
+      sun.intensity *= 1 - overcast * 0.85;
+      hemi.intensity *= 1 - overcast * 0.2;
+    }
+    sun.shadow.intensity = 1 - overcast * 0.8;
+    fog.near = 90 - overcast * 50;
+    fog.far = 230 - overcast * 90;
   };
 
   let quality: Quality = lowPower ? "low" : "high";

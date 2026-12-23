@@ -16,14 +16,18 @@ export function createPetals(scene: THREE.Scene, count: number) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 32;
   const g = canvas.getContext("2d")!;
-  g.fillStyle = "#ffc4dc";
-  g.beginPath();
-  g.ellipse(16, 16, 13, 7, Math.PI / 5, 0, Math.PI * 2);
-  g.fill();
-  g.fillStyle = "#ff9ec7";
-  g.beginPath();
-  g.ellipse(16, 16, 6, 3, Math.PI / 5, 0, Math.PI * 2);
-  g.fill();
+  const draw = (outer: string, inner: string) => {
+    g.clearRect(0, 0, 32, 32);
+    g.fillStyle = outer;
+    g.beginPath();
+    g.ellipse(16, 16, 13, 7, Math.PI / 5, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = inner;
+    g.beginPath();
+    g.ellipse(16, 16, 6, 3, Math.PI / 5, 0, Math.PI * 2);
+    g.fill();
+  };
+  draw("#ffc4dc", "#ff9ec7");
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   const mat = new THREE.PointsMaterial({ size: 0.22, map, transparent: true, depthWrite: false, alphaTest: 0.2 });
@@ -52,6 +56,12 @@ export function createPetals(scene: THREE.Scene, count: number) {
     },
     set visible(v: boolean) {
       points.visible = v;
+    },
+    /** Pétales de cerisier au printemps, feuilles d'érable à l'automne. */
+    setStyle(style: "sakura" | "maple") {
+      if (style === "maple") draw("#ff7a3d", "#d9381e");
+      else draw("#ffc4dc", "#ff9ec7");
+      map.needsUpdate = true;
     },
     dispose() {
       scene.remove(points);

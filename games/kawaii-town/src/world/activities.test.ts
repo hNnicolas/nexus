@@ -3,6 +3,7 @@ import { fishInZone, pickFish, startFishing, stepFishing, zoneSize, type Fishing
 import { growPlots, harvestPlot, newPlots, plantPlot, plotStage, waterAll, waterPlot } from "./garden";
 import { newProgress, parseSave } from "./progress";
 import { questEvent } from "./quests";
+import { seasonOf, weatherAt } from "./weather";
 
 const seeded = (seed = 7) => {
   let s = seed;
@@ -112,5 +113,18 @@ describe("garden", () => {
     p.inventory.turnip = 3;
     expect(questEvent(p, { type: "talk", npc: "hana" })[0]!.kind).toBe("done");
     expect(p.inventory.seedCarrot).toBe(3);
+  });
+});
+
+describe("weather", () => {
+  it("cycles seasons every five days and keeps a fixed forecast per half-day", () => {
+    expect([1, 5, 6, 11, 16, 21].map(seasonOf)).toEqual(["spring", "spring", "summer", "autumn", "winter", "spring"]);
+    expect(weatherAt(1, 8)).toBe("clear");
+    expect(weatherAt(7, 9)).toBe(weatherAt(7, 11));
+    const all = (from: number) => Array.from({ length: 5 }, (_, d) => [weatherAt(from + d, 6), weatherAt(from + d, 18)]).flat();
+    const year = Array.from({ length: 40 }, (_, y) => [1, 6, 11, 16].map((d) => all(d + y * 20))).flat();
+    expect(year.filter((_, i) => i % 4 === 3).flat()).not.toContain("rain");
+    expect(year.filter((_, i) => i % 4 !== 3).flat()).not.toContain("snow");
+    expect(new Set(year.flat())).toEqual(new Set(["clear", "cloudy", "rain", "snow"]));
   });
 });
