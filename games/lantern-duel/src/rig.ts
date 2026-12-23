@@ -54,11 +54,61 @@ const BIPED: Record<string, string> = {
   ),
 };
 
-/** Nom Mixamo d'un os, sans le préfixe ni le suffixe d'export ; le chargeur remplace les espaces par « _ ». */
+/** Os d'un modèle VRoid (sans « J_Bip_ ») → nom Mixamo. */
+const VROID: Record<string, string> = {
+  C_Hips: "Hips",
+  C_Spine: "Spine",
+  C_Chest: "Spine1",
+  C_UpperChest: "Spine2",
+  C_Neck: "Neck",
+  C_Head: "Head",
+  ...Object.fromEntries(
+    SIDES.flatMap(([s, S]) => {
+      const b = s.toUpperCase();
+      return [
+        [`${b}_Shoulder`, `${S}Shoulder`],
+        [`${b}_UpperArm`, `${S}Arm`],
+        [`${b}_LowerArm`, `${S}ForeArm`],
+        [`${b}_Hand`, `${S}Hand`],
+        [`${b}_UpperLeg`, `${S}UpLeg`],
+        [`${b}_LowerLeg`, `${S}Leg`],
+        [`${b}_Foot`, `${S}Foot`],
+        [`${b}_ToeBase`, `${S}ToeBase`],
+      ];
+    }),
+  ),
+};
+
+/** Squelette en minuscules à préfixe de côté (« l_shoulder » y est le bras). */
+const SIDED: Record<string, string> = {
+  hips: "Hips",
+  spine_1: "Spine",
+  spine_2: "Spine1",
+  spine_3: "Spine2",
+  neck: "Neck",
+  head: "Head",
+  ...Object.fromEntries(
+    SIDES.flatMap(([s, S]) => [
+      [`${s}_clavicle`, `${S}Shoulder`],
+      [`${s}_shoulder`, `${S}Arm`],
+      [`${s}_elbow`, `${S}ForeArm`],
+      [`${s}_hand`, `${S}Hand`],
+      [`${s}_thigh`, `${S}UpLeg`],
+      [`${s}_knee`, `${S}Leg`],
+      [`${s}_foot`, `${S}Foot`],
+      [`${s}_toe`, `${S}ToeBase`],
+    ]),
+  ),
+};
+
+/** Nom Mixamo d'un os (Mixamo, Biped, VRoid…), sans le préfixe ni le suffixe d'export ; le chargeur remplace les espaces par « _ ». */
 export function mixamoName(name: string): string {
   const n = name.replace(/^mixamorig:?/, "").replace(/_\d+$/, "");
   const biped = /^Bip0*1[ _](.+)$/.exec(n);
-  return biped ? (BIPED[biped[1]!.replace(/_/g, " ")] ?? n) : n;
+  if (biped) return BIPED[biped[1]!.replace(/_/g, " ")] ?? n;
+  const vroid = /^J_Bip_(.+)$/.exec(n);
+  if (vroid) return VROID[vroid[1]!] ?? n;
+  return SIDED[n] ?? n;
 }
 
 const FPS = 30;
@@ -94,7 +144,7 @@ function hipsFrame(hips: THREE.Object3D, up: THREE.Object3D, left: THREE.Object3
 }
 
 /**
- * Transpose des clips UAL sur un squelette Mixamo ou Biped, en espace monde : chaque os cible reçoit la rotation
+ * Transpose des clips UAL sur un squelette humanoïde (Mixamo, Biped, VRoid…), en espace monde : chaque os cible reçoit la rotation
  * de son homologue depuis le repos, après alignement des deux poses de repos (T ou A). Le bassin ne
  * garde que son mouvement vertical, mis à l'échelle : la simulation déplace le combattant.
  */
@@ -113,19 +163,20 @@ export function retargetToMixamo(clips: THREE.AnimationClip[], source: THREE.Obj
   });
   const srcPaired = new Set(raw.map((p) => p.a));
   const tgtPaired = new Set<THREE.Object3D>(raw.map((p) => p.b));
+  // Orientation d'ensemble d'abord (repère du bassin) : un modèle tourné vers l'arrière donnerait sinon,
+  // os par os, des demi-tours d'axe arbitraire.
+  const frame = (h?: THREE.Object3D, up?: THREE.Object3D, l?: THREE.Object3D, r?: THREE.Object3D) => (h && up && l && r ? hipsFrame(h, up, l, r) : null);
+  const fs = frame(src.get("pelvis"), src.get("spine_01"), src.get("thigh_l"), src.get("thigh_r"));
+  const ft = frame(tgt.get("Hips"), tgt.get("Spine"), tgt.get("LeftUpLeg"), tgt.get("RightUpLeg"));
+  const facing = fs && ft ? fs.clone().multiply(ft.clone().invert()) : new THREE.Quaternion();
   const pairs: Pair[] = raw.map(({ a, b }) => {
     const srcRest = a.getWorldQuaternion(new THREE.Quaternion());
     const tgtRest = b.getWorldQuaternion(new THREE.Quaternion());
-    const align = new THREE.Quaternion();
-    if (a.name === "pelvis") {
-      const f = (h: THREE.Object3D, up?: THREE.Object3D, l?: THREE.Object3D, r?: THREE.Object3D) => (up && l && r ? hipsFrame(h, up, l, r) : null);
-      const fs = f(a, src.get("spine_01"), src.get("thigh_l"), src.get("thigh_r"));
-      const ft = f(b, tgt.get("Spine"), tgt.get("LeftUpLeg"), tgt.get("RightUpLeg"));
-      if (fs && ft) align.copy(fs).multiply(ft.invert());
-    } else {
+    const align = facing.clone();
+    if (a.name !== "pelvis") {
       const ds = childDir(a, srcPaired);
       const dt = childDir(b, tgtPaired);
-      if (ds && dt) align.setFromUnitVectors(dt, ds);
+      if (ds && dt) align.premultiply(new THREE.Quaternion().setFromUnitVectors(dt.applyQuaternion(facing), ds));
     }
     return { src: a, tgt: b, offset: srcRest.invert().multiply(align).multiply(tgtRest) };
   });

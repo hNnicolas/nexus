@@ -29,7 +29,7 @@ export interface Move {
 
 /** `tech` : avant + spéciale, `rise` : bas + spéciale. */
 export type MoveId = "light" | "heavy" | "special" | "tech" | "rise" | "super";
-export type FighterId = "tetsu" | "brann" | "lumi" | "kaede" | "sora" | "yuna";
+export type FighterId = "tetsu" | "brann" | "lumi" | "kaede" | "sora" | "yuna" | "runa" | "mika" | "hana";
 
 /** Corps et coiffures Quaternius (CC0), tenue peinte et gonflée à partir du squelette. */
 export interface Look {
@@ -51,7 +51,7 @@ export interface Look {
 
 /** Personnage complet sur squelette Mixamo (Sketchfab, CC BY 4.0) : les clips UAL y sont transposés au chargement. */
 export interface Model {
-  model: "duel_kunoichi" | "duel_boxer" | "duel_saboteur" | "duel_monk" | "duel_agent" | "duel_striker";
+  model: "duel_kunoichi" | "duel_boxer" | "duel_saboteur" | "duel_monk" | "duel_agent" | "duel_striker" | "duel_valeria" | "duel_swipe" | "duel_fitness";
   height: number;
 }
 
@@ -196,6 +196,69 @@ export const FIGHTERS: Record<FighterId, FighterDef> = {
       tech: { name: "Charge éclair", clip: "Sword_Dash", startup: 8, active: 12, recovery: 20, damage: 110, reach: [0, 1.3], hitstun: 24, blockstun: 14, push: 0.8, lunge: 2.8, hits: 2 },
       rise: { name: "Fusée", clip: "NinjaJump_Start", startup: 3, active: 14, recovery: 26, damage: 125, reach: [0, 1.1], hitstun: 30, blockstun: 16, push: 0.8, launch: 11, invuln: [0, 8], knockdown: true },
       super: { name: "Tempête néon", clip: "Sword_Heavy_Combo", startup: 7, active: 28, recovery: 24, damage: 300, reach: [0.2, 1.6], hitstun: 40, blockstun: 20, push: 1.2, lunge: 2.2, hits: 5, invuln: [0, 8], knockdown: true },
+    },
+  },
+  runa: {
+    name: "Runa",
+    title: "La guerrière des steppes",
+    description: "Puissante et endurante : sa charge renverse, son javelot de foudre file d'un bout à l'autre de l'arène.",
+    look: { model: "duel_valeria", height: 1.76 },
+    idle: "Idle_Shield_Loop",
+    color: "#e05a5a",
+    health: 1080,
+    walk: 2.9,
+    back: 2.3,
+    jump: 8,
+    stats: { power: 5, speed: 2, range: 4 },
+    moves: {
+      light: { name: "Coup de garde", clip: "Punch_Jab", startup: 7, active: 3, recovery: 11, damage: 58, reach: [0.3, 1.3], hitstun: 16, blockstun: 10, push: 0.4 },
+      heavy: { name: "Taille montante", clip: "Sword_Regular_C", startup: 15, active: 5, recovery: 20, damage: 150, reach: [0.3, 1.7], hitstun: 24, blockstun: 16, push: 0.8, knockdown: true },
+      special: { name: "Charge du bélier", clip: "Shield_Dash", startup: 13, active: 10, recovery: 22, damage: 125, reach: [0.2, 1.3], hitstun: 28, blockstun: 18, push: 1.2, lunge: 2.4, armor: true, knockdown: true },
+      tech: { name: "Javelot de foudre", clip: "OverhandThrow", startup: 15, active: 1, recovery: 22, damage: 100, reach: [0, 0], hitstun: 22, blockstun: 14, push: 0.7, projectile: { speed: 15, life: 70, kind: "bolt", size: 0.35 } },
+      rise: { name: "Bond du loup", clip: "NinjaJump_Start", startup: 4, active: 12, recovery: 26, damage: 130, reach: [0, 1.2], hitstun: 30, blockstun: 16, push: 0.9, launch: 8, armor: true, knockdown: true },
+      super: { name: "Colère des steppes", clip: "Sword_Heavy_Combo", startup: 9, active: 30, recovery: 28, damage: 330, reach: [-0.3, 1.8], hitstun: 40, blockstun: 22, push: 1.3, lunge: 1.8, hits: 5, armor: true, knockdown: true },
+    },
+  },
+  mika: {
+    name: "Mika",
+    title: "La scie rose",
+    description: "Tornade de coups : ses disques tranchants tournent à travers l'arène et sa vrille aérienne frappe trois fois.",
+    look: { model: "duel_swipe", height: 1.6 },
+    idle: "Sword_Idle",
+    color: "#5ad1e6",
+    health: 880,
+    walk: 3.9,
+    back: 3.1,
+    jump: 9.2,
+    stats: { power: 2, speed: 5, range: 3 },
+    moves: {
+      light: { name: "Revers éclair", clip: "Sword_Regular_A", startup: 4, active: 3, recovery: 8, damage: 44, reach: [0.3, 1.3], hitstun: 15, blockstun: 9, push: 0.3 },
+      heavy: { name: "Double taille", clip: "Sword_Regular_B", startup: 10, active: 8, recovery: 16, damage: 96, reach: [0.2, 1.5], hitstun: 21, blockstun: 13, push: 0.6, hits: 2 },
+      special: { name: "Ruée scie", clip: "Sword_Dash", startup: 8, active: 12, recovery: 18, damage: 90, reach: [0, 1.3], hitstun: 22, blockstun: 12, push: 0.6, lunge: 2.6, hits: 3 },
+      tech: { name: "Disque tranchant", clip: "OverhandThrow", startup: 11, active: 1, recovery: 20, damage: 80, reach: [0, 0], hitstun: 20, blockstun: 12, push: 0.5, projectile: { speed: 10, life: 110, kind: "star", size: 0.4 } },
+      rise: { name: "Vrille rose", clip: "NinjaJump_Start", startup: 2, active: 18, recovery: 22, damage: 120, reach: [-0.4, 1.1], hitstun: 28, blockstun: 14, push: 0.8, launch: 10, hits: 3, invuln: [0, 6], knockdown: true },
+      super: { name: "Mille éclats", clip: "Sword_Heavy_Combo", startup: 6, active: 30, recovery: 22, damage: 290, reach: [0.2, 1.6], hitstun: 40, blockstun: 20, push: 1, lunge: 2.4, hits: 6, invuln: [0, 8], knockdown: true },
+    },
+  },
+  hana: {
+    name: "Hana",
+    title: "La coach de l'aube",
+    description: "Méthodique et polyvalente : paumes repoussantes, soleil levant en boule de feu et envol du phénix contre les sauteurs.",
+    look: { model: "duel_fitness", height: 1.66 },
+    idle: "Idle_Loop",
+    color: "#f6d6a8",
+    health: 960,
+    walk: 3.3,
+    back: 2.8,
+    jump: 8.6,
+    stats: { power: 3, speed: 3, range: 4 },
+    moves: {
+      light: { name: "Direct", clip: "Punch_Jab", startup: 5, active: 3, recovery: 9, damage: 48, reach: [0.3, 1.2], hitstun: 15, blockstun: 9, push: 0.3 },
+      heavy: { name: "Crochet appuyé", clip: "Melee_Hook", startup: 10, active: 4, recovery: 16, damage: 100, reach: [0.3, 1.4], hitstun: 21, blockstun: 13, push: 0.6 },
+      special: { name: "Paume d'aube", clip: "Spell_Simple_Shoot", startup: 12, active: 4, recovery: 18, damage: 95, reach: [0.2, 1.4], hitstun: 24, blockstun: 14, push: 1.4 },
+      tech: { name: "Soleil levant", clip: "Spell_Simple_Shoot", startup: 14, active: 1, recovery: 22, damage: 100, reach: [0, 0], hitstun: 22, blockstun: 14, push: 0.7, projectile: { speed: 7.5, life: 130, kind: "fire", size: 0.5 } },
+      rise: { name: "Envol du phénix", clip: "NinjaJump_Start", startup: 3, active: 14, recovery: 24, damage: 115, reach: [0, 1.1], hitstun: 28, blockstun: 14, push: 0.8, launch: 9, invuln: [0, 8], knockdown: true },
+      super: { name: "Aube éclatante", clip: "Spell_Simple_Shoot", startup: 18, active: 1, recovery: 28, damage: 280, reach: [0, 0], hitstun: 40, blockstun: 24, push: 1.2, knockdown: true, invuln: [0, 18], projectile: { speed: 9, life: 150, kind: "fire", size: 0.9 } },
     },
   },
 };
