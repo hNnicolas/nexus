@@ -49,7 +49,7 @@ export const GAMES: readonly GameManifest[] = [
     players: { min: 1, max: 1 },
     controls: ["keyboard", "touch", "gamepad"],
     palette: { from: "#ff9ec7", via: "#ffd6e7", to: "#9fe3d0", accent: "#ff7eb6" },
-    features: ["Monde ouvert et 5 habitants", "8 missions, sac et boutique", "Pêche à l'étang et potager", "Cycle jour/nuit, sauvegarde", "Défi Matsuri chronométré"],
+    features: ["Monde ouvert et 5 habitants", "8 missions, sac et boutique", "Pêche à l'étang et potager", "Saisons, pluie et neige", "Cycle jour/nuit, sauvegarde", "Défi Matsuri chronométré"],
     sdkVersion: "0.1.0",
   },
   {

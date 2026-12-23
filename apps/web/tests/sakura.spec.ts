@@ -19,6 +19,7 @@ test("sakura world starts, shows the quest log, the bag and saves the game", asy
   const stage = page.getByRole("application", { name: "Sakura Village" });
   await expect(stage).toBeFocused();
   await expect(page.getByRole("meter", { name: "Énergie" })).toHaveAttribute("aria-valuenow", "100");
+  await expect(page.getByText(/Printemps · .*Beau temps/)).toBeVisible();
   await expect(page.getByRole("region", { name: "Objectif" })).toContainText("Parlez à Momo");
 
   await page.keyboard.press("j");

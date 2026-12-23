@@ -5,17 +5,19 @@ import { AREA } from "./scene/city";
 import { createMinimap, type MinimapMarker } from "./scene/minimap";
 import { createOrbit } from "./scene/orbit";
 import { createPetals } from "./scene/petals";
+import { createPrecipitation } from "./scene/precip";
 import { createAudio, createStage, hasWebGL2, playClip, type Actor, type Quality, type SkyKey } from "./scene/stage";
 import { cellOf } from "./sim";
 import { createBody, speedOf, stepBody, type Body } from "./world/controller";
 import { CAST_SECONDS, fishInZone, startFishing, stepFishing, zoneSize, type Fishing, type FishingPhase } from "./world/fishing";
-import { CROPS, CROP_IDS, cropForSeed, growPlots, harvestPlot, plantPlot, plotStage, waterPlot, WATER_HOURS, type Plot } from "./world/garden";
+import { CROPS, CROP_IDS, cropForSeed, growPlots, harvestPlot, plantPlot, plotStage, waterAll, waterPlot, WATER_HOURS, type Plot } from "./world/garden";
 import { ITEMS, type ItemId } from "./world/items";
 import { NPCS, NPC_IDS, npcLines, scheduleSpot } from "./world/npcs";
 import { nearestWalkable } from "./world/pathfind";
 import { ENERGY_MAX, addItem, buy, buyCharacter, newProgress, removeItem, sell, useItem, type Progress } from "./world/progress";
 import { QUESTS, QUEST_IDS, activeObjective, currentStep, questEvent, stepText, type NpcId, type QuestId, type QuestNotice } from "./world/quests";
 import { createWalker, stepWalker, walkTo, type Walker } from "./world/walker";
+import { SEASON_DAYS, SEASON_INFO, seasonOf, weatherAt, weatherTargets, type Season, type Weather } from "./world/weather";
 
 const DT = 1 / 60;
 /** Une heure de jeu dure 45 secondes : une journée complète en 18 minutes. */
@@ -35,6 +37,7 @@ const FISH_RADIUS = 2.6;
 const GARDEN = { x: 64, z: 32 };
 const PLOT_SPOTS = [-2.4, 0, 2.4].flatMap((dx) => [-1.1, 1.1].map((dz) => ({ x: GARDEN.x + dx, z: GARDEN.z + dz })));
 const PLOT_RADIUS = 1.6;
+const SNOW = new THREE.Color("#f4f6fb");
 
 /** Ciel sur 24 heures : nuit, aube, matin, midi, heure dorée, coucher, crépuscule. */
 const SKY_24H: SkyKey[] = [
@@ -104,6 +107,8 @@ export interface ExploreState {
   clock: string;
   day: number;
   night: boolean;
+  season: Season;
+  weather: Weather;
   yen: number;
   energy: number;
   boostSeconds: number;
@@ -194,6 +199,12 @@ export function mountExplore(container: HTMLElement, opts: ExploreOptions): Expl
   const audio = createAudio();
   const orbit = createOrbit(camera, container);
   const petals = createPetals(scene, opts.reducedMotion ? 0 : lowPower ? 160 : 420);
+  const precip = createPrecipitation(scene, opts.reducedMotion ? 0 : lowPower ? 500 : 1400);
+  /** Météo lissée : nuages, pluie, neige qui tombe, neige au sol. */
+  const sky = { overcast: 0, rain: 0, snow: 0, cover: 0, sound: 0 };
+  let weather: Weather | null = null;
+  let groundBase: THREE.Color[] | null = null;
+  let petalStyle = "";
 
   let phase: ExplorePhase = "loading";
   let disposed = false;
@@ -391,7 +402,7 @@ export function mountExplore(container: HTMLElement, opts: ExploreOptions): Expl
       notify("Il vous faut une canne à pêche : Momo en vend, et Ren en prête une.");
       return;
     }
-    fishing = startFishing(Math.random, p.hour >= 19.5 || p.hour < 6, fishingAssist);
+    fishing = startFishing(Math.random, p.hour >= 19.5 || p.hour < 6 || weatherAt(p.day, p.hour) === "rain", fishingAssist);
     reelPressed = false;
     castFrom.set(body.x, body.y + 1.2, body.z);
     // Le pont vermillon traverse le milieu de l'étang : on lance à côté.
@@ -694,6 +705,44 @@ export function mountExplore(container: HTMLElement, opts: ExploreOptions): Expl
     raf = requestAnimationFrame(frame);
   };
 
+  const WEATHER_NEWS: Record<Weather, string> = {
+    clear: "Le soleil revient sur le village.",
+    cloudy: "Le ciel se couvre.",
+    rain: "Il se met à pleuvoir : le potager s'arrose tout seul, et les koï dorées mordent mieux.",
+    snow: "Il neige sur Sakura Village.",
+  };
+  const updateWeather = (dt: number) => {
+    const w = weatherAt(p.day, p.hour);
+    const first = weather === null;
+    if (w !== weather) {
+      if (!first && phase === "playing") notify(WEATHER_NEWS[w]);
+      weather = w;
+    }
+    const t = weatherTargets(w);
+    // Au chargement, la météo est déjà installée : la neige tient si elle est tombée depuis le début de l'hiver.
+    if (first) {
+      const winterStart = p.day - ((p.day - 1) % SEASON_DAYS);
+      const snowed = seasonOf(p.day) === "winter" && Array.from({ length: p.day - winterStart + 1 }, (_, i) => winterStart + i).some((d) => weatherAt(d, 6) === "snow" || (d < p.day || p.hour >= 12 ? weatherAt(d, 18) === "snow" : false));
+      Object.assign(sky, { overcast: t.overcast, rain: t.rain, snow: t.snow, cover: snowed ? 1 : 0 });
+    }
+    const k = 1 - Math.exp(-dt / 6);
+    sky.overcast += (t.overcast - sky.overcast) * k;
+    sky.rain += (t.rain - sky.rain) * k;
+    sky.snow += (t.snow - sky.snow) * k;
+    if (sky.snow > 0.3) sky.cover = Math.min(1, sky.cover + dt / 90);
+    else if (seasonOf(p.day) !== "winter") sky.cover = Math.max(0, sky.cover - dt / 60);
+    if (sky.rain > 0.5) waterAll(p.plots);
+    precip.set(sky.rain, sky.snow);
+    const ground = stage.city?.ground ?? [];
+    groundBase ??= ground.map((m) => m.color.clone());
+    ground.forEach((m, i) => m.color.copy(groundBase![i]!).lerp(SNOW, sky.cover * 0.85));
+    const sound = Math.round(sky.rain * 20) / 20;
+    if (sound !== sky.sound) {
+      sky.sound = sound;
+      audio.rain(sound);
+    }
+  };
+
   const randomSpot = (...args: Parameters<typeof stage.randomWalkable>) => {
     const v = stage.randomWalkable(...args);
     return { x: v.x, z: v.y };
@@ -718,6 +767,8 @@ export function mountExplore(container: HTMLElement, opts: ExploreOptions): Expl
       phase,
       loaded,
       clock: clockText(p.hour),
+      season: seasonOf(p.day),
+      weather: weatherAt(p.day, p.hour),
       day: p.day,
       night: p.hour >= 19.5 || p.hour < 6,
       yen: p.yen,
@@ -778,7 +829,8 @@ export function mountExplore(container: HTMLElement, opts: ExploreOptions): Expl
         p.hour -= 24;
         p.day++;
         p.collected = [];
-        notify(`Jour ${p.day} : de nouveaux pétales sont tombés.`);
+        const season = seasonOf(p.day);
+        notify(season !== seasonOf(p.day - 1) ? `Jour ${p.day} : ${SEASON_INFO[season].name.toLowerCase()} arrive à Sakura Village !` : `Jour ${p.day} : de nouveaux pétales sont tombés.`);
         persist();
       }
     }
@@ -1012,15 +1064,24 @@ export function mountExplore(container: HTMLElement, opts: ExploreOptions): Expl
     }
 
     city.update(time);
-    stage.applySky(SKY_24H, p.hour);
+    updateWeather(dt);
+    stage.applySky(SKY_24H, p.hour, sky.overcast);
     const focus = new THREE.Vector3(body.x, body.y, body.z);
     if (mapView) {
       const span = Math.max(AREA.maxX - AREA.minX, AREA.maxZ - AREA.minZ);
       camera.position.set(0, span * (camera.aspect < 1 ? 1.6 : 1), (AREA.minZ + AREA.maxZ) / 2 - 20);
       camera.lookAt(0, 0, (AREA.minZ + AREA.maxZ) / 2);
     } else orbit.update(focus, grid, dt);
-    petals.visible = !mapView;
+    const season = seasonOf(p.day);
+    const style = season === "autumn" ? "maple" : "sakura";
+    if (style !== petalStyle) {
+      petalStyle = style;
+      petals.setStyle(style);
+    }
+    petals.visible = !mapView && (season === "spring" || season === "autumn");
     petals.update(camera.position, time, dt);
+    precip.visible = !mapView;
+    precip.update(focus, time, dt);
     updateMs = updateMs * 0.9 + (performance.now() - t0) * 0.1;
     stage.render(mapView ? new THREE.Vector3(0, 0, (AREA.minZ + AREA.maxZ) / 2) : focus, time, mapView ? 110 : 34, mapView);
 
@@ -1063,6 +1124,7 @@ export function mountExplore(container: HTMLElement, opts: ExploreOptions): Expl
     start() {
       if (phase === "loading") return;
       phase = "playing";
+      audio.unlock();
       const obj = activeObjective(p);
       notify(obj ? `Objectif : ${obj.text}.` : "Bonne promenade dans Sakura Village !");
       keys.clear();
@@ -1208,6 +1270,7 @@ export function mountExplore(container: HTMLElement, opts: ExploreOptions): Expl
       container.removeEventListener("blur", onBlur);
       orbit.dispose();
       petals.dispose();
+      precip.dispose();
       audio.dispose();
       stage.dispose();
     },

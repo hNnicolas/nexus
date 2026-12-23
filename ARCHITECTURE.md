@@ -70,6 +70,7 @@ world/        logique pure, testée sans rendu
   quests      huit missions : étapes, validation automatique, récompenses, déblocages
   fishing     pêche : lancer, attente, touche, combat dans une jauge (mode « pêche facile »)
   garden      potager : planter, arroser (12 h d'humidité), pousser en heures de jeu, récolter
+  weather     saisons de cinq jours, météo par demi-journée tirée d'un hachage du jour (rien à sauvegarder)
   npcs        habitants : routine horaire (travail, place du soir, maison), répliques selon les missions
   items       objets : icône, catégorie, rareté, prix, effet
   progress    sac, économie, personnages, sauvegarde versionnée (v1) et relecture défensive
@@ -84,6 +85,7 @@ explore.ts    boucle de jeu : entrées, interactions (E), animaux, objets à ram
 - **Diagnostic** (F3) : images/s, durée d'image, temps CPU de mise à jour, appels de dessin, triangles, géométries et textures relevés par le moteur. La mémoire GPU n'est pas affichée : WebGL ne l'expose pas.
 - **Qualité** basse, moyenne ou haute : densité de pixels et ombres.
 - **Pêche** : à l'étang du sanctuaire, avec la canne prêtée par Ren ou achetée chez Momo. Medaka, carpe koï et koï dorée (plus fréquente la nuit). Après la touche, maintenir E fait monter la zone, la relâcher la fait descendre : le poisson doit y rester jusqu'à remplir la prise. La jauge est mise à jour directement dans le DOM, sans re-rendu React ; la prise est un `progressbar`, l'état « dans la zone » est écrit en toutes lettres. Les carpes de l'étang sont procédurales.
+- **Saisons et météo** : printemps (pétales de sakura), été, automne (feuilles d'érable), hiver (neige qui tient au sol jusqu'au printemps). Beau temps, nuages, pluie ou neige : ciel désaturé, soleil et ombres voilés, brouillard plus proche, pluie en traits et neige en flocons autour du joueur (un appel de dessin chacune, rien si l'utilisateur préfère moins d'animations). La pluie arrose le potager et attire les koï dorées ; son bruit est synthétisé (bruit filtré), sans fichier audio. Le HUD écrit saison et météo en toutes lettres.
 - **Potager** : six parcelles au jardin de la vieille ville (Nature Kit de Kenney, CC0). Navet, carotte, potiron ; une plante ne pousse que dans une terre humide, assombrie après l'arrosage. Parcelles et carnet de pêche sont sauvegardés ; une ancienne sauvegarde reçoit un potager vide et les nouvelles missions débloquées.
 
 ## Kawaii Town

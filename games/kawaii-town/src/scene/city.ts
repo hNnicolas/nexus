@@ -49,6 +49,7 @@ export interface City {
   vending: { x: number; z: number }[];
   /** Matériaux des lanternes, allumés au crépuscule. */
   glow: THREE.MeshStandardMaterial[];
+  ground: THREE.MeshStandardMaterial[];
   /** Matériaux des arbres, que le vent fait onduler. */
   wind: THREE.Material[];
   trees: { x: number; z: number }[];
@@ -412,6 +413,8 @@ export function buildCity(root: THREE.Object3D, models: CityModels, lowPower: bo
     ],
     vending,
     glow,
+    /** Sols qui blanchissent sous la neige. */
+    ground: [paving, lawn],
     wind: [...wind],
     trees,
     districts: [
