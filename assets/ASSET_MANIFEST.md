@@ -114,6 +114,8 @@ Licences acceptées : CC0 1.0 (domaine public) et CC BY 4.0 (attribution obligat
 | Valeria Stormblade - Low-Poly Female Warrior | lantern-duel | characters | Sketchfab | https://sketchfab.com/3d-models/valeria-stormblade-low-poly-female-warrior-55c2a18bc2b94ba69a1bb8e6fdbbed46 | CC BY 4.0 | Limitpixel | glb | 596 Ko | INTEGRATED | GLB meshopt, textures WebP 768 px | Runa, la guerrière des steppes |
 | SWIPE | lantern-duel | characters | Sketchfab | https://sketchfab.com/3d-models/swipe-799ce3c4507241d2845fb243ea429361 | CC BY 4.0 | SomeDude | glb | 578 Ko | INTEGRATED | GLB meshopt, textures WebP 768 px | Mika, la scie rose |
 | Anime Fitness Girl with Glasses | lantern-duel | characters | Sketchfab | https://sketchfab.com/3d-models/anime-fitness-girl-with-glasses-8d6e5fd76a494f63b07193c5f83546eb | CC BY 4.0 | McKaneCL | glb | 520 Ko | INTEGRATED | GLB meshopt, textures WebP 768 px | Hana, la coach de l'aube |
+| Particle Pack | lantern-duel | fx | Kenney (miroir GitHub Calinou/kenney-particle-pack) | https://kenney.nl/assets/particle-pack | CC0 1.0 | Kenney | webp | 70 Ko | OPTIMIZED | atlas WebP 4 colonnes, 16 sprites de 128 px | Boules de feu, étincelles et traînées de Lantern Duel |
+| Hado Knot | lantern-duel | fx | Sketchfab | https://sketchfab.com/3d-models/hado-knot-ffc53f3c2b90479db883b4dbb0395d84 | CC BY 4.0 | rockes | glb | 171 Ko | OPTIMIZED | GLB meshopt, textures WebP 512 px | Cœur tournoyant des boules d'énergie de Lantern Duel |
 
 ## Éléments générés par le code (pas des substituts)
 

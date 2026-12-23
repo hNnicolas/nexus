@@ -59,6 +59,8 @@ const KEYS_P1: Record<string, number> = { z: Btn.up, w: Btn.up, q: Btn.left, a: 
 const KEYS_P2: Record<string, number> = { arrowup: Btn.up, arrowleft: Btn.left, arrowdown: Btn.down, arrowright: Btn.right, "1": Btn.light, "2": Btn.heavy, "3": Btn.special, "4": Btn.tech, "5": Btn.rise };
 /** Demi-largeur du décor : bien plus large que l'arène pour ne jamais voir ses bords. */
 const DECOR_HALF = 30;
+/** Part du clip d'attaque où le coup porte. */
+const IMPACT = 0.4;
 
 export const hasWebGL2 = () => {
   try {
@@ -260,21 +262,128 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
     sparks.push({ points, vel, life: 0.35 });
   };
 
-  const projectileMeshes = new Map<object, THREE.Mesh>();
-  const projectileMats = {
-    orb: keep(new THREE.MeshBasicMaterial({ color: "#c9a2ff" })),
-    star: keep(new THREE.MeshBasicMaterial({ color: "#ffe08a" })),
-    bolt: keep(new THREE.MeshBasicMaterial({ color: "#fff4c2" })),
-    fire: keep(new THREE.MeshBasicMaterial({ color: "#ffd27a" })),
-    wave: keep(new THREE.MeshBasicMaterial({ color: "#bff6ff" })),
+  // Effets : atlas 4×4 de sprites Kenney (flammes, étincelles, étoiles, magie, tourbillon, cercle, lumière, entaille, fumée).
+  const T = { flame: [0, 1, 2, 3], spark: [4, 5, 6], star: [7, 8], magic: [9, 10], twirl: 11, circle: 12, light: 13, slash: 14, smoke: 15 } as const;
+  const atlas = keep(new THREE.TextureLoader().load(`${opts.assetBase}/fx/duel_fx.webp`));
+  atlas.colorSpace = THREE.SRGBColorSpace;
+  const tiles = Array.from({ length: 16 }, (_, i) => {
+    const t = keep(atlas.clone());
+    t.repeat.set(0.25, 0.25);
+    t.offset.set((i % 4) / 4, 0.75 - Math.floor(i / 4) / 4);
+    return t;
+  });
+  const pick = <V>(list: readonly V[]) => list[Math.floor(Math.random() * list.length)]!;
+  /** Réserve fixe de sprites additifs réutilisés : traînées, éclats, ondes de choc. */
+  const puffs = Array.from({ length: lowPower ? 64 : 128 }, () => {
+    const mat = keep(new THREE.SpriteMaterial({ map: tiles[0]!, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    const sprite = new THREE.Sprite(mat);
+    sprite.visible = false;
+    scene.add(sprite);
+    return { sprite, mat, vx: 0, vy: 0, life: 0, max: 1, size: 1, grow: 1, spin: 0, alpha: 1 };
+  });
+  let nextPuff = 0;
+  const puff = (tile: number, color: THREE.ColorRepresentation, x: number, y: number, size: number, life: number, o: { vx?: number; vy?: number; grow?: number; spin?: number; alpha?: number; z?: number } = {}) => {
+    const p = puffs[nextPuff]!;
+    nextPuff = (nextPuff + 1) % puffs.length;
+    p.mat.map = tiles[tile]!;
+    p.mat.color.set(color);
+    p.mat.rotation = Math.random() * Math.PI * 2;
+    p.sprite.position.set(x, y, o.z ?? 0.35);
+    p.sprite.visible = true;
+    Object.assign(p, { vx: o.vx ?? 0, vy: o.vy ?? 0, life, max: life, size, grow: o.grow ?? 1, spin: o.spin ?? 0, alpha: o.alpha ?? 1 });
   };
-  /** Halo additif autour des boules de feu et des ondes. */
-  const haloMats = {
-    fire: keep(new THREE.MeshBasicMaterial({ color: "#ff5a1f", transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false })),
-    wave: keep(new THREE.MeshBasicMaterial({ color: "#3fc8ff", transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false })),
+  const updatePuffs = (dt: number) => {
+    for (const p of puffs) {
+      if (!p.sprite.visible) continue;
+      p.life -= dt;
+      if (p.life <= 0) {
+        p.sprite.visible = false;
+        continue;
+      }
+      const k = 1 - p.life / p.max;
+      p.sprite.position.x += p.vx * dt;
+      p.sprite.position.y += p.vy * dt;
+      p.sprite.scale.setScalar(p.size * (1 + (p.grow - 1) * k));
+      p.mat.rotation += p.spin * dt;
+      p.mat.opacity = p.alpha * (1 - k * k);
+    }
   };
-  const sphereGeo = keep(new THREE.IcosahedronGeometry(0.5, 2));
+  /** Éclat d'impact : étoile, anneau et étincelles ; une entaille en plus sur les coups lourds. */
+  const burst = (x: number, y: number, color: THREE.ColorRepresentation, heavy: boolean, blocked = false) => {
+    if (blocked) {
+      puff(T.circle, "#8fd3ff", x, y, 0.6, 0.22, { grow: 2 });
+      return;
+    }
+    puff(pick(T.star), color, x, y, heavy ? 1.3 : 0.85, 0.16, { grow: 1.5 });
+    puff(T.circle, color, x, y, 0.4, 0.26, { grow: heavy ? 4 : 2.8, alpha: 0.8 });
+    if (heavy) puff(T.slash, "#ffffff", x, y, 1.6, 0.18, { grow: 1.2 });
+    for (let i = 0; i < (heavy ? 6 : 3); i++) {
+      const a = Math.random() * Math.PI * 2;
+      puff(pick(T.spark), color, x, y, 0.35, 0.3, { vx: Math.cos(a) * 3, vy: Math.sin(a) * 3, grow: 0.3 });
+    }
+  };
+
+  // Cœur des boules d'énergie : pelote de rubans en couleurs de sommet, teintée à la couleur du combattant.
+  let knot: THREE.Object3D | null = null;
+  new GLTFLoader()
+    .setMeshoptDecoder(MeshoptDecoder)
+    .loadAsync(`${opts.assetBase}/fx/duel_knot.glb`)
+    .then((g) => {
+      if (disposed) return;
+      const box = new THREE.Box3().setFromObject(g.scene);
+      const size = box.getSize(new THREE.Vector3());
+      g.scene.position.copy(box.getCenter(new THREE.Vector3()).multiplyScalar(-1));
+      g.scene.traverse((o) => o instanceof THREE.Mesh && keep(o.geometry));
+      knot = new THREE.Group().add(g.scene);
+      knot.scale.setScalar(1 / Math.max(size.x, size.y, size.z));
+    })
+    .catch(() => {});
+  const knotMats = new Map<string, THREE.MeshBasicMaterial>();
+  const knotMat = (color: string) => {
+    let m = knotMats.get(color);
+    if (!m) knotMats.set(color, (m = keep(new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(color).lerp(new THREE.Color("#ffffff"), 0.35) }))));
+    return m;
+  };
+  const glowMats = new Map<string, THREE.SpriteMaterial>();
+  const glowMat = (tile: number, color: string) => {
+    const key = `${tile}${color}`;
+    let m = glowMats.get(key);
+    if (!m) glowMats.set(key, (m = keep(new THREE.SpriteMaterial({ map: tiles[tile]!, color, opacity: 0.8, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }))));
+    return m;
+  };
+  type Shot = { group: THREE.Group; core: THREE.Object3D | null; glow: THREE.Sprite; glowSize: THREE.Vector2; flame: THREE.Sprite | null; color: string; kind: string; size: number; trail: number; x: number; y: number };
+  const shots = new Map<object, Shot>();
   const boltGeo = keep(new THREE.CylinderGeometry(0.04, 0.04, 1, 6).rotateZ(Math.PI / 2));
+  const boltMat = keep(new THREE.MeshBasicMaterial({ color: "#fff8e0" }));
+  const makeShot = (kind: string, size: number, color: string, facing: number): Shot => {
+    const group = new THREE.Group();
+    let core: THREE.Object3D | null = null;
+    if (kind === "bolt") {
+      core = new THREE.Mesh(boltGeo, boltMat);
+      core.scale.set(0.9, 1.4, 1.4);
+    } else if (knot && kind !== "wave") {
+      core = knot.clone(true);
+      const mat = knotMat(color);
+      core.traverse((o) => o instanceof THREE.Mesh && (o.material = mat));
+      core.scale.multiplyScalar(size * (kind === "star" ? 1.1 : 1.45));
+    }
+    if (core) group.add(core);
+    const glowTile = kind === "star" ? T.star[1] : kind === "wave" ? T.twirl : kind === "orb" ? T.magic[0] : T.light;
+    const glow = new THREE.Sprite(glowMat(glowTile, color));
+    const glowSize = new THREE.Vector2(size * (kind === "wave" ? 3.4 : kind === "bolt" ? 2.4 : 2.6), size * (kind === "wave" ? 1.4 : 2.6));
+    group.add(glow);
+    let flame: THREE.Sprite | null = null;
+    if (kind === "fire") {
+      // Matériau propre : la flamme est orientée selon le sens du tir.
+      flame = new THREE.Sprite(new THREE.SpriteMaterial({ map: tiles[T.flame[0]]!, color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+      flame.material.rotation = facing > 0 ? Math.PI / 2 : -Math.PI / 2;
+      flame.scale.setScalar(size * 2.4);
+      flame.position.x = -facing * size * 0.5;
+      group.add(flame);
+    }
+    scene.add(group);
+    return { group, core, glow, glowSize, flame, color, kind, size, trail: 0, x: 0, y: 0 };
+  };
 
   const views: (View | null)[] = [null, null];
   let match: Match = createMatch(opts.p1, opts.p2);
@@ -453,15 +562,19 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
         say("Combattez !", 0.9);
       } else if (e.type === "attack") {
         audio.swing();
-        // Le nom des techniques s'affiche et s'annonce.
-        if (e.move === "tech" || e.move === "rise" || e.move === "super") say(match.f[e.who].def.moves[e.move].name, 0.9);
+        // Nom des techniques réservé aux lecteurs d'écran : l'écran reste au combat.
+        if (e.move === "tech" || e.move === "rise" || e.move === "super") announce = match.f[e.who].def.moves[e.move].name;
       }
       else if (e.type === "projectile") audio.shoot();
-      else if (e.type === "clash") spark(e.x, e.y, "#ffffff", 24);
+      else if (e.type === "clash") {
+        spark(e.x, e.y, "#ffffff", 24);
+        burst(e.x, e.y, "#ffffff", true);
+      }
       else if (e.type === "hit") {
         if (e.blocked) audio.block();
         else audio.hit(e.heavy);
         spark(e.x, e.y, e.blocked ? "#8fd3ff" : e.heavy ? "#ffb347" : "#fff1c2", e.blocked ? 10 : e.heavy ? 26 : 16);
+        burst(e.x, e.y, e.heavy ? "#ffb347" : "#fff1c2", e.heavy, e.blocked);
         if (!e.blocked && !opts.reducedMotion) shake = e.heavy ? 0.16 : 0.07;
         if (!e.blocked && e.combo >= 2) {
           combo = { who: e.who, hits: e.combo };
@@ -472,7 +585,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
         say(e.timeout ? "Temps écoulé !" : e.loser === null ? "Double K.-O. !" : "K.-O. !", 1.6);
       } else if (e.type === "roundWin") {
         const text = e.winner === null ? "Égalité pour cette manche" : `${match.f[e.winner].def.name} remporte la manche`;
-        setTimeout(() => !disposed && say(text, 1.4), 1600);
+        setTimeout(() => !disposed && (announce = text), 1600);
       } else if (e.type === "match") {
         audio.win();
         say(e.winner === null ? "Match nul !" : `${match.f[e.winner].def.name} gagne le duel !`, 9999);
@@ -531,10 +644,19 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
       action.clampWhenFinished = !!want.once;
       action.timeScale = want.speed ?? 1;
       action.play();
-      if (prev && prev !== action) prev.crossFadeTo(action, 0.08, false);
+      if (prev && prev !== action) prev.crossFadeTo(action, f.move ? 0.1 : 0.18, false);
       v.current = want.name;
     }
     v.key = key;
+    // Attaques : la pose suit les images du sim (interpolées entre deux pas), l'impact du clip tombe sur la première image active.
+    if (f.move && action === v.actions[want.name]) {
+      const mv = f.def.moves[f.move];
+      const d = action.getClip().duration;
+      const t = f.t + (frozen ? 0 : Math.min(1, acc * FPS));
+      const hitAt = d * IMPACT;
+      action.timeScale = 0;
+      action.time = t < mv.startup ? (t / mv.startup) * hitAt : Math.min(d, hitAt + ((t - mv.startup) / (mv.active + mv.recovery)) * (d - hitAt));
+    }
     if (!frozen) v.mixer.update(dt);
   };
 
@@ -600,30 +722,40 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
     animate(1, dt, frozen);
 
     for (const p of match.projectiles) {
-      let mesh = projectileMeshes.get(p);
-      const mv = match.f[p.owner].def.moves[p.move].projectile!;
-      if (!mesh) {
-        mesh = new THREE.Mesh(mv.kind === "bolt" ? boltGeo : sphereGeo, projectileMats[mv.kind]);
-        mesh.scale.setScalar(mv.kind === "bolt" ? 0.8 : mv.size);
-        if (mv.kind === "wave") mesh.scale.set(mv.size * 1.6, mv.size * 0.45, mv.size);
-        if (mv.kind === "fire" || mv.kind === "wave") {
-          const halo = new THREE.Mesh(sphereGeo, haloMats[mv.kind]);
-          halo.scale.setScalar(1.7);
-          mesh.add(halo);
-        }
-        scene.add(mesh);
-        projectileMeshes.set(p, mesh);
+      let shot = shots.get(p);
+      const owner = match.f[p.owner];
+      const mv = owner.def.moves[p.move].projectile!;
+      if (!shot) shots.set(p, (shot = makeShot(mv.kind, mv.size, mv.color ?? owner.def.color, Math.sign(p.vx))));
+      shot.x = p.x;
+      shot.y = p.y;
+      shot.group.position.set(p.x, p.y, 0);
+      const pulse = 1 + Math.sin(clock * 28 + p.x * 3) * 0.1;
+      shot.glow.material.rotation += dt * (shot.kind === "wave" ? -8 : 2);
+      shot.glow.scale.set(shot.glowSize.x * pulse, shot.glowSize.y * pulse, 1);
+      if (shot.core && shot.kind !== "bolt") shot.core.rotation.set(shot.core.rotation.x + dt * 5, shot.core.rotation.y + dt * 7, 0);
+      if (shot.flame) shot.flame.scale.setScalar(mv.size * (2.2 + Math.sin(clock * 40) * 0.25));
+      // Traînée : sprites lâchés derrière le projectile, qui s'éteignent en rétrécissant.
+      shot.trail -= dt;
+      if (shot.trail <= 0 && !frozen) {
+        shot.trail = lowPower ? 0.05 : 0.025;
+        const back = -Math.sign(p.vx) * 1.5;
+        const jitter = (Math.random() - 0.5) * mv.size * 0.5;
+        if (shot.kind === "fire") puff(pick(T.flame), shot.color, p.x, p.y + jitter, mv.size * 1.8, 0.3, { vx: back, vy: 0.6, grow: 0.3, spin: 3 });
+        else if (shot.kind === "orb") puff(pick(T.magic), shot.color, p.x, p.y + jitter, mv.size * 1.5, 0.28, { vx: back, grow: 0.4, spin: 4 });
+        else if (shot.kind === "star") puff(pick(T.star), shot.color, p.x, p.y + jitter, mv.size * 1.2, 0.35, { vx: back, vy: jitter * 2, grow: 0.2, spin: 8 });
+        else if (shot.kind === "bolt") puff(pick(T.spark), shot.color, p.x, p.y + jitter * 0.4, 0.5, 0.16, { vx: back, grow: 0.4 });
+        else puff(T.smoke, shot.color, p.x, p.y - mv.size * 0.2, mv.size * 1.6, 0.4, { vx: back * 0.5, vy: 0.4, grow: 1.6, alpha: 0.6 });
       }
-      mesh.position.set(p.x, p.y, 0);
-      if (mv.kind !== "bolt") mesh.rotation.y += dt * 6;
-      const halo = mesh.children[0];
-      if (halo) halo.scale.setScalar(1.6 + Math.sin(clock * 30 + p.x * 3) * 0.2);
     }
-    for (const [p, mesh] of projectileMeshes)
+    for (const [p, shot] of shots)
       if (!match.projectiles.includes(p as Match["projectiles"][number])) {
-        scene.remove(mesh);
-        projectileMeshes.delete(p);
+        scene.remove(shot.group);
+        shot.flame?.material.dispose();
+        shots.delete(p);
+        puff(T.circle, shot.color, shot.x, shot.y, shot.size, 0.3, { grow: 3.5, alpha: 0.9 });
+        puff(pick(T.flame), shot.color, shot.x, shot.y, shot.size * 2.2, 0.25, { grow: 1.6 });
       }
+    updatePuffs(frozen ? 0 : dt);
 
     for (let i = sparks.length - 1; i >= 0; i--) {
       const s = sparks[i]!;

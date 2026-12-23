@@ -23,8 +23,8 @@ export interface Move {
   invuln?: [number, number];
   /** Élan vertical au départ (m/s) : l'attaque décolle du sol. */
   launch?: number;
-  /** `y` : hauteur de vol, 1 m par défaut ; une onde rase le sol. */
-  projectile?: { speed: number; life: number; kind: "orb" | "bolt" | "star" | "fire" | "wave"; size: number; y?: number };
+  /** `y` : hauteur de vol, 1 m par défaut ; une onde rase le sol. `color` : teinte de l'effet, couleur du combattant par défaut. */
+  projectile?: { speed: number; life: number; kind: "orb" | "bolt" | "star" | "fire" | "wave"; size: number; y?: number; color?: string };
 }
 
 /** `tech` : avant + spéciale, `rise` : bas + spéciale. */
@@ -88,8 +88,8 @@ export const FIGHTERS: Record<FighterId, FighterDef> = {
       light: { name: "Direct du poing", clip: "Punch_Jab", startup: 6, active: 3, recovery: 10, damage: 55, reach: [0.3, 1.4], hitstun: 16, blockstun: 10, push: 0.35 },
       heavy: { name: "Gyaku-zuki", clip: "Punch_Cross", startup: 11, active: 4, recovery: 17, damage: 110, reach: [0.3, 1.6], hitstun: 22, blockstun: 15, push: 0.6, lunge: 0.4 },
       special: { name: "Charge d'épaule", clip: "Shield_Dash", startup: 14, active: 8, recovery: 22, damage: 120, reach: [0.2, 1.2], hitstun: 30, blockstun: 18, push: 1.2, lunge: 2.2, knockdown: true },
-      tech: { name: "Vague de ki", clip: "Spell_Simple_Shoot", startup: 13, active: 1, recovery: 22, damage: 95, reach: [0, 0], hitstun: 22, blockstun: 14, push: 0.6, projectile: { speed: 8, life: 120, kind: "fire", size: 0.5 } },
-      rise: { name: "Poing de l'envol", clip: "NinjaJump_Start", startup: 3, active: 14, recovery: 24, damage: 120, reach: [0, 1.1], hitstun: 30, blockstun: 16, push: 0.8, launch: 9, invuln: [0, 8], knockdown: true },
+      tech: { name: "Vague de ki", clip: "Spell_Simple_Shoot", startup: 13, active: 1, recovery: 22, damage: 95, reach: [0, 0], hitstun: 22, blockstun: 14, push: 0.6, projectile: { speed: 8, life: 120, kind: "fire", size: 0.5, color: "#3a7bff" } },
+      rise: { name: "Poing de l'envol", clip: "Punch_Cross", startup: 3, active: 14, recovery: 24, damage: 120, reach: [0, 1.1], hitstun: 30, blockstun: 16, push: 0.8, launch: 9, invuln: [0, 8], knockdown: true },
       super: { name: "Poings de l'aube", clip: "Sword_Heavy_Combo", startup: 8, active: 30, recovery: 26, damage: 300, reach: [0.2, 1.7], hitstun: 40, blockstun: 22, push: 1.4, lunge: 2.6, hits: 4, knockdown: true, invuln: [0, 10] },
     },
   },
@@ -131,7 +131,7 @@ export const FIGHTERS: Record<FighterId, FighterDef> = {
       heavy: { name: "Revers", clip: "Sword_Regular_B", startup: 13, active: 5, recovery: 18, damage: 100, reach: [0.2, 1.6], hitstun: 22, blockstun: 14, push: 0.9 },
       special: { name: "Orbe lunaire", clip: "Spell_Simple_Shoot", startup: 16, active: 1, recovery: 24, damage: 90, reach: [0, 0], hitstun: 20, blockstun: 14, push: 0.5, projectile: { speed: 7, life: 150, kind: "orb", size: 0.35 } },
       tech: { name: "Flamme d'aube", clip: "Spell_Simple_Shoot", startup: 18, active: 1, recovery: 24, damage: 115, reach: [0, 0], hitstun: 24, blockstun: 16, push: 0.8, projectile: { speed: 5.5, life: 180, kind: "fire", size: 0.65 } },
-      rise: { name: "Halo", clip: "NinjaJump_Start", startup: 4, active: 12, recovery: 24, damage: 100, reach: [-0.8, 1.2], hitstun: 26, blockstun: 14, push: 1, launch: 5, invuln: [0, 12], knockdown: true },
+      rise: { name: "Halo", clip: "Sword_Regular_B", startup: 4, active: 12, recovery: 24, damage: 100, reach: [-0.8, 1.2], hitstun: 26, blockstun: 14, push: 1, launch: 5, invuln: [0, 12], knockdown: true },
       super: { name: "Mille lanternes", clip: "Spell_Simple_Shoot", startup: 20, active: 1, recovery: 30, damage: 280, reach: [0, 0], hitstun: 40, blockstun: 24, push: 1.2, knockdown: true, invuln: [0, 20], projectile: { speed: 9, life: 150, kind: "star", size: 0.7 } },
     },
   },
@@ -172,8 +172,8 @@ export const FIGHTERS: Record<FighterId, FighterDef> = {
       light: { name: "Direct", clip: "Punch_Jab", startup: 5, active: 3, recovery: 9, damage: 48, reach: [0.3, 1.2], hitstun: 15, blockstun: 9, push: 0.3 },
       heavy: { name: "Cross", clip: "Punch_Cross", startup: 11, active: 4, recovery: 17, damage: 105, reach: [0.3, 1.5], hitstun: 22, blockstun: 14, push: 0.7 },
       special: { name: "Shuriken", clip: "OverhandThrow", startup: 10, active: 1, recovery: 20, damage: 70, reach: [0, 0], hitstun: 16, blockstun: 10, push: 0.4, projectile: { speed: 14, life: 70, kind: "bolt", size: 0.2 } },
-      tech: { name: "Shuriken de braise", clip: "OverhandThrow", startup: 14, active: 1, recovery: 22, damage: 90, reach: [0, 0], hitstun: 22, blockstun: 12, push: 0.6, projectile: { speed: 11, life: 90, kind: "fire", size: 0.35 } },
-      rise: { name: "Ressort du toit", clip: "NinjaJump_Start", startup: 3, active: 14, recovery: 24, damage: 105, reach: [0, 1.1], hitstun: 28, blockstun: 14, push: 0.8, launch: 9, invuln: [0, 6], knockdown: true },
+      tech: { name: "Shuriken de braise", clip: "OverhandThrow", startup: 14, active: 1, recovery: 22, damage: 90, reach: [0, 0], hitstun: 22, blockstun: 12, push: 0.6, projectile: { speed: 11, life: 90, kind: "fire", size: 0.35, color: "#ff7a2f" } },
+      rise: { name: "Ressort du toit", clip: "Roll", startup: 3, active: 14, recovery: 24, damage: 105, reach: [0, 1.1], hitstun: 28, blockstun: 14, push: 0.8, launch: 9, invuln: [0, 6], knockdown: true },
       super: { name: "Pluie de shuriken", clip: "OverhandThrow", startup: 12, active: 24, recovery: 24, damage: 270, reach: [0, 0], hitstun: 30, blockstun: 16, push: 0.5, hits: 4, projectile: { speed: 15, life: 70, kind: "bolt", size: 0.3 } },
     },
   },
@@ -194,7 +194,7 @@ export const FIGHTERS: Record<FighterId, FighterDef> = {
       heavy: { name: "Revers néon", clip: "Sword_Regular_B", startup: 11, active: 4, recovery: 17, damage: 100, reach: [0.2, 1.5], hitstun: 22, blockstun: 14, push: 0.7 },
       special: { name: "Tir plasma", clip: "Pistol_Shoot", startup: 9, active: 1, recovery: 20, damage: 65, reach: [0, 0], hitstun: 16, blockstun: 10, push: 0.4, projectile: { speed: 16, life: 60, kind: "orb", size: 0.25 } },
       tech: { name: "Charge éclair", clip: "Sword_Dash", startup: 8, active: 12, recovery: 20, damage: 110, reach: [0, 1.3], hitstun: 24, blockstun: 14, push: 0.8, lunge: 2.8, hits: 2 },
-      rise: { name: "Fusée", clip: "NinjaJump_Start", startup: 3, active: 14, recovery: 26, damage: 125, reach: [0, 1.1], hitstun: 30, blockstun: 16, push: 0.8, launch: 11, invuln: [0, 8], knockdown: true },
+      rise: { name: "Fusée", clip: "Sword_Regular_C", startup: 3, active: 14, recovery: 26, damage: 125, reach: [0, 1.1], hitstun: 30, blockstun: 16, push: 0.8, launch: 11, invuln: [0, 8], knockdown: true },
       super: { name: "Tempête néon", clip: "Sword_Heavy_Combo", startup: 7, active: 28, recovery: 24, damage: 300, reach: [0.2, 1.6], hitstun: 40, blockstun: 20, push: 1.2, lunge: 2.2, hits: 5, invuln: [0, 8], knockdown: true },
     },
   },
@@ -215,7 +215,7 @@ export const FIGHTERS: Record<FighterId, FighterDef> = {
       heavy: { name: "Taille montante", clip: "Sword_Regular_C", startup: 15, active: 5, recovery: 20, damage: 150, reach: [0.3, 1.7], hitstun: 24, blockstun: 16, push: 0.8, knockdown: true },
       special: { name: "Charge du bélier", clip: "Shield_Dash", startup: 13, active: 10, recovery: 22, damage: 125, reach: [0.2, 1.3], hitstun: 28, blockstun: 18, push: 1.2, lunge: 2.4, armor: true, knockdown: true },
       tech: { name: "Javelot de foudre", clip: "OverhandThrow", startup: 15, active: 1, recovery: 22, damage: 100, reach: [0, 0], hitstun: 22, blockstun: 14, push: 0.7, projectile: { speed: 15, life: 70, kind: "bolt", size: 0.35 } },
-      rise: { name: "Bond du loup", clip: "NinjaJump_Start", startup: 4, active: 12, recovery: 26, damage: 130, reach: [0, 1.2], hitstun: 30, blockstun: 16, push: 0.9, launch: 8, armor: true, knockdown: true },
+      rise: { name: "Bond du loup", clip: "Sword_Regular_A", startup: 4, active: 12, recovery: 26, damage: 130, reach: [0, 1.2], hitstun: 30, blockstun: 16, push: 0.9, launch: 8, armor: true, knockdown: true },
       super: { name: "Colère des steppes", clip: "Sword_Heavy_Combo", startup: 9, active: 30, recovery: 28, damage: 330, reach: [-0.3, 1.8], hitstun: 40, blockstun: 22, push: 1.3, lunge: 1.8, hits: 5, armor: true, knockdown: true },
     },
   },
@@ -236,7 +236,7 @@ export const FIGHTERS: Record<FighterId, FighterDef> = {
       heavy: { name: "Double taille", clip: "Sword_Regular_B", startup: 10, active: 8, recovery: 16, damage: 96, reach: [0.2, 1.5], hitstun: 21, blockstun: 13, push: 0.6, hits: 2 },
       special: { name: "Ruée scie", clip: "Sword_Dash", startup: 8, active: 12, recovery: 18, damage: 90, reach: [0, 1.3], hitstun: 22, blockstun: 12, push: 0.6, lunge: 2.6, hits: 3 },
       tech: { name: "Disque tranchant", clip: "OverhandThrow", startup: 11, active: 1, recovery: 20, damage: 80, reach: [0, 0], hitstun: 20, blockstun: 12, push: 0.5, projectile: { speed: 10, life: 110, kind: "star", size: 0.4 } },
-      rise: { name: "Vrille rose", clip: "NinjaJump_Start", startup: 2, active: 18, recovery: 22, damage: 120, reach: [-0.4, 1.1], hitstun: 28, blockstun: 14, push: 0.8, launch: 10, hits: 3, invuln: [0, 6], knockdown: true },
+      rise: { name: "Vrille rose", clip: "Sword_Dash", startup: 2, active: 18, recovery: 22, damage: 120, reach: [-0.4, 1.1], hitstun: 28, blockstun: 14, push: 0.8, launch: 10, hits: 3, invuln: [0, 6], knockdown: true },
       super: { name: "Mille éclats", clip: "Sword_Heavy_Combo", startup: 6, active: 30, recovery: 22, damage: 290, reach: [0.2, 1.6], hitstun: 40, blockstun: 20, push: 1, lunge: 2.4, hits: 6, invuln: [0, 8], knockdown: true },
     },
   },
@@ -256,9 +256,9 @@ export const FIGHTERS: Record<FighterId, FighterDef> = {
       light: { name: "Direct", clip: "Punch_Jab", startup: 5, active: 3, recovery: 9, damage: 48, reach: [0.3, 1.2], hitstun: 15, blockstun: 9, push: 0.3 },
       heavy: { name: "Crochet appuyé", clip: "Melee_Hook", startup: 10, active: 4, recovery: 16, damage: 100, reach: [0.3, 1.4], hitstun: 21, blockstun: 13, push: 0.6 },
       special: { name: "Paume d'aube", clip: "Spell_Simple_Shoot", startup: 12, active: 4, recovery: 18, damage: 95, reach: [0.2, 1.4], hitstun: 24, blockstun: 14, push: 1.4 },
-      tech: { name: "Soleil levant", clip: "Spell_Simple_Shoot", startup: 14, active: 1, recovery: 22, damage: 100, reach: [0, 0], hitstun: 22, blockstun: 14, push: 0.7, projectile: { speed: 7.5, life: 130, kind: "fire", size: 0.5 } },
-      rise: { name: "Envol du phénix", clip: "NinjaJump_Start", startup: 3, active: 14, recovery: 24, damage: 115, reach: [0, 1.1], hitstun: 28, blockstun: 14, push: 0.8, launch: 9, invuln: [0, 8], knockdown: true },
-      super: { name: "Aube éclatante", clip: "Spell_Simple_Shoot", startup: 18, active: 1, recovery: 28, damage: 280, reach: [0, 0], hitstun: 40, blockstun: 24, push: 1.2, knockdown: true, invuln: [0, 18], projectile: { speed: 9, life: 150, kind: "fire", size: 0.9 } },
+      tech: { name: "Soleil levant", clip: "Spell_Simple_Shoot", startup: 14, active: 1, recovery: 22, damage: 100, reach: [0, 0], hitstun: 22, blockstun: 14, push: 0.7, projectile: { speed: 7.5, life: 130, kind: "fire", size: 0.5, color: "#ff9a3c" } },
+      rise: { name: "Envol du phénix", clip: "Spell_Simple_Shoot", startup: 3, active: 14, recovery: 24, damage: 115, reach: [0, 1.1], hitstun: 28, blockstun: 14, push: 0.8, launch: 9, invuln: [0, 8], knockdown: true },
+      super: { name: "Aube éclatante", clip: "Spell_Simple_Shoot", startup: 18, active: 1, recovery: 28, damage: 280, reach: [0, 0], hitstun: 40, blockstun: 24, push: 1.2, knockdown: true, invuln: [0, 18], projectile: { speed: 9, life: 150, kind: "fire", size: 0.9, color: "#ffb347" } },
     },
   },
 };

@@ -51,6 +51,22 @@ async function restoreAlpha(doc, alphaPath) {
   return merged;
 }
 
+// Retire les triangles peints d'une couleur de sommet donnée (mains fusionnées au maillage, par exemple).
+function dropColoredTriangles(doc, colors, tolerance = 0.08) {
+  const match = (v) => colors.some((c) => c.every((x, i) => Math.abs(v[i] - x) < tolerance));
+  for (const mesh of doc.getRoot().listMeshes())
+    for (const prim of mesh.listPrimitives()) {
+      const color = prim.getAttribute("COLOR_0"), indices = prim.getIndices();
+      if (!color || !indices) continue;
+      const keep = [];
+      for (let i = 0; i < indices.getCount(); i += 3) {
+        const tri = [0, 1, 2].map((k) => indices.getScalar(i + k));
+        if (!tri.every((j) => match(color.getElement(j, [])))) keep.push(...tri);
+      }
+      indices.setArray(new Uint32Array(keep));
+    }
+}
+
 async function optimizeModel(asset, src, out) {
   // Fichier d'origine pour un modèle GitHub (`files`), nommé d'après l'identifiant sinon.
   const glb = join(src, asset.files?.[0] ?? `${asset.id}.glb`);
@@ -59,6 +75,7 @@ async function optimizeModel(asset, src, out) {
   // Accessoires inutiles en jeu (arme d'un personnage qui se bat à mains nues…).
   for (const node of doc.getRoot().listNodes())
     if (asset.dropMeshes?.some((name) => node.getMesh()?.getName().includes(name) || node.getName().includes(name))) node.setMesh(null);
+  if (asset.dropColors) dropColoredTriangles(doc, asset.dropColors);
   const foliage = await restoreAlpha(doc, join(src, `${asset.id}_alpha.jpg`));
   const before = triangleCount(doc);
   // Les feuillages sont des cartes à découpe alpha : les simplifier détruit UV et silhouettes.
@@ -171,6 +188,26 @@ async function optimizeAnimations(asset, src, out) {
   return { files: [file] };
 }
 
+/** Sprites d'un pack (particules…) réunis en un atlas WebP à cases carrées, dans l'ordre de `files`. */
+async function optimizeSprites(asset, src, out) {
+  const tile = asset.tile ?? 128;
+  const columns = asset.columns ?? 4;
+  const rows = Math.ceil(asset.files.length / columns);
+  const tiles = await Promise.all(
+    asset.files.map(async (file, i) => ({
+      input: await sharp(join(src, file)).resize(tile, tile, { fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer(),
+      left: (i % columns) * tile,
+      top: Math.floor(i / columns) * tile,
+    })),
+  );
+  const file = join(out, `${asset.id}.webp`);
+  await sharp({ create: { width: columns * tile, height: rows * tile, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+    .composite(tiles)
+    .webp({ quality: 85, alphaQuality: 90 })
+    .toFile(file);
+  return { files: [file] };
+}
+
 async function optimizeTexture(asset, src, out) {
   const files = [];
   for (const suffix of ["diff", "nor", "rough"]) {
@@ -195,7 +232,7 @@ for (const asset of await loadSources()) {
   const src = join(CACHE, asset.source, asset.id);
   const out = outputDir(asset);
   await mkdir(out, { recursive: true });
-  const fn = { model: optimizeModel, texture: optimizeTexture, hdri: optimizeHdri, bundle: optimizeBundle, animations: optimizeAnimations }[asset.kind];
+  const fn = { model: optimizeModel, texture: optimizeTexture, hdri: optimizeHdri, bundle: optimizeBundle, animations: optimizeAnimations, sprites: optimizeSprites }[asset.kind];
   const result = await fn(asset, src, out);
   const bytes = (await Promise.all(result.files.map((f) => stat(f)))).reduce((s, st) => s + st.size, 0);
   report[asset.id] = { ...result, bytes, files: result.files.map((f) => relative(ASSETS, f)) };
