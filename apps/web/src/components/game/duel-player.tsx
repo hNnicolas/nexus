@@ -1,0 +1,427 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from "react";
+import { Btn, FIGHTERS, FIGHTER_IDS, METER_MAX, ROUNDS_TO_WIN, type Difficulty, type DuelHandle, type DuelMode, type DuelState, type FighterId } from "@nexus/lantern-duel";
+
+const coarse = (cb: () => void) => {
+  const mq = matchMedia("(pointer: coarse)");
+  mq.addEventListener("change", cb);
+  return () => mq.removeEventListener("change", cb);
+};
+
+type Setup = { mode: DuelMode; p1: FighterId; p2: FighterId | "random"; difficulty: Difficulty };
+const DIFFICULTIES: { id: Difficulty; label: string }[] = [
+  { id: "easy", label: "Facile" },
+  { id: "normal", label: "Normal" },
+  { id: "hard", label: "Difficile" },
+];
+const STATS: { key: keyof (typeof FIGHTERS)[FighterId]["stats"]; label: string }[] = [
+  { key: "power", label: "Puissance" },
+  { key: "speed", label: "Vitesse" },
+  { key: "range", label: "Portée" },
+];
+
+function FighterPicker({ name, legend, value, onChange, random }: { name: string; legend: string; value: string; onChange(v: string): void; random?: boolean }) {
+  return (
+    <fieldset>
+      <legend className="font-semibold">{legend}</legend>
+      <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        {FIGHTER_IDS.map((id) => {
+          const f = FIGHTERS[id];
+          return (
+            <label key={id} className="cursor-pointer rounded-2xl border-2 border-ivory/15 bg-ivory/5 p-3 has-checked:border-[#ffb46b] has-checked:bg-[#ffb46b]/10 has-focus-visible:outline-2 has-focus-visible:outline-ivory">
+              <input type="radio" name={name} value={id} checked={value === id} onChange={() => onChange(id)} className="sr-only" />
+              <span className="flex items-center gap-2 font-semibold">
+                <span aria-hidden="true" className="size-3 rounded-full" style={{ background: f.color }} />
+                {f.name}
+                {value === id && <span className="ml-auto text-xs text-[#ffb46b]">✓ choisi</span>}
+              </span>
+              <span className="block text-xs text-silver">{f.title}</span>
+              <span className="mt-1 block text-sm">{f.description}</span>
+              <span className="mt-2 block text-xs text-silver">{STATS.map((s) => `${s.label} ${f.stats[s.key]}/5`).join(" · ")}</span>
+            </label>
+          );
+        })}
+        {random && (
+          <label className="cursor-pointer rounded-2xl border-2 border-ivory/15 bg-ivory/5 p-3 has-checked:border-[#ffb46b] has-checked:bg-[#ffb46b]/10 has-focus-visible:outline-2 has-focus-visible:outline-ivory">
+            <input type="radio" name={name} value="random" checked={value === "random"} onChange={() => onChange("random")} className="sr-only" />
+            <span className="font-semibold">Au hasard {value === "random" && <span className="text-xs text-[#ffb46b]">✓ choisi</span>}</span>
+            <span className="mt-1 block text-sm">Un adversaire tiré au sort à chaque combat.</span>
+          </label>
+        )}
+      </div>
+    </fieldset>
+  );
+}
+
+function Bar({ label, value, max, valuetext, color, flip }: { label: string; value: number; max: number; valuetext: string; color: string; flip?: boolean }) {
+  return (
+    <div role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={max} aria-valuenow={value} aria-valuetext={valuetext} className="h-3 overflow-hidden rounded-full bg-ivory/15 sm:h-4">
+      <div className={`h-full transition-[width] duration-150 ${flip ? "ml-auto" : ""}`} style={{ width: `${(value / max) * 100}%`, background: color }} />
+    </div>
+  );
+}
+
+const PAD: { label: string; mask: number; cls: string }[] = [
+  { label: "Haut (sauter)", mask: Btn.up, cls: "col-start-2" },
+  { label: "Gauche", mask: Btn.left, cls: "col-start-1 row-start-2" },
+  { label: "Droite", mask: Btn.right, cls: "col-start-3 row-start-2" },
+  { label: "Bas (esquive avec une direction)", mask: Btn.down, cls: "col-start-2 row-start-3" },
+];
+const ATTACKS: { label: string; short: string; mask: number }[] = [
+  { label: "Coup rapide", short: "Rapide", mask: Btn.light },
+  { label: "Coup fort", short: "Fort", mask: Btn.heavy },
+  { label: "Attaque spéciale", short: "Spécial", mask: Btn.special },
+  { label: "Furie (jauge pleine)", short: "Furie", mask: Btn.light | Btn.heavy },
+];
+
+export function DuelPlayer() {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const handleRef = useRef<DuelHandle | null>(null);
+  const pauseRef = useRef<HTMLDialogElement>(null);
+  const touchRef = useRef(new Map<number, number>());
+  const [setup, setSetup] = useState<Setup>({ mode: "cpu", p1: "tetsu", p2: "random", difficulty: "normal" });
+  const [fight, setFight] = useState<{ p1: FighterId; p2: FighterId; key: number } | null>(null);
+  const [state, setState] = useState<DuelState | null>(null);
+  const [error, setError] = useState<"webgl" | "assets" | "crash" | null>(null);
+  const [muted, setMuted] = useState(false);
+  const helpId = useId();
+  const touchDevice = useSyncExternalStore(
+    coarse,
+    () => matchMedia("(pointer: coarse)").matches,
+    () => false,
+  );
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!fight || !host) return;
+    let disposed = false;
+    import("@nexus/lantern-duel")
+      .then(({ mountDuel }) => {
+        if (disposed) return;
+        handleRef.current = mountDuel(host, {
+          assetBase: "/assets/lantern-duel",
+          p1: fight.p1,
+          p2: fight.p2,
+          mode: setup.mode,
+          difficulty: setup.difficulty,
+          reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches,
+          onState: (s) => !disposed && setState(s),
+          onError: (e) => !disposed && setError(e),
+        });
+        host.focus();
+      })
+      .catch((err: unknown) => {
+        console.error(err);
+        if (!disposed) setError("crash");
+      });
+    return () => {
+      disposed = true;
+      handleRef.current?.dispose();
+      handleRef.current = null;
+    };
+    // La configuration est figée au lancement du combat (`fight`).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fight]);
+
+  useEffect(() => handleRef.current?.setMuted(muted), [muted, state?.phase]);
+
+  const start = () => {
+    const others = FIGHTER_IDS.filter((id) => id !== setup.p1);
+    const p2 = setup.p2 === "random" ? others[Math.floor(Math.random() * others.length)]! : setup.p2;
+    setState(null);
+    setError(null);
+    setFight({ p1: setup.p1, p2, key: Date.now() });
+  };
+  const backToSelect = () => {
+    pauseRef.current?.close();
+    setFight(null);
+    setState(null);
+  };
+  const openPause = () => {
+    const d = pauseRef.current;
+    if (!d || d.open || state?.phase === "over") return;
+    handleRef.current?.setPaused(true);
+    d.showModal();
+    d.querySelector<HTMLElement>("[data-autofocus]")?.focus();
+  };
+  const rematch = () => {
+    pauseRef.current?.close();
+    handleRef.current?.rematch();
+  };
+
+  const pushTouch = () => {
+    let mask = 0;
+    for (const m of touchRef.current.values()) mask |= m;
+    handleRef.current?.setTouch(mask);
+  };
+  const press = (mask: number) => ({
+    onPointerDown: (e: ReactPointerEvent) => {
+      e.preventDefault();
+      e.currentTarget.setPointerCapture(e.pointerId);
+      touchRef.current.set(e.pointerId, mask);
+      pushTouch();
+    },
+    onPointerUp: (e: ReactPointerEvent) => {
+      touchRef.current.delete(e.pointerId);
+      pushTouch();
+    },
+    onPointerCancel: (e: ReactPointerEvent) => {
+      touchRef.current.delete(e.pointerId);
+      pushTouch();
+    },
+  });
+
+  if (!fight) {
+    return (
+      <main id="contenu" className="min-h-screen bg-[#1b1534] text-ivory">
+        <div className="mx-auto max-w-5xl px-5 py-8">
+          <p className="eyebrow">Jeu de combat</p>
+          <h1 className="font-display mt-2 text-5xl sm:text-6xl">Lantern Duel</h1>
+          <p className="mt-3 max-w-2xl text-silver">Deux manches gagnantes, 99 secondes chacune, dans un dojo éclairé aux lanternes.</p>
+          <form
+            className="mt-6 space-y-6"
+            onSubmit={(e) => {
+              e.preventDefault();
+              start();
+            }}
+          >
+            <fieldset>
+              <legend className="font-semibold">Mode</legend>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {(
+                  [
+                    ["cpu", "Contre l'ordinateur"],
+                    ["versus", "À deux sur le même clavier"],
+                  ] as const
+                ).map(([id, label]) => (
+                  <label key={id} className="cursor-pointer rounded-full border border-ivory/20 px-4 py-2 text-sm has-checked:border-[#ffb46b] has-checked:bg-[#ffb46b] has-checked:text-[#1b1534] has-focus-visible:outline-2 has-focus-visible:outline-ivory">
+                    <input type="radio" name="duel-mode" className="sr-only" checked={setup.mode === id} onChange={() => setSetup((s) => ({ ...s, mode: id, p2: id === "versus" && s.p2 === "random" ? "brann" : s.p2 }))} />
+                    {label}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <FighterPicker name="duel-p1" legend="Joueur 1 : votre combattant" value={setup.p1} onChange={(v) => setSetup((s) => ({ ...s, p1: v as FighterId }))} />
+            <FighterPicker
+              name="duel-p2"
+              legend={setup.mode === "cpu" ? "Adversaire" : "Joueur 2 : son combattant"}
+              value={setup.p2}
+              random={setup.mode === "cpu"}
+              onChange={(v) => setSetup((s) => ({ ...s, p2: v as Setup["p2"] }))}
+            />
+            {setup.mode === "cpu" && (
+              <fieldset>
+                <legend className="font-semibold">Difficulté</legend>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {DIFFICULTIES.map((d) => (
+                    <label key={d.id} className="cursor-pointer rounded-full border border-ivory/20 px-4 py-2 text-sm has-checked:border-[#ffb46b] has-checked:bg-[#ffb46b] has-checked:text-[#1b1534] has-focus-visible:outline-2 has-focus-visible:outline-ivory">
+                      <input type="radio" name="duel-difficulty" className="sr-only" checked={setup.difficulty === d.id} onChange={() => setSetup((s) => ({ ...s, difficulty: d.id }))} />
+                      {d.label}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            )}
+            <section aria-labelledby="duel-controls" className="rounded-2xl bg-ivory/5 p-4 text-sm">
+              <h2 id="duel-controls" className="font-semibold">
+                Commandes
+              </h2>
+              <dl className="mt-2 grid gap-x-6 gap-y-1 sm:grid-cols-[auto_1fr]">
+                <dt className="text-silver">Joueur 1</dt>
+                <dd>ZQSD ou WASD pour bouger{setup.mode === "cpu" ? " (ou les flèches)" : ""}, J coup rapide, K coup fort, L spéciale, J + K furie</dd>
+                {setup.mode === "versus" && (
+                  <>
+                    <dt className="text-silver">Joueur 2</dt>
+                    <dd>Flèches pour bouger, 1 coup rapide, 2 coup fort, 3 spéciale, 1 + 2 furie</dd>
+                  </>
+                )}
+                <dt className="text-silver">Défense</dt>
+                <dd>Reculer pour se mettre en garde, bas + direction pour esquiver, haut pour sauter</dd>
+                <dt className="text-silver">Manette</dt>
+                <dd>Stick ou croix, A sauter, X rapide, Y fort, B spéciale, RB furie</dd>
+              </dl>
+            </section>
+            <div className="flex flex-wrap gap-3">
+              <button type="submit" className="btn-primary">
+                Combattre
+              </button>
+              <Link href="/games/lantern-duel" className="btn-ghost">
+                Retour à la fiche du jeu
+              </Link>
+            </div>
+          </form>
+        </div>
+      </main>
+    );
+  }
+
+  const phase = state?.phase ?? "loading";
+  const [a, b] = state?.fighters ?? [];
+  const over = phase === "over";
+
+  return (
+    <main id="contenu" className="fixed inset-0 bg-[#1b1534] text-ivory select-none">
+      <h1 className="sr-only">Lantern Duel</h1>
+      <div
+        key={fight.key}
+        ref={hostRef}
+        tabIndex={0}
+        role="application"
+        aria-roledescription="arène de combat en 3D"
+        aria-label="Arène de Lantern Duel"
+        aria-describedby={helpId}
+        className="absolute inset-0 touch-none focus-visible:outline-none"
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            e.preventDefault();
+            openPause();
+          }
+        }}
+      />
+      <p id={helpId} className="sr-only">
+        Joueur 1 : ZQSD pour bouger, J, K et L pour attaquer. Reculer pour se mettre en garde. Échap pour la pause.
+      </p>
+
+      {a && b && phase !== "loading" && (
+        <header className="pointer-events-none absolute inset-x-0 top-0 grid grid-cols-[1fr_auto_1fr] items-start gap-3 p-3 sm:p-5">
+          {[a, b].map((f, i) => (
+            <section key={i} aria-label={`Joueur ${i + 1} : ${f.name}`} className={`rounded-2xl bg-void/70 p-2 backdrop-blur sm:p-3 ${i ? "col-start-3 text-right" : ""}`}>
+              <p className="text-sm font-semibold">
+                {f.name}{" "}
+                <span className="text-xs font-normal text-silver">
+                  · manches {f.rounds}/{ROUNDS_TO_WIN}
+                </span>
+              </p>
+              <Bar label={`Santé de ${f.name}`} value={f.hp} max={f.max} valuetext={`${f.hp} sur ${f.max}`} color={f.hp / f.max < 0.3 ? "#ff6b6b" : "#9ff0b0"} flip={!!i} />
+              <div className="mt-1 w-2/3 sm:w-1/2" style={i ? { marginLeft: "auto" } : undefined}>
+                <Bar
+                  label={`Furie de ${f.name}`}
+                  value={f.meter}
+                  max={METER_MAX}
+                  valuetext={f.meter >= METER_MAX ? "pleine : furie disponible" : `${Math.floor((f.meter / METER_MAX) * 100)} %`}
+                  color="#ffb46b"
+                  flip={!!i}
+                />
+              </div>
+              {f.meter >= METER_MAX && <p className="text-xs font-semibold text-[#ffb46b]">Furie prête !</p>}
+            </section>
+          ))}
+          <p aria-label={`Temps restant : ${state?.timer ?? 0} secondes`} className="col-start-2 row-start-1 rounded-2xl bg-void/70 px-3 py-2 text-center font-display text-3xl tabular-nums backdrop-blur">
+            {state?.timer}
+          </p>
+        </header>
+      )}
+
+      {state?.banner && (
+        <p aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-1/3 text-center font-display text-5xl text-[#ffe0b0] drop-shadow-[0_4px_8px_rgba(0,0,0,0.8)] sm:text-7xl">
+          {state.banner}
+        </p>
+      )}
+      {state?.combo && (
+        <p aria-hidden="true" className={`pointer-events-none absolute top-44 font-display text-2xl text-[#ffd166] ${state.combo.who === 0 ? "left-5" : "right-5"}`}>
+          {state.combo.hits} coups !
+        </p>
+      )}
+      <p className="sr-only" role="status" aria-live="polite">
+        {state?.announce ?? ""}
+      </p>
+
+      {phase !== "loading" && !over && (
+        <div className="absolute top-24 right-3 flex gap-2 sm:top-28 sm:right-5">
+          <button type="button" className="rounded-full bg-void/70 px-3 py-1.5 text-sm font-semibold backdrop-blur" onClick={() => setMuted((m) => !m)}>
+            {muted ? "Son coupé" : "Son actif"}
+          </button>
+          <button type="button" className="rounded-full bg-void/70 px-3 py-1.5 text-sm font-semibold backdrop-blur" aria-keyshortcuts="Escape" onClick={openPause}>
+            Pause
+          </button>
+        </div>
+      )}
+
+      {touchDevice && phase === "fight" && (
+        <div className="absolute inset-x-0 bottom-0 flex items-end justify-between p-4 pb-6">
+          <div className="grid grid-cols-3 grid-rows-3 gap-1">
+            {PAD.map((p) => (
+              <button key={p.label} type="button" aria-label={p.label} {...press(p.mask)} className={`size-14 touch-none rounded-xl bg-void/60 backdrop-blur active:bg-ivory/30 ${p.cls}`}>
+                <span aria-hidden="true">{p.mask === Btn.up ? "▲" : p.mask === Btn.down ? "▼" : p.mask === Btn.left ? "◀" : "▶"}</span>
+              </button>
+            ))}
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            {ATTACKS.map((t) => (
+              <button key={t.label} type="button" aria-label={t.label} {...press(t.mask)} className="size-16 touch-none rounded-full bg-void/60 text-sm font-semibold backdrop-blur active:bg-ivory/30">
+                {t.short}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {!error && phase === "loading" && (
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-[#1b1534]/85 p-6">
+          <p className="font-display text-3xl">Préparation du dojo…</p>
+          <div role="progressbar" aria-label="Chargement du combat" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((state?.loaded ?? 0) * 100)} className="h-2 w-64 overflow-hidden rounded-full bg-ivory/15">
+            <div className="h-full bg-[#ffb46b]" style={{ width: `${(state?.loaded ?? 0) * 100}%` }} />
+          </div>
+        </div>
+      )}
+
+      {error && (
+        <section role="alert" className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-[#1b1534] p-6 text-center">
+          <h2 className="font-display text-3xl">Le combat ne peut pas démarrer</h2>
+          <p className="max-w-md text-silver">
+            {error === "webgl" ? "Votre navigateur ne prend pas en charge WebGL 2, nécessaire à la 3D." : "Les modèles 3D n'ont pas pu être chargés. Vérifiez votre connexion puis réessayez."}
+          </p>
+          <button type="button" className="btn-primary" onClick={backToSelect}>
+            Retour à la sélection
+          </button>
+        </section>
+      )}
+
+      {over && a && b && (
+        <section aria-labelledby="duel-result" className="absolute inset-x-3 bottom-6 mx-auto max-w-md rounded-2xl bg-void/85 p-5 text-center backdrop-blur">
+          <h2 id="duel-result" className="font-display text-3xl">
+            {state?.winner === null ? "Match nul" : `${state?.winner === 0 ? a.name : b.name} gagne le duel`}
+          </h2>
+          <p className="mt-1 text-sm text-silver">
+            Manches : {a.name} {a.rounds} – {b.rounds} {b.name}
+          </p>
+          <div className="mt-4 flex flex-wrap justify-center gap-2">
+            <button type="button" className="btn-primary" autoFocus onClick={rematch}>
+              Revanche
+            </button>
+            <button type="button" className="btn-ghost" onClick={backToSelect}>
+              Changer de combattants
+            </button>
+          </div>
+        </section>
+      )}
+
+      <dialog
+        ref={pauseRef}
+        aria-labelledby="duel-pause"
+        className="m-auto w-[min(92vw,26rem)] rounded-3xl bg-[#241b3d] p-6 text-ivory backdrop:bg-black/60"
+        onClose={() => handleRef.current?.setPaused(false)}
+      >
+        <h2 id="duel-pause" className="font-display text-3xl">
+          Pause
+        </h2>
+        <div className="mt-4 flex flex-col gap-2">
+          <button type="button" className="btn-primary" data-autofocus onClick={() => pauseRef.current?.close()}>
+            Reprendre
+          </button>
+          <button type="button" className="btn-ghost" onClick={rematch}>
+            Recommencer le duel
+          </button>
+          <button type="button" className="btn-ghost" onClick={backToSelect}>
+            Changer de combattants
+          </button>
+          <Link href="/games/lantern-duel" className="btn-ghost text-center">
+            Quitter
+          </Link>
+        </div>
+      </dialog>
+    </main>
+  );
+}
