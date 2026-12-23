@@ -281,6 +281,7 @@ export function buildCity(root: THREE.Object3D, models: CityModels, lowPower: bo
     root.add(rail);
   }
   const train = put(models.train, { x: 0, z: TRAIN_Z, height: 3.4, shadow: false });
+  if (train) train.userData.dynamic = true;
   const trainLength = train ? new THREE.Box3().setFromObject(train).getSize(new THREE.Vector3()).x : 0;
   if (train) train.position.y = 0.5;
 

@@ -69,6 +69,8 @@ export interface ExploreStats {
   triangles: number;
   geometries: number;
   textures: number;
+  /** Maillages du décor avant et après regroupement. */
+  batch: { before: number; after: number };
 }
 
 export interface ExploreState {
@@ -742,6 +744,7 @@ export function mountExplore(container: HTMLElement, opts: ExploreOptions): Expl
         triangles: info.render.triangles,
         geometries: info.memory.geometries,
         textures: info.memory.textures,
+        batch: stage.batched,
       };
       fpsFrames = 0;
       fpsAt = now;

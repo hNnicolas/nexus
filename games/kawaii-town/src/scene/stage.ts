@@ -3,6 +3,7 @@ import { GLTFLoader, type GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
 import { AREA, buildCity, type City, type CityModels } from "./city";
+import { batchStatic } from "./batch";
 import { buildWalkGrid } from "./walkgrid";
 import { walkable, type WalkGrid } from "../sim";
 
@@ -168,7 +169,7 @@ export function createStage(container: HTMLElement, opts: { assetBase: string; e
       fragmentShader: SKY_FRAG,
     }),
   );
-  const sky = new THREE.Mesh(keep(new THREE.SphereGeometry(400, 32, 16)), skyMat);
+  const sky = new THREE.Mesh(keep(new THREE.SphereGeometry(200, 32, 16)), skyMat);
   sky.renderOrder = -1;
   sky.userData.noWalkProbe = true;
   scene.add(sky);
@@ -193,6 +194,7 @@ export function createStage(container: HTMLElement, opts: { assetBase: string; e
   let pack: GLTF | null = null;
   let models: CityModels | null = null;
   let extras: (GLTF | null)[] = [];
+  let batched = { before: 0, after: 0 };
 
   const load = async () => {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -213,6 +215,7 @@ export function createStage(container: HTMLElement, opts: { assetBase: string; e
     world.updateMatrixWorld(true);
     grid = buildWalkGrid(renderer, scene, AREA, city.spawn);
     if (opts.wind) for (const m of city.wind) addWind(m);
+    batched = batchStatic(world, keep);
     return true;
   };
 
@@ -223,7 +226,11 @@ export function createStage(container: HTMLElement, opts: { assetBase: string; e
       shader.uniforms.uWind = windTime;
       shader.vertexShader = `uniform float uWind;\n${shader.vertexShader}`.replace(
         "#include <project_vertex>",
-        `vec4 wPos = modelMatrix * vec4(transformed, 1.0);
+        `vec4 lPos = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+        lPos = instanceMatrix * lPos;
+        #endif
+        vec4 wPos = modelMatrix * lPos;
         float sway = max(0.0, wPos.y - 1.2);
         wPos.x += sin(uWind * 1.3 + wPos.z * 0.15 + wPos.y * 0.2) * sway * 0.03;
         wPos.z += cos(uWind * 1.1 + wPos.x * 0.15) * sway * 0.02;
@@ -356,6 +363,12 @@ export function createStage(container: HTMLElement, opts: { assetBase: string; e
   /** Rendu d'une image : ombres centrées sur `focus`, sur un carré de `span` mètres. */
   const render = (focus: THREE.Vector3, time: number, span = 32, mapView = false) => {
     scene.fog = mapView ? null : fog;
+    // Au-delà de la fin du brouillard, rien n'est visible : inutile de l'envoyer au GPU.
+    const far = mapView ? 700 : fog.far + 10;
+    if (camera.far !== far) {
+      camera.far = far;
+      camera.updateProjectionMatrix();
+    }
     if (sun.shadow.camera.right !== span) {
       Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span, far: span > 60 ? 400 : 160 });
       sun.shadow.camera.updateProjectionMatrix();
@@ -415,6 +428,9 @@ export function createStage(container: HTMLElement, opts: { assetBase: string; e
     },
     get quality() {
       return quality;
+    },
+    get batched() {
+      return batched;
     },
     get frames() {
       return frames;

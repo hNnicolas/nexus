@@ -312,6 +312,7 @@ export function DebugPanel({ stats }: { stats: ExploreStats }) {
     ["Triangles", stats.triangles.toLocaleString("fr-FR")],
     ["Géométries", String(stats.geometries)],
     ["Textures", String(stats.textures)],
+    ["Décor regroupé", `${stats.batch.before} → ${stats.batch.after} maillages`],
   ];
   return (
     <section aria-label="Diagnostic" className="pointer-events-none absolute top-24 left-3 rounded-xl bg-void/80 p-3 font-mono text-xs">
