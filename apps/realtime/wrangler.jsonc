@@ -3,9 +3,17 @@
   "name": "nexus-realtime",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
-  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "GolfRoom" }] },
+  "durable_objects": {
+    "bindings": [
+      { "name": "ROOMS", "class_name": "GolfRoom" },
+      { "name": "DUELS", "class_name": "DuelRoom" }
+    ]
+  },
   // Offre gratuite : seules les classes à stockage SQLite sont disponibles.
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GolfRoom"] }],
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["GolfRoom"] },
+    { "tag": "v2", "new_sqlite_classes": ["DuelRoom"] }
+  ],
   "vars": { "ALLOWED_ORIGINS": "https://nexus-woad-sigma.vercel.app,http://localhost:3000" },
   "observability": { "enabled": true }
 }
