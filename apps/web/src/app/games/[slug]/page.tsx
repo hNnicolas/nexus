@@ -111,6 +111,16 @@ export default async function GamePage({ params }: { params: Promise<{ slug: str
           </section>
         )}
 
+        {game.slug === "lantern-duel" && (
+          <section id="a-plusieurs" aria-labelledby="duel-online-title" className="mx-auto max-w-7xl px-5 pb-16 sm:px-8">
+            <h2 id="duel-online-title" className="font-display text-4xl">Duel en ligne</h2>
+            <p className="mt-3 max-w-2xl text-silver">Affrontez un ami chacun sur son appareil : créez une salle, partagez le code, choisissez vos combattants.</p>
+            <Link href="/games/lantern-duel/en-ligne" className="btn-primary mt-6 inline-flex">
+              Jouer en ligne
+            </Link>
+          </section>
+        )}
+
         {game.slug === "mini-golf-world" && (
           <section id="a-plusieurs" aria-labelledby="local-title" className="mx-auto max-w-7xl px-5 pb-16 sm:px-8">
             <h2 id="local-title" className="font-display text-4xl">Jouer à plusieurs</h2>

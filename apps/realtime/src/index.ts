@@ -1,9 +1,11 @@
 import { DurableObject } from "cloudflare:workers";
-import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH, isRoomCode, type ServerMessage } from "@nexus/shared-types";
+import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH, isRoomCode, type DuelServerMessage, type ServerMessage } from "@nexus/shared-types";
+import { createDuel, disconnectDuelist, expireDuel, handleDuel, nextDuelDeadline, parseDuelMessage, type DuelData, type DuelEffect } from "./duel-room";
 import { createRoom, disconnect, expire, handle, nextDeadline, parseMessage, type Effect, type RoomData } from "./room";
 
 export interface Env {
   ROOMS: DurableObjectNamespace<GolfRoom>;
+  DUELS: DurableObjectNamespace<DuelRoom>;
   /** Origines autorisées, séparées par des virgules. */
   ALLOWED_ORIGINS: string;
 }
@@ -117,6 +119,112 @@ export class GolfRoom extends DurableObject<Env> {
   }
 }
 
+/** Entrées image par image, regroupées par deux : 30 messages par seconde, plus les empreintes. */
+const DUEL_MESSAGES_PER_SECOND = 45;
+
+/** Salle de duel : deux joueurs, entrées relayées. Les entrées du combat restent en mémoire, l'objet ne s'endort pas pendant un combat. */
+export class DuelRoom extends DurableObject<Env> {
+  private room: DuelData | null = null;
+  private readonly rate = new Map<WebSocket, { second: number; count: number }>();
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
+    void ctx.blockConcurrencyWhile(async () => {
+      const stored = await ctx.storage.get<DuelData>("room");
+      this.room = stored ? { ...stored, inputs: [[], []] } : null;
+    });
+  }
+
+  async init(code: string): Promise<boolean> {
+    if (this.room) return false;
+    this.room = createDuel(code, Date.now());
+    await this.save();
+    return true;
+  }
+
+  override async fetch(request: Request): Promise<Response> {
+    if (request.headers.get("Upgrade") !== "websocket") return new Response("WebSocket attendu", { status: 426 });
+    if (!this.room) return new Response("Salle introuvable", { status: 404 });
+    const [client, server] = Object.values(new WebSocketPair()) as [WebSocket, WebSocket];
+    this.ctx.acceptWebSocket(server);
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  override async webSocketMessage(ws: WebSocket, data: string | ArrayBuffer): Promise<void> {
+    const room = this.room;
+    if (!room) return ws.close(4404, "Salle fermée");
+    if (typeof data !== "string" || limited(this.rate, ws, DUEL_MESSAGES_PER_SECOND)) return ws.close(4400, "Message refusé");
+    const msg = parseDuelMessage(data);
+    if (!msg) return sendDuel(ws, { type: "error", code: "invalid" });
+    const token = (ws.deserializeAttachment() as Attachment | null)?.token ?? null;
+    // Les entrées et empreintes ne changent rien qui mérite d'être écrit.
+    await this.apply(ws, handleDuel(room, token, msg, () => crypto.randomUUID()), msg.type !== "input" && msg.type !== "hash");
+  }
+
+  override async webSocketClose(ws: WebSocket): Promise<void> {
+    await this.left(ws);
+  }
+
+  override async webSocketError(ws: WebSocket): Promise<void> {
+    await this.left(ws);
+  }
+
+  override async alarm(): Promise<void> {
+    if (!this.room) return;
+    const { effects, dead } = expireDuel(this.room, Date.now());
+    if (dead) {
+      for (const ws of this.ctx.getWebSockets()) ws.close(4410, "Salle expirée");
+      this.room = null;
+      await this.ctx.storage.deleteAll();
+      return;
+    }
+    await this.apply(null, effects, true);
+  }
+
+  private async left(ws: WebSocket): Promise<void> {
+    this.rate.delete(ws);
+    const token = (ws.deserializeAttachment() as Attachment | null)?.token;
+    if (!this.room || !token) return;
+    const stillHere = this.ctx.getWebSockets().some((o) => o !== ws && (o.deserializeAttachment() as Attachment | null)?.token === token);
+    if (!stillHere) await this.apply(null, disconnectDuelist(this.room, token, Date.now()), true);
+  }
+
+  private async apply(ws: WebSocket | null, effects: DuelEffect[], persist: boolean): Promise<void> {
+    for (const e of effects) {
+      if (e.kind === "bind" && ws) ws.serializeAttachment({ token: e.token } satisfies Attachment);
+      else if (e.kind === "reply" && ws) sendDuel(ws, e.message);
+      else if (e.kind === "broadcast" || e.kind === "others")
+        for (const other of this.ctx.getWebSockets()) if (other.deserializeAttachment() && (e.kind === "broadcast" || other !== ws)) sendDuel(other, e.message);
+    }
+    if (persist) await this.save();
+  }
+
+  private async save(): Promise<void> {
+    if (!this.room) return;
+    await this.ctx.storage.put("room", { ...this.room, inputs: [[], []] });
+    await this.ctx.storage.setAlarm(nextDuelDeadline(this.room));
+  }
+}
+
+function limited(rate: Map<WebSocket, { second: number; count: number }>, ws: WebSocket, max: number): boolean {
+  const second = Math.floor(Date.now() / 1000);
+  const r = rate.get(ws);
+  if (!r || r.second !== second) {
+    rate.set(ws, { second, count: 1 });
+    return false;
+  }
+  return ++r.count > max;
+}
+
+function sendDuel(ws: WebSocket, message: DuelServerMessage): void {
+  try {
+    ws.send(JSON.stringify(message));
+  } catch {
+    // Socket déjà fermée : la déconnexion est traitée par webSocketClose.
+  }
+}
+
 function send(ws: WebSocket, message: ServerMessage): void {
   try {
     ws.send(JSON.stringify(message));
@@ -155,6 +263,18 @@ export default {
       }
       return new Response(null, { status: 503, headers: cors });
     }
+
+    if (url.pathname === "/duels") {
+      if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+      if (request.method !== "POST") return new Response(null, { status: 405, headers: cors });
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const code = newCode();
+        if (await env.DUELS.get(env.DUELS.idFromName(code)).init(code)) return Response.json({ code }, { status: 201, headers: cors });
+      }
+      return new Response(null, { status: 503, headers: cors });
+    }
+    const duel = /^\/duels\/([A-Z0-9]+)$/.exec(url.pathname);
+    if (duel && isRoomCode(duel[1]!)) return env.DUELS.get(env.DUELS.idFromName(duel[1]!)).fetch(request);
 
     const match = /^\/rooms\/([A-Z0-9]+)$/.exec(url.pathname);
     if (match && isRoomCode(match[1]!)) return env.ROOMS.get(env.ROOMS.idFromName(match[1]!)).fetch(request);
