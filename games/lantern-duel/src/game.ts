@@ -6,6 +6,7 @@ import { cpuInput, createCpu, type Difficulty } from "./ai";
 import { buildAvatar } from "./avatar";
 import { retargetToMixamo } from "./rig";
 import { FIGHTERS, type FighterId } from "./fighters";
+import { HASH_EVERY, Lockstep, stateHash, type DuelLink } from "./netplay";
 import { STAGES, type StageId } from "./stages";
 import { Btn, FPS, METER_MAX, STAGE_HALF, createMatch, stepMatch, timerSeconds, type Fighter, type Match, type MatchEvent, type MatchPhase } from "./sim";
 
@@ -32,6 +33,8 @@ export interface DuelState {
   announce: string;
   winner: 0 | 1 | null;
   combo: { who: 0 | 1; hits: number } | null;
+  /** En ligne : le combat attend les entrées de l'adversaire depuis plus d'un instant. */
+  waiting: boolean;
 }
 
 export interface DuelOptions {
@@ -44,6 +47,8 @@ export interface DuelOptions {
   reducedMotion: boolean;
   /** Commandes tactiles à l'écran : la scène se cadre plus serrée et plus haut. */
   touch?: boolean;
+  /** Duel en ligne : les entrées des deux sièges passent par le réseau, image par image. */
+  link?: DuelLink;
   onState(state: DuelState): void;
   onError(error: "webgl" | "assets"): void;
 }
@@ -464,6 +469,8 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
   let bannerUntil = 0;
   let announce = "";
   let combo: DuelState["combo"] = null;
+  const lockstep = opts.link ? new Lockstep(opts.link) : null;
+  let stalled = 0;
   let comboUntil = 0;
   let shake = 0;
   let clock = 0;
@@ -753,6 +760,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
       announce,
       winner: match.winner,
       combo: clock < comboUntil ? combo : null,
+      waiting: stalled > 0.4,
     };
     const key = JSON.stringify(state);
     if (key === lastKey) return;
@@ -781,7 +789,30 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
     last = now;
     if (paused) return;
     clock += dt;
-    if (ready && match.phase !== "over") {
+    if (ready && match.phase !== "over" && lockstep) {
+      acc += dt;
+      let steps = 0;
+      // Au rythme de l'horloge, ou plus vite pour rattraper l'adversaire ; jamais sans ses entrées.
+      while (steps < 240 && (acc >= 1 / FPS || lockstep.behind())) {
+        const inputs = lockstep.next(() => {
+          const mask = fromKeys(KEYS_P1) | fromKeys(KEYS_P2) | touchMask | fromPad(navigator.getGamepads?.()[0]);
+          tapped.clear();
+          return mask;
+        });
+        if (!inputs) {
+          acc = Math.min(acc, 1 / FPS);
+          stalled += dt;
+          break;
+        }
+        stalled = 0;
+        acc = Math.max(0, acc - 1 / FPS);
+        steps++;
+        const hp = match.f[0].hp + match.f[1].hp;
+        handleEvents(stepMatch(match, inputs));
+        if (lockstep.frame % HASH_EVERY === 0) lockstep.link.hash(lockstep.frame, stateHash(match));
+        if (match.f[0].hp + match.f[1].hp !== hp) emit(true);
+      }
+    } else if (ready && match.phase !== "over") {
       acc += dt;
       while (acc >= 1 / FPS) {
         acc -= 1 / FPS;

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from "react";
-import { Btn, FIGHTERS, FIGHTER_IDS, METER_MAX, ROUNDS_TO_WIN, STAGES, STAGE_IDS, type Difficulty, type DuelHandle, type DuelMode, type DuelState, type FighterId, type MoveId, type StageId } from "@nexus/lantern-duel";
+import { Btn, FIGHTERS, FIGHTER_IDS, METER_MAX, ROUNDS_TO_WIN, STAGES, STAGE_IDS, type Difficulty, type DuelHandle, type DuelLink, type DuelMode, type DuelState, type FighterId, type MoveId, type StageId } from "@nexus/lantern-duel";
 
 const coarse = (cb: () => void) => {
   const mq = matchMedia("(pointer: coarse)");
@@ -82,13 +82,29 @@ const ATTACKS: { move: MoveId; label: string; short: string; mask: number }[] = 
   { move: "super", label: "Furie (jauge pleine)", short: "Furie", mask: Btn.light | Btn.heavy },
 ];
 
-export function DuelPlayer() {
+/** Combat en ligne : configuration fixée par la salle, entrées relayées par `link`. */
+export interface OnlineFight {
+  p1: FighterId;
+  p2: FighterId;
+  stage: StageId;
+  /** Change à chaque combat de la salle. */
+  key: number;
+  link: DuelLink;
+  /** Message sur l'état de la connexion (adversaire parti, reconnexion…). */
+  notice: string | null;
+  onRematch(): void;
+  onLeave(): void;
+}
+
+export function DuelPlayer({ online }: { online?: OnlineFight } = {}) {
   const hostRef = useRef<HTMLDivElement>(null);
   const handleRef = useRef<DuelHandle | null>(null);
   const pauseRef = useRef<HTMLDialogElement>(null);
   const touchRef = useRef(new Map<number, number>());
   const [setup, setSetup] = useState<Setup>({ mode: "cpu", p1: "tetsu", p2: "random", stage: "random", difficulty: "normal" });
-  const [fight, setFight] = useState<{ p1: FighterId; p2: FighterId; stage: StageId; key: number } | null>(null);
+  const [localFight, setFight] = useState<{ p1: FighterId; p2: FighterId; stage: StageId; key: number } | null>(null);
+  const fight = online ? { p1: online.p1, p2: online.p2, stage: online.stage, key: online.key } : localFight;
+  const fightKey = fight?.key ?? null;
   const [state, setState] = useState<DuelState | null>(null);
   const [error, setError] = useState<"webgl" | "assets" | "crash" | null>(null);
   const [muted, setMuted] = useState(false);
@@ -111,7 +127,8 @@ export function DuelPlayer() {
           p1: fight.p1,
           p2: fight.p2,
           stage: fight.stage,
-          mode: setup.mode,
+          mode: online ? "versus" : setup.mode,
+          ...(online ? { link: online.link } : {}),
           difficulty: setup.difficulty,
           reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches,
           touch: matchMedia("(pointer: coarse)").matches,
@@ -129,9 +146,9 @@ export function DuelPlayer() {
       handleRef.current?.dispose();
       handleRef.current = null;
     };
-    // La configuration est figée au lancement du combat (`fight`).
+    // La configuration est figée au lancement du combat (`fight.key`).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fight]);
+  }, [fightKey]);
 
   useEffect(() => handleRef.current?.setMuted(muted), [muted, state?.phase]);
 
@@ -150,7 +167,8 @@ export function DuelPlayer() {
   };
   const openPause = () => {
     const d = pauseRef.current;
-    if (!d || d.open || state?.phase === "over") return;
+    // En ligne, une pause figerait aussi l'adversaire.
+    if (!d || d.open || state?.phase === "over" || online) return;
     handleRef.current?.setPaused(true);
     d.showModal();
     d.querySelector<HTMLElement>("[data-autofocus]")?.focus();
@@ -212,6 +230,12 @@ export function DuelPlayer() {
                 ))}
               </div>
             </fieldset>
+            <p className="text-sm text-silver">
+              Chacun sur son appareil ?{" "}
+              <Link href="/games/lantern-duel/en-ligne" className="text-ivory underline underline-offset-4">
+                Duel en ligne
+              </Link>
+            </p>
             <FighterPicker name="duel-p1" legend="Joueur 1 : votre combattant" value={setup.p1} onChange={(v) => setSetup((s) => ({ ...s, p1: v as FighterId }))} />
             <FighterPicker
               name="duel-p2"
@@ -313,7 +337,9 @@ export function DuelPlayer() {
         }}
       />
       <p id={helpId} className="sr-only">
-        Joueur 1 : ZQSD pour bouger, J, K et L pour attaquer, U et I pour les techniques. Reculer pour se mettre en garde. Échap pour la pause.
+        {online
+          ? "ZQSD ou les flèches pour bouger, J, K et L pour attaquer, U et I pour les techniques. Reculer pour se mettre en garde. Duel en ligne : pas de pause."
+          : "Joueur 1 : ZQSD pour bouger, J, K et L pour attaquer, U et I pour les techniques. Reculer pour se mettre en garde. Échap pour la pause."}
       </p>
 
       {a && b && phase !== "loading" && (
@@ -355,10 +381,12 @@ export function DuelPlayer() {
                   <span aria-hidden="true">{muted ? "🔇" : "🔊"}</span>
                   <span className="sr-only roomy:not-sr-only roomy:ml-1">Couper le son</span>
                 </button>
-                <button type="button" className="min-h-11 min-w-11 rounded-full bg-void/60 px-2 text-xs font-semibold backdrop-blur roomy:px-3 roomy:text-sm" aria-keyshortcuts="Escape" onClick={openPause}>
-                  <span aria-hidden="true">❚❚</span>
-                  <span className="sr-only roomy:not-sr-only roomy:ml-1">Pause</span>
-                </button>
+                {!online && (
+                  <button type="button" className="min-h-11 min-w-11 rounded-full bg-void/60 px-2 text-xs font-semibold backdrop-blur roomy:px-3 roomy:text-sm" aria-keyshortcuts="Escape" onClick={openPause}>
+                    <span aria-hidden="true">❚❚</span>
+                    <span className="sr-only roomy:not-sr-only roomy:ml-1">Pause</span>
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -419,8 +447,8 @@ export function DuelPlayer() {
           <p className="max-w-md text-silver">
             {error === "webgl" ? "Votre navigateur ne prend pas en charge WebGL 2, nécessaire à la 3D." : "Les modèles 3D n'ont pas pu être chargés. Vérifiez votre connexion puis réessayez."}
           </p>
-          <button type="button" className="btn-primary" onClick={backToSelect}>
-            Retour à la sélection
+          <button type="button" className="btn-primary" onClick={online ? online.onLeave : backToSelect}>
+            {online ? "Quitter la salle" : "Retour à la sélection"}
           </button>
         </section>
       )}
@@ -434,14 +462,20 @@ export function DuelPlayer() {
             Manches : {a.name} {a.rounds} – {b.rounds} {b.name}
           </p>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
-            <button type="button" className="btn-primary" autoFocus onClick={rematch}>
+            <button type="button" className="btn-primary" autoFocus onClick={online ? online.onRematch : rematch}>
               Revanche
             </button>
-            <button type="button" className="btn-ghost" onClick={backToSelect}>
-              Changer de combattants
+            <button type="button" className="btn-ghost" onClick={online ? online.onLeave : backToSelect}>
+              {online ? "Quitter la salle" : "Changer de combattants"}
             </button>
           </div>
         </section>
+      )}
+
+      {online && (
+        <p role="status" className={`pointer-events-none absolute inset-x-0 top-28 mx-auto w-fit max-w-[90vw] rounded-full bg-void/80 px-4 py-2 text-center text-sm backdrop-blur roomy:top-44 ${online.notice || state?.waiting ? "" : "sr-only"}`}>
+          {online.notice ?? (state?.waiting ? "En attente de l’adversaire…" : "")}
+        </p>
       )}
 
       <dialog
