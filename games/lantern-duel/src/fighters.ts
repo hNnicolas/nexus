@@ -29,7 +29,7 @@ export interface Move {
 
 /** `tech` : avant + spéciale, `rise` : bas + spéciale. */
 export type MoveId = "light" | "heavy" | "special" | "tech" | "rise" | "super";
-export type FighterId = "tetsu" | "brann" | "lumi" | "kaede" | "sora" | "yuna" | "runa" | "mika" | "hana" | "akane" | "shura";
+export type FighterId = "tetsu" | "brann" | "lumi" | "kaede" | "sora" | "yuna" | "runa" | "mika" | "hana" | "akane" | "shura" | "ayame";
 
 /** Corps et coiffures Quaternius (CC0), tenue peinte et gonflée à partir du squelette. */
 export interface Look {
@@ -51,7 +51,7 @@ export interface Look {
 
 /** Personnage complet sur squelette Mixamo (Sketchfab, CC BY 4.0) : les clips UAL y sont transposés au chargement. */
 export interface Model {
-  model: "duel_kunoichi" | "duel_boxer" | "duel_saboteur" | "duel_monk" | "duel_agent" | "duel_striker" | "duel_valeria" | "duel_swipe" | "duel_fitness" | "duel_samurai" | "duel_oni";
+  model: "duel_kunoichi" | "duel_boxer" | "duel_saboteur" | "duel_monk" | "duel_agent" | "duel_striker" | "duel_valeria" | "duel_swipe" | "duel_fitness" | "duel_samurai" | "duel_oni" | "duel_ayame";
   height: number;
 }
 
@@ -301,6 +301,27 @@ export const FIGHTERS: Record<FighterId, FighterDef> = {
       tech: { name: "Onibi", clip: "Palms_Thrust", startup: 16, active: 1, recovery: 22, damage: 100, reach: [0, 0], hitstun: 22, blockstun: 14, push: 0.6, projectile: { speed: 6.5, life: 140, kind: "fire", size: 0.6, color: "#9dff3b", y: 1.25 } },
       rise: { name: "Rugissement", clip: "Shield_OneShot", startup: 5, active: 12, recovery: 26, damage: 125, reach: [-0.6, 1.2], hitstun: 28, blockstun: 16, push: 1.2, launch: 6, armor: true, knockdown: true },
       super: { name: "Colère de l'oni", clip: "Sword_Heavy_Combo", startup: 10, active: 30, recovery: 28, damage: 330, reach: [-0.2, 1.8], hitstun: 40, blockstun: 20, push: 1.3, lunge: 1.8, hits: 5, armor: true, knockdown: true },
+    },
+  },
+  ayame: {
+    name: "Ayame",
+    title: "La danseuse aux kunaï",
+    description: "Kunoichi vive et acrobatique : elle sème des kunaï enflammés, tourbillonne au ras du sol et s'envole en vrille.",
+    look: { model: "duel_ayame", height: 1.64 },
+    idle: "Sword_Idle",
+    color: "#d94dff",
+    health: 870,
+    walk: 3.8,
+    back: 3.2,
+    jump: 9.6,
+    stats: { power: 3, speed: 5, range: 3 },
+    moves: {
+      light: { name: "Paume vive", clip: "Punch_Jab", startup: 4, active: 3, recovery: 8, damage: 44, reach: [0.3, 1.2], hitstun: 15, blockstun: 9, push: 0.3 },
+      heavy: { name: "Coup de talon", clip: "Melee_Hook", startup: 9, active: 4, recovery: 15, damage: 95, reach: [0.3, 1.45], hitstun: 21, blockstun: 13, push: 0.55, lunge: 0.4 },
+      special: { name: "Kunaï de braise", clip: "OverhandThrow", startup: 10, active: 1, recovery: 20, damage: 75, reach: [0, 0], hitstun: 18, blockstun: 11, push: 0.45, projectile: { speed: 12, life: 90, kind: "fire", size: 0.3, color: "#ff5fa0" } },
+      tech: { name: "Tourbillon pourpre", clip: "Slide_Start", startup: 7, active: 12, recovery: 18, damage: 95, reach: [0, 1.3], hitstun: 26, blockstun: 12, push: 0.6, lunge: 2.6, knockdown: true },
+      rise: { name: "Vol de l'iris", clip: "NinjaJump_Start", startup: 2, active: 18, recovery: 22, damage: 118, reach: [-0.3, 1.1], hitstun: 28, blockstun: 14, push: 0.8, launch: 10, hits: 3, invuln: [0, 6], knockdown: true },
+      super: { name: "Floraison de lames", clip: "Sword_Heavy_Combo", startup: 6, active: 26, recovery: 22, damage: 285, reach: [0.2, 1.5], hitstun: 40, blockstun: 20, push: 1, lunge: 2, hits: 5, invuln: [0, 8], knockdown: true },
     },
   },
 };

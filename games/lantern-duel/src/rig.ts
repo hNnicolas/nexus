@@ -127,11 +127,37 @@ const RIGIFY: Record<string, string> = {
   ),
 };
 
+/** Squelette maison « hip_ », « leg_low_L_ »… suivis de caractères illisibles à l'export ; « knee » porte le tibia. */
+const GARBLED: Record<string, string> = {
+  hip: "Hips",
+  body_bridge: "Spine",
+  chest: "Spine2",
+  neck_bridge: "Neck",
+  head: "Head",
+  ...Object.fromEntries(
+    SIDES.flatMap(([s, S]) => {
+      const b = s.toUpperCase();
+      return [
+        [`shoulder_${b}`, `${S}Shoulder`],
+        [`arm_${b}`, `${S}Arm`],
+        [`arm_low_${b}`, `${S}ForeArm`],
+        [`hand_${b}`, `${S}Hand`],
+        [`leg_${b}`, `${S}UpLeg`],
+        [`knee_${b}`, `${S}Leg`],
+        [`hoot_${b}`, `${S}Foot`],
+        [`toe_${b}`, `${S}ToeBase`],
+      ];
+    }),
+  ),
+};
+
 /** Nom Mixamo d'un os (Mixamo, Biped, VRoid…), sans le préfixe ni le suffixe d'export ; le chargeur remplace les espaces par « _ ». */
 export function mixamoName(name: string): string {
   const n = name.replace(/^mixamorig\d*:?/, "").replace(/_\d+$/, "");
   const biped = /^Bip0*1[ _](.+)$/.exec(n);
   if (biped) return BIPED[biped[1]!.replace(/_/g, " ")] ?? n;
+  const garbled = /^(.+?)_[^\x00-\x7f]+$/.exec(n);
+  if (garbled) return GARBLED[garbled[1]!] ?? garbled[1]!;
   const vroid = /^J_Bip_(.+)$/.exec(n);
   if (vroid) return VROID[vroid[1]!] ?? n;
   // Mixamo renommé dans Blender : « LeftArm.L ».
@@ -203,7 +229,10 @@ export function retargetToMixamo(clips: THREE.AnimationClip[], source: THREE.Obj
   // os par os, des demi-tours d'axe arbitraire.
   const frame = (h?: THREE.Object3D, up?: THREE.Object3D, l?: THREE.Object3D, r?: THREE.Object3D) => (h && up && l && r ? hipsFrame(h, up, l, r) : null);
   const fs = frame(src.get("pelvis"), src.get("spine_01"), src.get("thigh_l"), src.get("thigh_r"));
-  const ft = frame(tgt.get("Hips"), tgt.get("Spine"), tgt.get("LeftUpLeg"), tgt.get("RightUpLeg"));
+  // Premier os de la colonne au-dessus du bassin : certains squelettes placent « Spine » au même point.
+  const hipsAt = tgt.get("Hips")?.getWorldPosition(new THREE.Vector3());
+  const spineUp = ["Spine", "Spine1", "Spine2", "Neck"].map((n) => tgt.get(n)).find((b) => b && hipsAt && b.getWorldPosition(_v).distanceTo(hipsAt) > 0.01 * target.scale.y);
+  const ft = frame(tgt.get("Hips"), spineUp, tgt.get("LeftUpLeg"), tgt.get("RightUpLeg"));
   const facing = fs && ft ? fs.clone().multiply(ft.clone().invert()) : new THREE.Quaternion();
   const pairs: Pair[] = raw.map(({ a, b }) => {
     const srcRest = a.getWorldQuaternion(new THREE.Quaternion());

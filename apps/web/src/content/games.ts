@@ -64,7 +64,7 @@ export const GAMES: readonly GameManifest[] = [
     players: { min: 1, max: 2 },
     controls: ["keyboard", "touch", "gamepad"],
     palette: { from: "#1b1534", via: "#5a2a4a", to: "#ffb46b", accent: "#ffb46b" },
-    features: ["11 combattants originaux", "4 arènes", "Enchaînements, contres et jongles", "Jauge de furie et attaques ultimes", "Contre l'ordinateur ou à deux", "Mode entraînement"],
+    features: ["12 combattants originaux", "4 arènes", "Enchaînements, contres et jongles", "Jauge de furie et attaques ultimes", "Contre l'ordinateur ou à deux", "Mode entraînement"],
     sdkVersion: "0.1.0",
   },
   {
