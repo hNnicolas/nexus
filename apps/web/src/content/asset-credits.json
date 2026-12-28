@@ -1289,6 +1289,50 @@
     "use": "Ayame, la kunoichi"
   },
   {
+    "name": "Ronin - Stylized Character",
+    "authors": [
+      "Kero.Los"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/ronin-stylized-character-b7d1dfeb79f2442fa9b2cd822e654621",
+    "source": "Sketchfab",
+    "game": "lantern-duel",
+    "use": "Gorō, le ronin écarlate"
+  },
+  {
+    "name": "Martial Artist",
+    "authors": [
+      "Isiac DaGraca"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/martial-artist-249523d834814cb1bf379b827da60bfc",
+    "source": "Sketchfab",
+    "game": "lantern-duel",
+    "use": "Rin, la combattante au singe"
+  },
+  {
+    "name": "The Winged Huntress",
+    "authors": [
+      "Marcus Rain Skoog"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/11268b10989246c981d872849cc8bb8e",
+    "source": "Sketchfab",
+    "game": "lantern-duel",
+    "use": "Vesna, la chasseresse ailée"
+  },
+  {
+    "name": "Diana, The Female Knight vol.2",
+    "authors": [
+      "outcast945"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/a71531292a9f4c41bacda65c740de274",
+    "source": "Sketchfab",
+    "game": "lantern-duel",
+    "use": "Diane, la chevalière"
+  },
+  {
     "name": "Japanese Taiko Drum",
     "authors": [
       "meicat"

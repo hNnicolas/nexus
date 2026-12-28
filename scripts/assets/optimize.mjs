@@ -125,11 +125,43 @@ function attachMeshes(doc, attach) {
     const bone = nodes.find((n) => n.getName().startsWith(joint));
     if (!bone) throw new Error(`os introuvable : ${joint}`);
     for (const node of nodes.filter((n) => n.getMesh() && !n.getSkin() && n.getName().includes(mesh))) {
-      const local = mul(invert(bone.getWorldMatrix()), node.getWorldMatrix());
-      for (const parent of node.listParents()) if ("removeChild" in parent) parent.removeChild(node);
-      bone.addChild(node);
-      node.setMatrix(local);
+      reparent(node, bone);
     }
+  }
+}
+
+/** Os d'accessoire (arme…) qui pend de la racine : rattaché à l'os qui le tient (main…), sans bouger au repos. */
+function adoptJoints(doc, joints) {
+  const nodes = doc.getRoot().listNodes();
+  const find = (name) => nodes.find((n) => n.getName().startsWith(name)) ?? fail(`os introuvable : ${name}`);
+  for (const [joint, parent] of Object.entries(joints)) reparent(find(joint), find(parent));
+}
+
+function fail(message) {
+  throw new Error(message);
+}
+
+/** Rattache `node` à `parent` sans le déplacer. */
+function reparent(node, parent) {
+  const local = mul(invert(parent.getWorldMatrix()), node.getWorldMatrix());
+  for (const p of node.listParents()) if ("removeChild" in p) p.removeChild(node);
+  parent.addChild(node);
+  node.setMatrix(local);
+}
+
+/**
+ * Rig Rigify exporté sans ses contraintes : certains os déformants (DEF-) pendent d'os de mécanique immobiles.
+ * Chacun est rattaché à l'os d'origine (ORG-) de même nom, que l'animation fait bouger.
+ */
+function adoptRigifyDef(doc) {
+  const nodes = doc.getRoot().listNodes();
+  const base = (n) => n.getName().replace(/_\d+$/, "");
+  const org = new Map(nodes.filter((n) => base(n).startsWith("ORG-")).map((n) => [base(n).slice(4), n]));
+  const underOrg = (n) => n.listParents().some((p) => p.propertyType === "Node" && (base(p).startsWith("ORG-") || underOrg(p)));
+  for (const node of nodes) {
+    const m = /^DEF-(.+?)(?:\.0\d)?(\.[LR])?$/.exec(base(node));
+    const target = m && org.get(m[1] + (m[2] ?? ""));
+    if (target && !underOrg(node)) reparent(node, target);
   }
 }
 
@@ -142,6 +174,8 @@ async function optimizeModel(asset, src, out) {
   for (const node of doc.getRoot().listNodes())
     if (asset.dropMeshes?.some((name) => node.getMesh()?.getName().includes(name) || node.getName().includes(name))) node.setMesh(null);
   if (asset.attach) attachMeshes(doc, asset.attach);
+  if (asset.rigifyDef) adoptRigifyDef(doc);
+  if (asset.adoptJoints) adoptJoints(doc, asset.adoptJoints);
   if (asset.dropColors) dropColoredTriangles(doc, asset.dropColors);
   if (asset.dropJoints) dropJointTriangles(doc, asset.dropJoints);
   const foliage = await restoreAlpha(doc, join(src, `${asset.id}_alpha.jpg`));

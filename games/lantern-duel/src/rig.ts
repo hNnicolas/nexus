@@ -127,6 +127,30 @@ const RIGIFY: Record<string, string> = {
   ),
 };
 
+/** Ancien Rigify généré : os d'origine « ORG-hips », « ORG-upper_arm.L »… (points retirés par le chargeur). */
+const RIGIFY_ORG: Record<string, string> = {
+  hips: "Hips",
+  spine: "Spine",
+  chest: "Spine2",
+  neck: "Neck",
+  head: "Head",
+  ...Object.fromEntries(
+    SIDES.flatMap(([s, S]) => {
+      const b = s.toUpperCase();
+      return [
+        [`shoulder${b}`, `${S}Shoulder`],
+        [`upper_arm${b}`, `${S}Arm`],
+        [`forearm${b}`, `${S}ForeArm`],
+        [`hand${b}`, `${S}Hand`],
+        [`thigh${b}`, `${S}UpLeg`],
+        [`shin${b}`, `${S}Leg`],
+        [`foot${b}`, `${S}Foot`],
+        [`toe${b}`, `${S}ToeBase`],
+      ];
+    }),
+  ),
+};
+
 /** Squelette maison « hip_ », « leg_low_L_ »… suivis de caractères illisibles à l'export ; « knee » porte le tibia. */
 const GARBLED: Record<string, string> = {
   hip: "Hips",
@@ -153,9 +177,11 @@ const GARBLED: Record<string, string> = {
 
 /** Nom Mixamo d'un os (Mixamo, Biped, VRoid…), sans le préfixe ni le suffixe d'export ; le chargeur remplace les espaces par « _ ». */
 export function mixamoName(name: string): string {
-  const n = name.replace(/^mixamorig\d*:?/, "").replace(/_\d+$/, "");
+  const n = name.replace(/^(?:mixamorig\d*:?|QuickRigCharacter_)/, "").replace(/_\d+$/, "");
   const biped = /^Bip0*1[ _](.+)$/.exec(n);
   if (biped) return BIPED[biped[1]!.replace(/_/g, " ")] ?? n;
+  const org = /^ORG-(.+)$/.exec(n);
+  if (org) return RIGIFY_ORG[org[1]!] ?? n;
   const garbled = /^(.+?)_[^\x00-\x7f]+$/.exec(n);
   if (garbled) return GARBLED[garbled[1]!] ?? garbled[1]!;
   const vroid = /^J_Bip_(.+)$/.exec(n);

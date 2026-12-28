@@ -28,7 +28,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
-import { applyGaze, createGaze, retargetToMixamo } from "/rig.js";
+import { applyGaze, createGaze, mixamoName, retargetToMixamo } from "/rig.js";
 import { FIGHTERS } from "/fighters.js";
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById("c"), antialias: true, alpha: true, preserveDrawingBuffer: true });
 renderer.setClearColor(0x000000, 0);
@@ -67,13 +67,15 @@ window.render = async ({ id, clip: clipName, t, yaw, cam, look, fov, w, h, gaze:
   if (art) {
     // Pose d'attaque : recentrée, et éclairée de face pour les tenues sombres.
     holder.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(model);
-    const c = box.getCenter(new THREE.Vector3());
-    holder.position.x -= c.x;
-    holder.position.z -= c.z;
+    // Cadré sur le corps (bassin et tête), pas sur une arme qui dépasse.
+    const bone = (n) => { let b; model.traverse((o) => !b && o.isBone && mixamoName(o.name) === n && (b = o)); return b.getWorldPosition(new THREE.Vector3()); };
+    const hips = bone("Hips");
+    const top = bone("Head").y + 0.35;
+    holder.position.x -= hips.x;
+    holder.position.z -= hips.z;
     // Tête dans le tiers haut, même accroupi ; caméra un peu plus basse que le regard.
-    look = [0, box.max.y - 0.55, 0];
-    cam = [cam[0], box.max.y - 0.85, cam[2]];
+    look = [0, top - 0.55, 0];
+    cam = [cam[0], top - 0.85, cam[2]];
     const fill = new THREE.DirectionalLight(0xffffff, 1.4);
     fill.position.set(cam[0], cam[1] + 0.5, cam[2]);
     scene.add(fill);

@@ -29,7 +29,7 @@ export interface Move {
 
 /** `tech` : avant + spéciale, `rise` : bas + spéciale. */
 export type MoveId = "light" | "heavy" | "special" | "tech" | "rise" | "super";
-export type FighterId = "tetsu" | "brann" | "lumi" | "kaede" | "sora" | "yuna" | "runa" | "mika" | "hana" | "akane" | "shura" | "ayame";
+export type FighterId = "tetsu" | "brann" | "lumi" | "kaede" | "sora" | "yuna" | "runa" | "mika" | "hana" | "akane" | "shura" | "ayame" | "goro" | "rin" | "vesna" | "diane";
 
 /** Corps et coiffures Quaternius (CC0), tenue peinte et gonflée à partir du squelette. */
 export interface Look {
@@ -51,7 +51,7 @@ export interface Look {
 
 /** Personnage complet sur squelette Mixamo (Sketchfab, CC BY 4.0) : les clips UAL y sont transposés au chargement. */
 export interface Model {
-  model: "duel_kunoichi" | "duel_boxer" | "duel_saboteur" | "duel_monk" | "duel_agent" | "duel_striker" | "duel_valeria" | "duel_swipe" | "duel_fitness" | "duel_samurai" | "duel_oni" | "duel_ayame";
+  model: "duel_kunoichi" | "duel_boxer" | "duel_saboteur" | "duel_monk" | "duel_agent" | "duel_striker" | "duel_valeria" | "duel_swipe" | "duel_fitness" | "duel_samurai" | "duel_oni" | "duel_ayame" | "duel_ronin" | "duel_martial" | "duel_huntress" | "duel_knight";
   height: number;
 }
 
@@ -350,6 +350,98 @@ export const FIGHTERS: Record<FighterId, FighterDef> = {
       tech: { name: "Tourbillon pourpre", clip: "Slide_Start", startup: 7, active: 12, recovery: 18, damage: 95, reach: [0, 1.3], hitstun: 26, blockstun: 12, push: 0.6, lunge: 2.6, knockdown: true },
       rise: { name: "Vol de l'iris", clip: "NinjaJump_Start", startup: 2, active: 18, recovery: 22, damage: 118, reach: [-0.3, 1.1], hitstun: 28, blockstun: 14, push: 0.8, launch: 10, hits: 3, invuln: [0, 6], knockdown: true },
       super: { name: "Floraison de lames", clip: "Sword_Heavy_Combo", startup: 6, active: 26, recovery: 22, damage: 285, reach: [0.2, 1.5], hitstun: 40, blockstun: 20, push: 1, lunge: 2, hits: 5, invuln: [0, 8], knockdown: true },
+    },
+  },
+  goro: {
+    name: "Gorō",
+    title: "Le ronin écarlate",
+    description: "Colosse aux cornes de démon : ses coups d'épaule encaissent tout et son poing de lave fend la garde.",
+    look: { model: "duel_ronin", height: 1.92 },
+    idle: "Idle_Shield_Loop",
+    art: { clip: "Shield_Dash", t: 0.45 },
+    emblem: "剛",
+    color: "#ff5a36",
+    health: 1080,
+    walk: 2.7,
+    back: 2.2,
+    jump: 7.8,
+    stats: { power: 5, speed: 2, range: 3 },
+    moves: {
+      light: { name: "Revers de poing", clip: "Punch_Jab", startup: 7, active: 3, recovery: 11, damage: 62, reach: [0.3, 1.35], hitstun: 16, blockstun: 10, push: 0.4 },
+      heavy: { name: "Massue", clip: "Punch_Cross", startup: 15, active: 5, recovery: 20, damage: 160, reach: [0.3, 1.6], hitstun: 25, blockstun: 17, push: 0.9, knockdown: true },
+      special: { name: "Charge du taureau", clip: "Shield_Dash", startup: 13, active: 10, recovery: 22, damage: 130, reach: [0.2, 1.3], hitstun: 28, blockstun: 18, push: 1.2, lunge: 2.2, armor: true, knockdown: true },
+      tech: { name: "Poing de lave", clip: "Palms_Thrust", startup: 16, active: 1, recovery: 22, damage: 105, reach: [0, 0], hitstun: 24, blockstun: 16, push: 0.8, armor: true, projectile: { speed: 6.5, life: 120, kind: "fire", size: 0.6, color: "#ff5a36", y: 1.3 } },
+      rise: { name: "Corne montante", clip: "Melee_Hook", startup: 5, active: 10, recovery: 26, damage: 145, reach: [0.1, 1.3], hitstun: 30, blockstun: 18, push: 0.9, launch: 6, armor: true, knockdown: true },
+      super: { name: "Colère du volcan", clip: "Sword_Heavy_Combo", startup: 10, active: 30, recovery: 28, damage: 350, reach: [-0.3, 1.8], hitstun: 40, blockstun: 22, push: 1.3, lunge: 1.6, hits: 5, armor: true, knockdown: true },
+    },
+  },
+  rin: {
+    name: "Rin",
+    title: "La griffe du singe",
+    description: "Acrobate du kung-fu : ses coups de pied fouettent de loin et sa queue de singe la relance en plein saut.",
+    look: { model: "duel_martial", height: 1.66 },
+    idle: "Sword_Idle",
+    art: { clip: "Melee_Hook", t: 0.45 },
+    emblem: "猿",
+    color: "#ffb02e",
+    health: 890,
+    walk: 3.7,
+    back: 3.1,
+    jump: 9.8,
+    stats: { power: 3, speed: 4, range: 4 },
+    moves: {
+      light: { name: "Paume du singe", clip: "Punch_Jab", startup: 5, active: 3, recovery: 9, damage: 46, reach: [0.3, 1.3], hitstun: 15, blockstun: 9, push: 0.3 },
+      heavy: { name: "Fouet du pied", clip: "Melee_Hook", startup: 10, active: 5, recovery: 16, damage: 100, reach: [0.3, 1.65], hitstun: 22, blockstun: 14, push: 0.6 },
+      special: { name: "Bond de la branche", clip: "Roll", startup: 6, active: 10, recovery: 14, damage: 82, reach: [0, 1.1], hitstun: 22, blockstun: 12, push: 0.6, lunge: 3, invuln: [0, 12] },
+      tech: { name: "Griffe de vent", clip: "Spell_Simple_Shoot", startup: 13, active: 1, recovery: 22, damage: 88, reach: [0, 0], hitstun: 20, blockstun: 13, push: 0.5, projectile: { speed: 9, life: 120, kind: "orb", size: 0.4, color: "#ffb02e" } },
+      rise: { name: "Saut du roi singe", clip: "NinjaJump_Start", startup: 2, active: 18, recovery: 22, damage: 122, reach: [-0.3, 1.15], hitstun: 28, blockstun: 14, push: 0.8, launch: 10, hits: 3, invuln: [0, 6], knockdown: true },
+      super: { name: "Cent griffes", clip: "Sword_Heavy_Combo", startup: 7, active: 28, recovery: 24, damage: 295, reach: [0.2, 1.65], hitstun: 40, blockstun: 20, push: 1.1, lunge: 2.2, hits: 5, invuln: [0, 8], knockdown: true },
+    },
+  },
+  vesna: {
+    name: "Vesna",
+    title: "La chasseresse ailée",
+    description: "Traqueuse au manteau de plumes : elle harcèle à distance, plonge du ciel et achève au couteau de chasse.",
+    look: { model: "duel_huntress", height: 1.72 },
+    idle: "Sword_Idle",
+    art: { clip: "Spell_Simple_Shoot", t: 0.35 },
+    emblem: "翼",
+    color: "#ff6f91",
+    health: 900,
+    walk: 3.4,
+    back: 3.2,
+    jump: 9.4,
+    stats: { power: 3, speed: 3, range: 5 },
+    moves: {
+      light: { name: "Couteau de chasse", clip: "Sword_Regular_A", startup: 5, active: 3, recovery: 9, damage: 46, reach: [0.3, 1.25], hitstun: 15, blockstun: 9, push: 0.3 },
+      heavy: { name: "Crosse", clip: "Melee_Hook", startup: 11, active: 5, recovery: 17, damage: 104, reach: [0.3, 1.5], hitstun: 22, blockstun: 14, push: 0.7 },
+      special: { name: "Plume d'acier", clip: "OverhandThrow", startup: 10, active: 1, recovery: 18, damage: 74, reach: [0, 0], hitstun: 19, blockstun: 11, push: 0.4, projectile: { speed: 11, life: 100, kind: "star", size: 0.35 } },
+      tech: { name: "Tir du faucon", clip: "Spell_Simple_Shoot", startup: 14, active: 1, recovery: 22, damage: 92, reach: [0, 0], hitstun: 22, blockstun: 14, push: 0.6, projectile: { speed: 14, life: 90, kind: "bolt", size: 0.35, y: 1.35 } },
+      rise: { name: "Piqué du rapace", clip: "NinjaJump_Start", startup: 3, active: 16, recovery: 22, damage: 118, reach: [-0.3, 1.15], hitstun: 28, blockstun: 14, push: 0.8, launch: 9, hits: 2, invuln: [0, 6], knockdown: true },
+      super: { name: "Tempête de plumes", clip: "Sword_Heavy_Combo", startup: 8, active: 28, recovery: 24, damage: 290, reach: [0.2, 1.7], hitstun: 40, blockstun: 20, push: 1.1, lunge: 2, hits: 5, invuln: [0, 8], knockdown: true },
+    },
+  },
+  diane: {
+    name: "Diane",
+    title: "La chevalière du serment",
+    description: "Lame longue et garde de fer : elle tient la distance, perce les assauts et frappe d'un estoc de lumière.",
+    look: { model: "duel_knight", height: 1.74 },
+    idle: "Sword_Idle",
+    art: { clip: "Sword_Heavy_Combo", t: 0.3 },
+    emblem: "誓",
+    color: "#7c9cff",
+    health: 1000,
+    walk: 3.1,
+    back: 2.7,
+    jump: 8.6,
+    stats: { power: 4, speed: 3, range: 4 },
+    moves: {
+      light: { name: "Taille rapide", clip: "Sword_Regular_A", startup: 6, active: 3, recovery: 10, damage: 52, reach: [0.3, 1.45], hitstun: 15, blockstun: 10, push: 0.35 },
+      heavy: { name: "Fendoir", clip: "Sword_Regular_C", startup: 13, active: 5, recovery: 19, damage: 135, reach: [0.3, 1.75], hitstun: 24, blockstun: 16, push: 0.8, knockdown: true },
+      special: { name: "Estoc du serment", clip: "Sword_Dash", startup: 10, active: 10, recovery: 20, damage: 110, reach: [0.1, 1.5], hitstun: 24, blockstun: 14, push: 0.8, lunge: 2.6, armor: true },
+      tech: { name: "Lame de lumière", clip: "Sword_Regular_B", startup: 15, active: 1, recovery: 22, damage: 96, reach: [0, 0], hitstun: 22, blockstun: 14, push: 0.6, projectile: { speed: 8, life: 110, kind: "wave", size: 0.6, y: 0.9 } },
+      rise: { name: "Bouclier montant", clip: "Shield_OneShot", startup: 4, active: 10, recovery: 24, damage: 120, reach: [0.1, 1.2], hitstun: 28, blockstun: 16, push: 0.8, launch: 7, invuln: [0, 5], knockdown: true },
+      super: { name: "Jugement d'argent", clip: "Sword_Heavy_Combo", startup: 8, active: 30, recovery: 26, damage: 320, reach: [0.2, 1.85], hitstun: 40, blockstun: 22, push: 1.2, lunge: 2, hits: 5, invuln: [0, 8], knockdown: true },
     },
   },
 };
