@@ -76,3 +76,12 @@ export function cpuInput(m: Match, me: 0 | 1, c: Cpu): number {
   if (dist < moves.heavy.reach[1] + 0.3 && rand(c) < lv.attack * 0.5) return press(Btn.heavy);
   return (c.hold = rand(c) < 0.85 ? fwd : back);
 }
+
+/** Mannequin d'entraînement : immobile, en garde, qui saute à intervalles réguliers, ou l'ordinateur. */
+export type Dummy = "stand" | "guard" | "jump" | "cpu";
+
+export function dummyInput(m: Match, kind: Exclude<Dummy, "cpu">): number {
+  if (m.phase !== "fight" || kind === "stand") return 0;
+  if (kind === "guard") return Btn.guard;
+  return m.frame % 80 < 4 ? Btn.up : 0;
+}
