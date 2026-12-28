@@ -1,3 +1,4 @@
+import type { SkyDef } from "./sky";
 export type StageId = "dojo" | "shrine" | "temple" | "sakura";
 
 /** Modèle de fond : hauteur en mètres, position (le front du modèle regarde la caméra), `y` pour l'enfoncer dans le sol. */
@@ -25,6 +26,8 @@ export interface StageDef {
   /** Texture Poly Haven de l'estrade et du sol alentour. */
   floor: string;
   ground: string;
+  /** Ciel peint des arènes en plein air ; la brume prend la couleur de son horizon. */
+  dome?: SkyDef;
   /** Arène fermée par un mur de fond ; sinon le sol file jusqu'au décor. */
   wall: boolean;
   /** Salle de dojo assemblée à partir du kit Machiya (sol, murs, plafond) à la place du sol généré. */
@@ -69,6 +72,7 @@ export const STAGES: Record<StageId, StageDef> = {
     sky: "#3a2140",
     floor: "cobblestone_large_01",
     ground: "cobblestone_large_01",
+    dome: { top: "#24173a", horizon: "#c9785a", ridges: ["#7a4658", "#43283e"], moon: "#ffe8cc", moonAt: [-0.36, 0.14], clouds: "#e3a07a" },
     wall: false,
     light: { sky: "#ffb08a", ground: "#2e2030", moon: "#ffd2a8", warm: "#ff9a5a", warmIntensity: 10 },
     backdrops: [{ model: "duel_shrine", height: 7, x: 0, z: -15 }],
@@ -89,6 +93,7 @@ export const STAGES: Record<StageId, StageDef> = {
     sky: "#16213a",
     floor: "flower_scattered_gravel",
     ground: "flower_scattered_gravel",
+    dome: { top: "#0a1124", horizon: "#3c5480", ridges: ["#2c3d62", "#172038"], moon: "#eef2ff", moonAt: [0.36, 0.15], clouds: "#56709e" },
     wall: false,
     light: { sky: "#9fb8ff", ground: "#243040", moon: "#d8e2ff", warm: "#ffc48a", warmIntensity: 8 },
     backdrops: [{ model: "duel_temple", height: 7, x: 1, z: -12 }],
@@ -110,6 +115,7 @@ export const STAGES: Record<StageId, StageDef> = {
     sky: "#241838",
     floor: "dark_wooden_planks",
     ground: "flower_scattered_gravel",
+    dome: { top: "#170e2a", horizon: "#7c4c7e", ridges: ["#4c3264", "#2a1c40"], moon: "#fff0f6", moonAt: [0.38, 0.14], clouds: "#a0709e" },
     wall: false,
     light: { sky: "#ffb3d1", ground: "#2a2030", moon: "#e8d0ff", warm: "#ffb46b", warmIntensity: 12 },
     backdrops: [{ model: "duel_treehouse", height: 10, x: -1, y: -2.5, z: -12 }],
