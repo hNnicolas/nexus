@@ -38,3 +38,32 @@ test("lantern duel: pick fighters, fight the CPU, pause and resume", async ({ pa
   await expect(pause).toBeHidden();
   expect(errors).toEqual([]);
 });
+
+test("lantern duel: training without timer, health refills and the pause lists the moves", async ({ page }) => {
+  await page.goto("/games/lantern-duel/play");
+  await page.getByRole("group", { name: "Mode" }).getByText("Entraînement").click();
+  await page.getByRole("group", { name: "Partenaire d'entraînement" }).getByText("Sora").click();
+  await page.getByRole("group", { name: "Partenaire", exact: true }).getByText("Immobile").click();
+  await page.getByRole("button", { name: "Combattre" }).click();
+
+  const p2 = page.getByRole("meter", { name: "Santé de Sora" });
+  await expect(p2).toHaveAttribute("aria-valuetext", "950 sur 950", { timeout: 90_000 });
+  await expect(page.getByLabel("Sans limite de temps")).toHaveText("∞");
+  await expect(page.getByRole("status")).toHaveText(/^(?!Entraînement)./, { timeout: 20_000 });
+
+  await expect(async () => {
+    await page.keyboard.down("d");
+    await page.waitForTimeout(250);
+    await page.keyboard.up("d");
+    await page.keyboard.press("k");
+    // Sur une machine lente, la santé peut remonter avant d'être affichée : le compteur de dégâts, lui, reste à l'écran.
+    await expect(page.getByText(/^\d+ dégâts$/)).toBeVisible({ timeout: 2_500 });
+  }).toPass({ timeout: 30_000 });
+  await expect(p2).toHaveAttribute("aria-valuenow", "950", { timeout: 10_000 });
+
+  await page.keyboard.press("Escape");
+  const pause = page.getByRole("dialog", { name: "Pause" });
+  await pause.getByText("Coups de Tetsu").click();
+  await expect(pause.getByText("Vague de ki")).toBeVisible();
+  await expect(pause.getByRole("button", { name: "Replacer les combattants" })).toBeVisible();
+});

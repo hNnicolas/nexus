@@ -266,6 +266,23 @@ describe("duel", () => {
     expect(hits).toBe(2);
   });
 
+  it("entraînement : ni chrono ni K.-O., jauge pleine et santé rendue au calme", () => {
+    const m = createMatch("tetsu", "brann", true);
+    run(m, () => [0, 0], 120);
+    const timer = m.timer;
+    m.f[1].x = m.f[0].x + 1.2;
+    m.f[1].hp = 10;
+    const ev = run(m, (k) => [k % 20 === 0 ? Btn.heavy : 0, 0], 60);
+    expect(ev.some((e) => e.type === "hit" && !e.blocked)).toBe(true);
+    expect(ev.some((e) => e.type === "ko")).toBe(false);
+    expect(m.f[1].hp).toBeGreaterThanOrEqual(1);
+    expect(m.f[0].meter).toBe(METER_MAX);
+    expect(m.timer).toBe(timer);
+    run(m, () => [0, 0], 150);
+    expect(m.phase).toBe("fight");
+    expect(m.f[1].hp).toBe(FIGHTERS.brann.health);
+  });
+
   it("chaque combattant a ses deux techniques", () => {
     for (const id of FIGHTER_IDS) {
       expect(FIGHTERS[id].moves.tech.name).toBeTruthy();

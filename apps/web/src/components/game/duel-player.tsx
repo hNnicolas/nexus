@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { CARD, FighterCard, FighterSummary } from "./fighter-card";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from "react";
-import { Btn, FIGHTERS, FIGHTER_IDS, METER_MAX, ROUNDS_TO_WIN, STAGES, STAGE_IDS, type Difficulty, type DuelHandle, type DuelLink, type DuelMode, type DuelState, type FighterId, type MoveId, type StageId } from "@nexus/lantern-duel";
+import { Btn, FIGHTERS, FIGHTER_IDS, METER_MAX, ROUNDS_TO_WIN, STAGES, STAGE_IDS, type Difficulty, type DuelHandle, type Dummy, type DuelLink, type DuelMode, type DuelState, type FighterId, type MoveId, type StageId } from "@nexus/lantern-duel";
 
 const coarse = (cb: () => void) => {
   const mq = matchMedia("(pointer: coarse)");
@@ -11,7 +11,13 @@ const coarse = (cb: () => void) => {
   return () => mq.removeEventListener("change", cb);
 };
 
-type Setup = { mode: DuelMode; p1: FighterId; p2: FighterId | "random"; stage: StageId | "random"; difficulty: Difficulty };
+type Setup = { mode: DuelMode; p1: FighterId; p2: FighterId | "random"; stage: StageId | "random"; difficulty: Difficulty; dummy: Dummy };
+const DUMMIES: { id: Dummy; label: string }[] = [
+  { id: "stand", label: "Immobile" },
+  { id: "guard", label: "En garde" },
+  { id: "jump", label: "Saute" },
+  { id: "cpu", label: "Riposte" },
+];
 const DIFFICULTIES: { id: Difficulty; label: string }[] = [
   { id: "easy", label: "Facile" },
   { id: "normal", label: "Normal" },
@@ -42,6 +48,34 @@ function FighterPicker({ name, legend, value, onChange, random }: { name: string
       </div>
       {value in FIGHTERS && <FighterSummary id={value as FighterId} />}
     </fieldset>
+  );
+}
+
+/** Commandes de chaque coup du combattant, rappelées dans la pause. */
+function MoveList({ id }: { id: FighterId }) {
+  const m = FIGHTERS[id].moves;
+  const rows: [string, string][] = [
+    [m.light.name, "J"],
+    [m.heavy.name, "K"],
+    [m.special.name, "L"],
+    [m.tech.name, "U, ou ↓ ↘ → puis L"],
+    [m.rise.name, "I, ou → ↓ ↘ puis L"],
+    [m.super.name, "J + K, jauge pleine"],
+    ["Garde", "O, ou reculer"],
+    ["Esquive", "O + direction, ou double appui"],
+  ];
+  return (
+    <details className="mt-4 text-sm">
+      <summary className="cursor-pointer font-semibold">Coups de {FIGHTERS[id].name}</summary>
+      <dl className="mt-2 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1">
+        {rows.map(([name, keys]) => (
+          <div key={name} className="contents">
+            <dt>{name}</dt>
+            <dd className="text-right text-silver">{keys}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
   );
 }
 
@@ -89,7 +123,7 @@ export function DuelPlayer({ online }: { online?: OnlineFight } = {}) {
   const handleRef = useRef<DuelHandle | null>(null);
   const pauseRef = useRef<HTMLDialogElement>(null);
   const touchRef = useRef(new Map<number, number>());
-  const [setup, setSetup] = useState<Setup>({ mode: "cpu", p1: "tetsu", p2: "random", stage: "random", difficulty: "normal" });
+  const [setup, setSetup] = useState<Setup>({ mode: "cpu", p1: "tetsu", p2: "random", stage: "random", difficulty: "normal", dummy: "stand" });
   const [localFight, setFight] = useState<{ p1: FighterId; p2: FighterId; stage: StageId; key: number } | null>(null);
   const fight = online ? { p1: online.p1, p2: online.p2, stage: online.stage, key: online.key } : localFight;
   const fightKey = fight?.key ?? null;
@@ -118,6 +152,7 @@ export function DuelPlayer({ online }: { online?: OnlineFight } = {}) {
           mode: online ? "versus" : setup.mode,
           ...(online ? { link: online.link } : {}),
           difficulty: setup.difficulty,
+          dummy: setup.dummy,
           reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches,
           touch: matchMedia("(pointer: coarse)").matches,
           onState: (s) => !disposed && setState(s),
@@ -209,10 +244,11 @@ export function DuelPlayer({ online }: { online?: OnlineFight } = {}) {
                   [
                     ["cpu", "Contre l'ordinateur"],
                     ["versus", "À deux sur le même clavier"],
+                    ["training", "Entraînement"],
                   ] as const
                 ).map(([id, label]) => (
                   <label key={id} className="cursor-pointer rounded-full border border-ivory/20 px-4 py-2 text-sm has-checked:border-[#ffb46b] has-checked:bg-[#ffb46b] has-checked:text-[#1b1534] has-focus-visible:outline-2 has-focus-visible:outline-ivory">
-                    <input type="radio" name="duel-mode" className="sr-only" checked={setup.mode === id} onChange={() => setSetup((s) => ({ ...s, mode: id, p2: id === "versus" && s.p2 === "random" ? "brann" : s.p2 }))} />
+                    <input type="radio" name="duel-mode" className="sr-only" checked={setup.mode === id} onChange={() => setSetup((s) => ({ ...s, mode: id, p2: id !== "cpu" && s.p2 === "random" ? "brann" : s.p2 }))} />
                     {label}
                   </label>
                 ))}
@@ -227,7 +263,7 @@ export function DuelPlayer({ online }: { online?: OnlineFight } = {}) {
             <FighterPicker name="duel-p1" legend="Joueur 1 : votre combattant" value={setup.p1} onChange={(v) => setSetup((s) => ({ ...s, p1: v as FighterId }))} />
             <FighterPicker
               name="duel-p2"
-              legend={setup.mode === "cpu" ? "Adversaire" : "Joueur 2 : son combattant"}
+              legend={setup.mode === "cpu" ? "Adversaire" : setup.mode === "training" ? "Partenaire d'entraînement" : "Joueur 2 : son combattant"}
               value={setup.p2}
               random={setup.mode === "cpu"}
               onChange={(v) => setSetup((s) => ({ ...s, p2: v as Setup["p2"] }))}
@@ -251,6 +287,20 @@ export function DuelPlayer({ online }: { online?: OnlineFight } = {}) {
                 })}
               </div>
             </fieldset>
+            {setup.mode === "training" && (
+              <fieldset>
+                <legend className="font-semibold">Partenaire</legend>
+                <p className="mt-1 text-sm text-silver">Ni chrono ni K.-O. : la santé revient au calme et la furie reste pleine.</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {DUMMIES.map((d) => (
+                    <label key={d.id} className="cursor-pointer rounded-full border border-ivory/20 px-4 py-2 text-sm has-checked:border-[#ffb46b] has-checked:bg-[#ffb46b] has-checked:text-[#1b1534] has-focus-visible:outline-2 has-focus-visible:outline-ivory">
+                      <input type="radio" name="duel-dummy" className="sr-only" checked={setup.dummy === d.id} onChange={() => setSetup((s) => ({ ...s, dummy: d.id }))} />
+                      {d.label}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            )}
             {setup.mode === "cpu" && (
               <fieldset>
                 <legend className="font-semibold">Difficulté</legend>
@@ -270,7 +320,7 @@ export function DuelPlayer({ online }: { online?: OnlineFight } = {}) {
               </h2>
               <dl className="mt-2 grid gap-x-6 gap-y-1 sm:grid-cols-[auto_1fr]">
                 <dt className="text-silver">Joueur 1</dt>
-                <dd>ZQSD ou WASD pour bouger{setup.mode === "cpu" ? " (ou les flèches)" : ""}, J coup rapide, K coup fort, L spéciale, U technique, I technique d’envol, O garde, J + K furie</dd>
+                <dd>ZQSD ou WASD pour bouger{setup.mode !== "versus" ? " (ou les flèches)" : ""}, J coup rapide, K coup fort, L spéciale, U technique, I technique d’envol, O garde, J + K furie</dd>
                 {setup.mode === "versus" && (
                   <>
                     <dt className="text-silver">Joueur 2</dt>
@@ -306,6 +356,7 @@ export function DuelPlayer({ online }: { online?: OnlineFight } = {}) {
   const phase = state?.phase ?? "loading";
   const [a, b] = state?.fighters ?? [];
   const over = phase === "over";
+  const training = !online && setup.mode === "training";
 
   return (
     <main id="contenu" className="fixed inset-0 bg-[#1b1534] text-ivory select-none">
@@ -338,10 +389,12 @@ export function DuelPlayer({ online }: { online?: OnlineFight } = {}) {
             <section key={i} aria-label={`Joueur ${i + 1} : ${f.name}`} className={`rounded-xl bg-void/60 px-2 py-1 backdrop-blur roomy:rounded-2xl roomy:bg-void/70 roomy:p-3 ${i ? "col-start-3 text-right" : ""}`}>
               <p className="text-xs font-semibold roomy:text-sm">
                 {f.name}{" "}
-                <span className="text-xs font-normal text-silver">
-                  · <span className="sr-only roomy:not-sr-only">manches </span>
-                  {f.rounds}/{ROUNDS_TO_WIN}
-                </span>
+                {!training && (
+                  <span className="text-xs font-normal text-silver">
+                    · <span className="sr-only roomy:not-sr-only">manches </span>
+                    {f.rounds}/{ROUNDS_TO_WIN}
+                  </span>
+                )}
               </p>
               <Bar label={`Santé de ${f.name}`} value={f.hp} max={f.max} valuetext={`${f.hp} sur ${f.max}`} color={f.hp / f.max < 0.3 ? "#ff6b6b" : "#9ff0b0"} flip={!!i} />
               <div className={`mt-1 flex w-2/3 items-center gap-1 roomy:w-1/2 ${i ? "ml-auto flex-row-reverse" : ""}`}>
@@ -362,8 +415,8 @@ export function DuelPlayer({ online }: { online?: OnlineFight } = {}) {
             </section>
           ))}
           <div className="col-start-2 row-start-1 flex flex-col items-center gap-1">
-            <p aria-label={`Temps restant : ${state?.timer ?? 0} secondes`} className="rounded-xl bg-void/60 px-2 py-0.5 text-center font-display text-xl tabular-nums backdrop-blur roomy:rounded-2xl roomy:bg-void/70 roomy:px-3 roomy:py-2 roomy:text-3xl">
-              {state?.timer}
+            <p aria-label={training ? "Sans limite de temps" : `Temps restant : ${state?.timer ?? 0} secondes`} className="rounded-xl bg-void/60 px-2 py-0.5 text-center font-display text-xl tabular-nums backdrop-blur roomy:rounded-2xl roomy:bg-void/70 roomy:px-3 roomy:py-2 roomy:text-3xl">
+              {training ? "∞" : state?.timer}
             </p>
             {!over && (
               <div className="pointer-events-auto flex gap-1">
@@ -391,6 +444,7 @@ export function DuelPlayer({ online }: { online?: OnlineFight } = {}) {
       {state?.combo && (
         <p aria-hidden="true" className={`pointer-events-none absolute top-24 font-display text-xl text-[#ffd166] roomy:top-44 roomy:text-2xl ${state.combo.who === 0 ? "left-5" : "right-5"}`}>
           ×{state.combo.hits}
+          {training && <span className="block font-sans text-sm text-ivory">{state.combo.damage} dégâts</span>}
         </p>
       )}
       <p className="sr-only" role="status" aria-live="polite">
@@ -487,7 +541,7 @@ export function DuelPlayer({ online }: { online?: OnlineFight } = {}) {
             Reprendre
           </button>
           <button type="button" className="btn-ghost" onClick={rematch}>
-            Recommencer le duel
+            {training ? "Replacer les combattants" : "Recommencer le duel"}
           </button>
           <button type="button" className="btn-ghost" onClick={backToSelect}>
             Changer de combattants
@@ -496,6 +550,7 @@ export function DuelPlayer({ online }: { online?: OnlineFight } = {}) {
             Quitter
           </Link>
         </div>
+        <MoveList id={fight.p1} />
       </dialog>
     </main>
   );

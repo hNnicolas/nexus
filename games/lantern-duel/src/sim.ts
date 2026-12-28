@@ -22,6 +22,8 @@ const LIGHT_CHAIN = 3;
 const DOUBLE_TAP = 12;
 /** Un adversaire projeté en l'air peut encore être touché ce nombre de fois. */
 const JUGGLES = 2;
+/** Entraînement : images au calme avant que la santé revienne au plein. */
+const REFILL = 45;
 /** Vitesse initiale qui, freinée par FRICTION à chaque image, parcourt un mètre. */
 const SLIDE = (1 - FRICTION) * FPS;
 
@@ -91,6 +93,10 @@ export interface Match {
   frame: number;
   /** Vainqueur de la manche ou du match ; null pour une égalité. */
   winner: 0 | 1 | null;
+  /** Entraînement : ni chrono ni K.-O., jauge pleine, santé rendue au calme. */
+  training: boolean;
+  /** Images passées au calme par chaque combattant (entraînement). */
+  calm: [number, number];
 }
 
 export type MatchEvent =
@@ -138,8 +144,30 @@ function makeFighter(id: FighterId, side: 0 | 1): Fighter {
   };
 }
 
-export function createMatch(p1: FighterId, p2: FighterId): Match {
-  return { f: [makeFighter(p1, 0), makeFighter(p2, 1)], projectiles: [], phase: "intro", phaseT: INTRO_FRAMES, round: 1, timer: ROUND_SECONDS * FPS, hitstop: 0, frame: 0, winner: null };
+export function createMatch(p1: FighterId, p2: FighterId, training = false): Match {
+  return {
+    f: [makeFighter(p1, 0), makeFighter(p2, 1)],
+    projectiles: [],
+    phase: "intro",
+    phaseT: INTRO_FRAMES,
+    round: 1,
+    timer: ROUND_SECONDS * FPS,
+    hitstop: 0,
+    frame: 0,
+    winner: null,
+    training,
+    calm: [0, 0],
+  };
+}
+
+function train(m: Match) {
+  m.f.forEach((f, i) => {
+    f.meter = METER_MAX;
+    f.hp = Math.max(1, f.hp);
+    const calm = (f.state === "idle" || f.state === "walk" || f.state === "back") && f.y <= 0;
+    m.calm[i] = calm ? m.calm[i]! + 1 : 0;
+    if (m.calm[i]! >= REFILL) f.hp = f.def.health;
+  });
 }
 
 function resetRound(m: Match) {
@@ -546,7 +574,8 @@ export function stepMatch(m: Match, inputs: [number, number]): MatchEvent[] {
   updateStates(m);
   m.f.forEach((f, i) => (f.prev = inputs[i as 0 | 1]));
 
-  if (m.phase === "fight") {
+  if (m.phase === "fight" && m.training) train(m);
+  else if (m.phase === "fight") {
     const [a, b] = m.f;
     if (a.hp <= 0 || b.hp <= 0) endRound(m, a.hp <= 0 && b.hp <= 0 ? null : a.hp <= 0 ? 0 : 1, false, events);
     else if (--m.timer <= 0) {

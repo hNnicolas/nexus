@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { GLTFLoader, type GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
-import { cpuInput, createCpu, type Difficulty } from "./ai";
+import { cpuInput, createCpu, dummyInput, type Difficulty, type Dummy } from "./ai";
 import { buildAvatar } from "./avatar";
 import { applyGaze, createGaze, retargetToMixamo, type Gaze } from "./rig";
 import { FIGHTERS, type FighterId } from "./fighters";
@@ -10,7 +10,7 @@ import { HASH_EVERY, Lockstep, stateHash, type DuelLink } from "./netplay";
 import { STAGES, type StageId } from "./stages";
 import { Btn, FPS, METER_MAX, STAGE_HALF, createMatch, stepMatch, timerSeconds, type Fighter, type Match, type MatchEvent, type MatchPhase } from "./sim";
 
-export type DuelMode = "cpu" | "versus";
+export type DuelMode = "cpu" | "versus" | "training";
 
 export interface DuelFighterView {
   id: FighterId;
@@ -32,7 +32,8 @@ export interface DuelState {
   /** Dernière annonce à lire aux lecteurs d'écran. */
   announce: string;
   winner: 0 | 1 | null;
-  combo: { who: 0 | 1; hits: number } | null;
+  /** Enchaînement en cours : nombre de coups et dégâts cumulés. */
+  combo: { who: 0 | 1; hits: number; damage: number } | null;
   /** En ligne : le combat attend les entrées de l'adversaire depuis plus d'un instant. */
   waiting: boolean;
 }
@@ -44,6 +45,8 @@ export interface DuelOptions {
   stage?: StageId;
   mode: DuelMode;
   difficulty: Difficulty;
+  /** Entraînement : comportement du second combattant. */
+  dummy?: Dummy;
   reducedMotion: boolean;
   /** Commandes tactiles à l'écran : la scène se cadre plus serrée et plus haut. */
   touch?: boolean;
@@ -493,7 +496,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
   };
 
   const views: (View | null)[] = [null, null];
-  let match: Match = createMatch(opts.p1, opts.p2);
+  let match: Match = createMatch(opts.p1, opts.p2, opts.mode === "training");
   const cpu = createCpu(opts.difficulty, 1 + Math.floor(Math.random() * 1e6));
   let loaded = 0;
   let ready = false;
@@ -506,6 +509,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
   const lockstep = opts.link ? new Lockstep(opts.link) : null;
   let stalled = 0;
   let comboUntil = 0;
+  let comboDamage = 0;
   let shake = 0;
   let clock = 0;
 
@@ -685,7 +689,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
 
   const handleEvents = (events: MatchEvent[]) => {
     for (const e of events) {
-      if (e.type === "round") say(e.round === 1 && match.f[0].rounds === 0 && match.f[1].rounds === 0 ? "Manche 1" : `Manche ${e.round}`, 1.3);
+      if (e.type === "round") say(match.training ? "Entraînement" : `Manche ${e.round}`, 1.3);
       else if (e.type === "fight") {
         audio.bell();
         say("Combattez !", 0.9);
@@ -709,9 +713,10 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
           burst(e.x, e.y, "#ff5a4f", true);
           announce = `Contre de ${match.f[e.who].def.name}`;
         }
-        if (!e.blocked && e.combo >= 2) {
-          combo = { who: e.who, hits: e.combo };
-          comboUntil = clock + 1.2;
+        if (!e.blocked) comboDamage = e.combo > 1 ? comboDamage + e.damage : e.damage;
+        if (!e.blocked && (e.combo >= 2 || opts.mode === "training")) {
+          combo = { who: e.who, hits: e.combo, damage: Math.round(comboDamage) };
+          comboUntil = clock + (opts.mode === "training" ? 2.5 : 1.2);
         }
       } else if (e.type === "ko") {
         audio.ko();
@@ -902,8 +907,10 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
       acc += dt;
       while (acc >= 1 / FPS) {
         acc -= 1 / FPS;
-        const p1 = fromKeys(KEYS_P1) | (opts.mode === "cpu" ? fromKeys(KEYS_P2) : 0) | touchMask | fromPad(navigator.getGamepads?.()[0]);
-        const p2 = opts.mode === "cpu" ? cpuInput(match, 1, cpu) : fromKeys(KEYS_P2) | fromPad(navigator.getGamepads?.()[1]);
+        const p1 = fromKeys(KEYS_P1) | (opts.mode !== "versus" ? fromKeys(KEYS_P2) : 0) | touchMask | fromPad(navigator.getGamepads?.()[0]);
+        const dummy = opts.dummy ?? "stand";
+        const p2 =
+          opts.mode === "versus" ? fromKeys(KEYS_P2) | fromPad(navigator.getGamepads?.()[1]) : opts.mode === "cpu" || dummy === "cpu" ? cpuInput(match, 1, cpu) : dummyInput(match, dummy);
         const hp = match.f[0].hp + match.f[1].hp;
         tapped.clear();
         snap();
@@ -1029,7 +1036,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
       touchMask = mask;
     },
     rematch() {
-      match = createMatch(opts.p1, opts.p2);
+      match = createMatch(opts.p1, opts.p2, opts.mode === "training");
       banner = null;
       announce = "Revanche !";
       combo = null;
