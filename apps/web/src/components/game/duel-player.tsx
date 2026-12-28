@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { CARD, FighterCard, FighterSummary } from "./fighter-card";
+import { CARD, FighterCard, FighterSummary, Versus } from "./fighter-card";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from "react";
 import { Btn, FIGHTERS, FIGHTER_IDS, METER_MAX, ROUNDS_TO_WIN, STAGES, STAGE_IDS, type Difficulty, type DuelHandle, type Dummy, type DuelLink, type DuelMode, type DuelState, type FighterId, type MoveId, type StageId } from "@nexus/lantern-duel";
 
@@ -482,8 +482,12 @@ export function DuelPlayer({ online }: { online?: OnlineFight } = {}) {
       )}
 
       {!error && phase === "loading" && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-[#1b1534]/85 p-6">
-          <p className="font-display text-3xl">Préparation du dojo…</p>
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-[#1b1534] p-6">
+          <h2 className="sr-only">
+            Préparation du combat : {FIGHTERS[fight.p1].name} contre {FIGHTERS[fight.p2].name}
+          </h2>
+          <Versus p1={fight.p1} p2={fight.p2} />
+          <p className="text-sm text-silver">Préparation du dojo…</p>
           <div role="progressbar" aria-label="Chargement du combat" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((state?.loaded ?? 0) * 100)} className="h-2 w-64 overflow-hidden rounded-full bg-ivory/15">
             <div className="h-full bg-[#ffb46b]" style={{ width: `${(state?.loaded ?? 0) * 100}%` }} />
           </div>

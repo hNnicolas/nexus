@@ -61,6 +61,10 @@ export interface FighterDef {
   description: string;
   look: Look | Model;
   idle: string;
+  /** Illustration : pose signature (clip et instant, en part de sa durée). */
+  art: { clip: string; t: number };
+  /** Kanji de l'écran de sélection et du face-à-face. */
+  emblem: string;
   color: string;
   health: number;
   walk: number;
@@ -78,6 +82,8 @@ export const FIGHTERS: Record<FighterId, FighterDef> = {
     description: "Moine errant au chapeau de paille, équilibré : il projette son ki en boule de feu et s'envole d'un uppercut.",
     look: { model: "duel_monk", height: 1.8 },
     idle: "Sword_Idle",
+    art: { clip: "Shield_Dash", t: 0.45 },
+    emblem: "鉄",
     color: "#7fb4ff",
     health: 1000,
     walk: 3.2,
@@ -99,6 +105,8 @@ export const FIGHTERS: Record<FighterId, FighterDef> = {
     description: "Lent mais terrible : ses crochets frappent fort et sa ruée ne se laisse pas interrompre.",
     look: { model: "duel_boxer", height: 1.86 },
     idle: "Idle_Shield_Loop",
+    art: { clip: "Sword_Dash", t: 0.45 },
+    emblem: "拳",
     color: "#ff9b5e",
     health: 1150,
     walk: 2.6,
@@ -120,6 +128,8 @@ export const FIGHTERS: Record<FighterId, FighterDef> = {
     description: "Garde ses distances : ses orbes et ses flammes d'aube traversent l'arène, son halo repousse ceux qui sautent.",
     look: { model: "duel_agent", height: 1.72 },
     idle: "Sword_Idle",
+    art: { clip: "Spell_Simple_Shoot", t: 0.35 },
+    emblem: "光",
     color: "#c69bff",
     health: 900,
     walk: 2.9,
@@ -141,6 +151,8 @@ export const FIGHTERS: Record<FighterId, FighterDef> = {
     description: "Pieds légers et poings rapides : des coups très vifs et une roulade de l'ombre qui traverse les attaques.",
     look: { model: "duel_kunoichi", height: 1.68 },
     idle: "Sword_Idle",
+    art: { clip: "Melee_Hook", t: 0.45 },
+    emblem: "楓",
     color: "#7fe0b0",
     health: 900,
     walk: 3.8,
@@ -162,6 +174,8 @@ export const FIGHTERS: Record<FighterId, FighterDef> = {
     description: "Ses shuriken partent vite et loin ; au corps à corps, il se défend à coups de poing.",
     look: { model: "duel_saboteur", height: 1.78 },
     idle: "Sword_Idle",
+    art: { clip: "Punch_Cross", t: 0.45 },
+    emblem: "影",
     color: "#ffd166",
     health: 950,
     walk: 3.3,
@@ -183,6 +197,8 @@ export const FIGHTERS: Record<FighterId, FighterDef> = {
     description: "Rapide et imprévisible : tirs de plasma à distance, charge éclair et fusée qui décolle sous les sauteurs.",
     look: { model: "duel_striker", height: 1.64 },
     idle: "Sword_Idle",
+    art: { clip: "Sword_Dash", t: 0.45 },
+    emblem: "雷",
     color: "#ff7ab6",
     health: 920,
     walk: 3.6,
@@ -204,6 +220,8 @@ export const FIGHTERS: Record<FighterId, FighterDef> = {
     description: "Puissante et endurante : sa charge renverse, son javelot de foudre file d'un bout à l'autre de l'arène.",
     look: { model: "duel_valeria", height: 1.76 },
     idle: "Idle_Shield_Loop",
+    art: { clip: "Shield_Dash", t: 0.45 },
+    emblem: "狼",
     color: "#e05a5a",
     health: 1080,
     walk: 2.9,
@@ -225,6 +243,8 @@ export const FIGHTERS: Record<FighterId, FighterDef> = {
     description: "Tornade de coups : ses disques tranchants tournent à travers l'arène et sa vrille aérienne frappe trois fois.",
     look: { model: "duel_swipe", height: 1.6 },
     idle: "Sword_Idle",
+    art: { clip: "Sword_Dash", t: 0.45 },
+    emblem: "旋",
     color: "#5ad1e6",
     health: 880,
     walk: 3.9,
@@ -246,6 +266,8 @@ export const FIGHTERS: Record<FighterId, FighterDef> = {
     description: "Méthodique et polyvalente : paumes repoussantes, soleil levant en boule de feu et envol du phénix contre les sauteurs.",
     look: { model: "duel_fitness", height: 1.66 },
     idle: "Sword_Idle",
+    art: { clip: "Melee_Hook", t: 0.45 },
+    emblem: "暁",
     color: "#f6d6a8",
     health: 960,
     walk: 3.3,
@@ -267,6 +289,8 @@ export const FIGHTERS: Record<FighterId, FighterDef> = {
     description: "Son sabre reste au fourreau : tranchants de la main à longue portée et croissant écarlate lancé d'un revers.",
     look: { model: "duel_samurai", height: 1.7 },
     idle: "Sword_Idle",
+    art: { clip: "Sword_Regular_C", t: 0.45 },
+    emblem: "茜",
     color: "#ff8fab",
     health: 980,
     walk: 3.3,
@@ -288,6 +312,8 @@ export const FIGHTERS: Record<FighterId, FighterDef> = {
     description: "Lente et massive : ses charges ne plient pas sous les coups et ses feux follets d'oni avancent sans se presser.",
     look: { model: "duel_oni", height: 1.8 },
     idle: "Idle_Shield_Loop",
+    art: { clip: "Palms_Thrust", t: 0.45 },
+    emblem: "鬼",
     color: "#b6ff3b",
     health: 1120,
     walk: 2.7,
@@ -309,6 +335,8 @@ export const FIGHTERS: Record<FighterId, FighterDef> = {
     description: "Kunoichi vive et acrobatique : elle sème des kunaï enflammés, tourbillonne au ras du sol et s'envole en vrille.",
     look: { model: "duel_ayame", height: 1.64 },
     idle: "Sword_Idle",
+    art: { clip: "Melee_Hook", t: 0.45 },
+    emblem: "菖",
     color: "#d94dff",
     health: 870,
     walk: 3.8,
