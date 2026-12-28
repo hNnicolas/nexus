@@ -56,8 +56,8 @@ test("lantern duel: training without timer, health refills and the pause lists t
     await page.waitForTimeout(250);
     await page.keyboard.up("d");
     await page.keyboard.press("k");
-    // La santé remonte au calme : on guette le coup juste après la frappe.
-    await expect(p2).not.toHaveAttribute("aria-valuenow", "950", { timeout: 2_500 });
+    // Sur une machine lente, la santé peut remonter avant d'être affichée : le compteur de dégâts, lui, reste à l'écran.
+    await expect(page.getByText(/^\d+ dégâts$/)).toBeVisible({ timeout: 2_500 });
   }).toPass({ timeout: 30_000 });
   await expect(p2).toHaveAttribute("aria-valuenow", "950", { timeout: 10_000 });
 
