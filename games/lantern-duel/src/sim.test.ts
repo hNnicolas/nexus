@@ -223,6 +223,26 @@ describe("duel", () => {
     expect(b.f[0].vx).toBeLessThan(0);
   });
 
+  it("la touche de garde protège sur place et esquive avec une direction", () => {
+    const m = fight();
+    m.f[1].x = m.f[0].x + 1.2;
+    const x = m.f[1].x;
+    const ev = run(m, (k) => [k === 0 ? Btn.heavy : 0, Btn.guard], 40);
+    expect(ev.find((e) => e.type === "hit")).toMatchObject({ blocked: true });
+    expect(m.f[1].x).toBeGreaterThan(x);
+
+    const d = fight();
+    d.f[1].x = 6;
+    run(d, (k) => [k === 0 ? Btn.guard : Btn.guard | Btn.right, 0], 3);
+    expect(d.f[0].state).toBe("dodge");
+    expect(d.f[0].vx).toBeGreaterThan(0);
+
+    const b = fight();
+    run(b, () => [Btn.guard | Btn.left, 0], 3);
+    expect(b.f[0].state).toBe("dodge");
+    expect(b.f[0].vx).toBeLessThan(0);
+  });
+
   it("un coup qui interrompt une attaque est un contre, plus fort", () => {
     const m = fight("tetsu", "brann");
     m.f[1].x = m.f[0].x + 1.2;

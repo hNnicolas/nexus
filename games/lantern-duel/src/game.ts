@@ -62,8 +62,8 @@ export interface DuelHandle {
   dispose(): void;
 }
 
-const KEYS_P1: Record<string, number> = { z: Btn.up, w: Btn.up, q: Btn.left, a: Btn.left, s: Btn.down, d: Btn.right, j: Btn.light, k: Btn.heavy, l: Btn.special, u: Btn.tech, i: Btn.rise, " ": Btn.up };
-const KEYS_P2: Record<string, number> = { arrowup: Btn.up, arrowleft: Btn.left, arrowdown: Btn.down, arrowright: Btn.right, "1": Btn.light, "2": Btn.heavy, "3": Btn.special, "4": Btn.tech, "5": Btn.rise };
+const KEYS_P1: Record<string, number> = { z: Btn.up, w: Btn.up, q: Btn.left, a: Btn.left, s: Btn.down, d: Btn.right, j: Btn.light, k: Btn.heavy, l: Btn.special, u: Btn.tech, i: Btn.rise, o: Btn.guard, " ": Btn.up };
+const KEYS_P2: Record<string, number> = { arrowup: Btn.up, arrowleft: Btn.left, arrowdown: Btn.down, arrowright: Btn.right, "1": Btn.light, "2": Btn.heavy, "3": Btn.special, "4": Btn.tech, "5": Btn.rise, "0": Btn.guard };
 /** Demi-largeur du décor : bien plus large que l'arène pour ne jamais voir ses bords. */
 const DECOR_HALF = 30;
 /** Part du clip d'attaque où le coup porte. */
@@ -673,6 +673,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
     if (b(5)) mask |= Btn.light | Btn.heavy;
     if (b(4)) mask |= Btn.tech;
     if (b(6)) mask |= Btn.rise;
+    if (b(7)) mask |= Btn.guard;
     return mask;
   };
 
@@ -977,8 +978,8 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
       camera.position.y += (Math.random() - 0.5) * shake;
       shake = Math.max(0, shake - dt);
     }
-    // Les commandes tactiles occupent le bas : la scène remonte dans l'image.
-    camera.lookAt(camPos.x, portrait ? 0.2 : opts.touch ? 0.5 : 1.3, 0);
+    // Les commandes tactiles occupent le bas : la scène remonte dans l'image, encore plus sur un téléphone couché.
+    camera.lookAt(camPos.x, portrait ? 0.2 : opts.touch ? (camera.aspect > 1.6 ? -0.2 : 0.5) : 1.3, 0);
     moon.target.position.set(mid, 0, 0);
     moon.position.set(mid - 6, 12, 8);
     renderer.render(scene, camera);

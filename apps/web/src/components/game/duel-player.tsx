@@ -83,6 +83,7 @@ const ATTACKS: { move: MoveId; label: string; short: string; mask: number }[] = 
   { move: "rise", label: "Technique d'envol", short: "Envol", mask: Btn.rise },
   { move: "super", label: "Furie (jauge pleine)", short: "Furie", mask: Btn.light | Btn.heavy },
 ];
+const DEFENSE = [{ label: "Garde (avec une direction : esquive)", short: "Garde", mask: Btn.guard }];
 
 /** Combat en ligne : configuration fixée par la salle, entrées relayées par `link`. */
 export interface OnlineFight {
@@ -284,23 +285,23 @@ export function DuelPlayer({ online }: { online?: OnlineFight } = {}) {
               </h2>
               <dl className="mt-2 grid gap-x-6 gap-y-1 sm:grid-cols-[auto_1fr]">
                 <dt className="text-silver">Joueur 1</dt>
-                <dd>ZQSD ou WASD pour bouger{setup.mode === "cpu" ? " (ou les flèches)" : ""}, J coup rapide, K coup fort, L spéciale, U technique, I technique d’envol, J + K furie</dd>
+                <dd>ZQSD ou WASD pour bouger{setup.mode === "cpu" ? " (ou les flèches)" : ""}, J coup rapide, K coup fort, L spéciale, U technique, I technique d’envol, O garde, J + K furie</dd>
                 {setup.mode === "versus" && (
                   <>
                     <dt className="text-silver">Joueur 2</dt>
-                    <dd>Flèches pour bouger, 1 coup rapide, 2 coup fort, 3 spéciale, 4 technique, 5 technique d’envol, 1 + 2 furie</dd>
+                    <dd>Flèches pour bouger, 1 coup rapide, 2 coup fort, 3 spéciale, 4 technique, 5 technique d’envol, 0 garde, 1 + 2 furie</dd>
                   </>
                 )}
                 <dt className="text-silver">Défense</dt>
-                <dd>Reculer pour se mettre en garde, double appui d’une direction ou bas + arrière pour esquiver, haut pour sauter</dd>
+                <dd>Touche de garde tenue, ou reculer, pour se protéger ; garde + direction, double appui d’une direction ou bas + arrière pour esquiver ; haut pour sauter</dd>
                 <dt className="text-silver">Manette</dt>
-                <dd>Stick ou croix, A sauter, X rapide, Y fort, B spéciale, LB technique, LT envol, RB furie</dd>
+                <dd>Stick ou croix, A sauter, X rapide, Y fort, B spéciale, LB technique, LT envol, RB furie, RT garde</dd>
                 <dt className="text-silver">Techniques</dt>
                 <dd>Quart de cercle bas → avant + spéciale (ou avant + spéciale) : technique ; avant, bas, bas-avant + spéciale (ou bas + spéciale) : envol ; deux quarts de cercle + spéciale, jauge pleine : furie</dd>
                 <dt className="text-silver">Enchaînements</dt>
                 <dd>Sur un coup qui porte : jusqu’à trois coups rapides, puis un coup fort, puis une spéciale ou une technique ; la furie conclut n’importe quel coup. Frapper un adversaire en pleine attaque est un contre, plus fort.</dd>
                 <dt className="text-silver">Écran tactile</dt>
-                <dd>Croix à gauche, six boutons d’attaque à droite, dont un par technique</dd>
+                <dd>Croix à gauche ; à droite, six boutons d’attaque, dont un par technique, et la garde (avec une direction : esquive)</dd>
               </dl>
             </section>
             <div className="flex flex-wrap gap-3">
@@ -342,8 +343,8 @@ export function DuelPlayer({ online }: { online?: OnlineFight } = {}) {
       />
       <p id={helpId} className="sr-only">
         {online
-          ? "ZQSD ou les flèches pour bouger, J, K et L pour attaquer, U et I pour les techniques. Reculer pour se mettre en garde. Duel en ligne : pas de pause."
-          : "Joueur 1 : ZQSD pour bouger, J, K et L pour attaquer, U et I pour les techniques. Reculer pour se mettre en garde, double appui d’une direction pour esquiver. Les coups qui portent s’enchaînent : rapide, fort, puis technique. Échap pour la pause."}
+          ? "ZQSD ou les flèches pour bouger, J, K et L pour attaquer, U et I pour les techniques. O ou reculer pour se mettre en garde, O + direction pour esquiver. Duel en ligne : pas de pause."
+          : "Joueur 1 : ZQSD pour bouger, J, K et L pour attaquer, U et I pour les techniques. O ou reculer pour se mettre en garde, O + direction pour esquiver. Les coups qui portent s’enchaînent : rapide, fort, puis technique. Échap pour la pause."}
       </p>
 
       {a && b && phase !== "loading" && (
@@ -415,7 +416,7 @@ export function DuelPlayer({ online }: { online?: OnlineFight } = {}) {
         <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between px-[max(0.75rem,env(safe-area-inset-left))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <div className="pointer-events-auto grid grid-cols-3 grid-rows-3 gap-0.5 opacity-80">
             {PAD.map((p) => (
-              <button key={p.label} type="button" aria-label={p.label} {...press(p.mask)} className={`size-12 touch-none rounded-xl bg-void/45 active:bg-ivory/30 ${p.cls}`}>
+              <button key={p.label} type="button" aria-label={p.label} {...press(p.mask)} className={`size-12 touch-none rounded-xl bg-void/45 active:bg-ivory/30 [@media(max-height:420px)]:size-11 ${p.cls}`}>
                 <span aria-hidden="true">{p.mask === Btn.up ? "▲" : p.mask === Btn.down ? "▼" : p.mask === Btn.left ? "◀" : "▶"}</span>
               </button>
             ))}
@@ -427,9 +428,14 @@ export function DuelPlayer({ online }: { online?: OnlineFight } = {}) {
                 type="button"
                 aria-label={`${t.label} : ${FIGHTERS[fight.p1].moves[t.move].name}`}
                 {...press(t.mask)}
-                className={`size-13 touch-none rounded-full text-xs font-semibold active:bg-ivory/30 ${t.move === "super" ? (a && a.meter >= METER_MAX ? "bg-[#ffb46b]/80 text-[#1b1534]" : "bg-void/45 text-ivory/60") : "bg-void/45"}`}
+                className={`size-13 touch-none rounded-full text-xs font-semibold active:bg-ivory/30 [@media(max-height:420px)]:size-11 ${t.move === "super" ? (a && a.meter >= METER_MAX ? "bg-[#ffb46b]/80 text-[#1b1534]" : "bg-void/45 text-ivory/60") : "bg-void/45"}`}
               >
                 {t.short}
+              </button>
+            ))}
+            {DEFENSE.map((d) => (
+              <button key={d.label} type="button" aria-label={d.label} {...press(d.mask)} className="col-span-3 h-11 touch-none rounded-full border-2 border-[#8fd3ff]/70 bg-void/60 text-xs font-semibold active:bg-ivory/30 [@media(max-height:420px)]:h-10">
+                {d.short}
               </button>
             ))}
           </div>
