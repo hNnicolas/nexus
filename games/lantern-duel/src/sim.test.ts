@@ -155,6 +155,97 @@ describe("duel", () => {
     expect(ev.some((e) => e.type === "hit" && e.who === 0)).toBe(false);
   });
 
+  it("enchaîne coups rapides, coup fort, technique puis furie", () => {
+    const m = fight("tetsu", "brann");
+    m.f[1].x = m.f[0].x + 1;
+    m.f[0].meter = METER_MAX;
+    // Chaque bouton est appuyé dès que le coup précédent a porté.
+    const plan = [Btn.light, Btn.light, Btn.light, Btn.heavy, Btn.right | Btn.special, Btn.light | Btn.heavy];
+    let step = 0;
+    let wait = 0;
+    const moves: string[] = [];
+    const ev = run(m, () => {
+      const f = m.f[0];
+      if (step < plan.length && (step === 0 || (f.connected && f.chain === step - 1)) && wait-- <= 0) {
+        wait = 2;
+        return [plan[step++]!, 0];
+      }
+      return [step === 5 ? Btn.right : 0, 0];
+    }, 260);
+    for (const e of ev) if (e.type === "attack" && e.who === 0) moves.push(e.move);
+    expect(moves).toEqual(["light", "light", "light", "heavy", "tech", "super"]);
+    const hits = ev.filter((e) => e.type === "hit" && e.who === 0 && !e.blocked);
+    expect(Math.max(...hits.map((e) => (e.type === "hit" ? e.combo : 0)))).toBeGreaterThanOrEqual(5);
+  });
+
+  it("ne chaîne pas plus de trois coups rapides et n'annule pas un coup dans le vide", () => {
+    const m = fight("tetsu", "brann");
+    m.f[1].x = m.f[0].x + 4;
+    const ev = run(m, (k) => [k === 0 ? Btn.light : k === 8 ? Btn.heavy : 0, 0], 40);
+    expect(ev.filter((e) => e.type === "attack" && e.who === 0).map((e) => e.type === "attack" && e.move)).toEqual(["light"]);
+  });
+
+  it("reconnaît le quart de cercle avant et la manipulation du dragon", () => {
+    const qcf = fight("tetsu", "brann");
+    qcf.f[1].x = qcf.f[0].x + 5;
+    const seq = [Btn.down, Btn.down, Btn.down | Btn.right, Btn.down | Btn.right, Btn.right, Btn.right | Btn.special];
+    const ev = run(qcf, (k) => [seq[k] ?? 0, 0], 40);
+    expect(ev.find((e) => e.type === "attack")).toMatchObject({ move: "tech" });
+
+    const dp = fight("tetsu", "brann");
+    dp.f[1].x = dp.f[0].x + 1;
+    const seq2 = [Btn.right, Btn.right, 0, Btn.down, Btn.down, Btn.down | Btn.right, Btn.down | Btn.right | Btn.special];
+    const ev2 = run(dp, (k) => [seq2[k] ?? 0, 0], 40);
+    expect(ev2.find((e) => e.type === "attack")).toMatchObject({ move: "rise" });
+
+    // Marcher vers l'avant puis faire un quart de cercle reste une technique, pas le dragon.
+    const walk = fight("tetsu", "brann");
+    walk.f[1].x = walk.f[0].x + 6;
+    const seq3 = [...Array(20).fill(Btn.right), Btn.down, Btn.down | Btn.right, Btn.right | Btn.special];
+    const ev3 = run(walk, (k) => [seq3[k] ?? 0, 0], 40);
+    expect(ev3.find((e) => e.type === "attack")).toMatchObject({ move: "tech" });
+  });
+
+  it("esquive sur un double appui, mais pas en marchant", () => {
+    const m = fight();
+    m.f[1].x = 6;
+    run(m, (k) => [k === 0 || k === 4 ? Btn.right : 0, 0], 6);
+    expect(m.f[0].state).toBe("dodge");
+
+    const w = fight();
+    w.f[1].x = 6;
+    run(w, () => [Btn.right, 0], 30);
+    expect(w.f[0].state).toBe("walk");
+
+    const b = fight();
+    run(b, (k) => [k === 0 ? Btn.down : Btn.down | Btn.left, 0], 3);
+    expect(b.f[0].state).toBe("dodge");
+    expect(b.f[0].vx).toBeLessThan(0);
+  });
+
+  it("un coup qui interrompt une attaque est un contre, plus fort", () => {
+    const m = fight("tetsu", "brann");
+    m.f[1].x = m.f[0].x + 1.2;
+    // Brann lance son coup fort (18 images de mise en route) ; Tetsu le coupe d'un coup rapide.
+    const ev = run(m, (k) => [k === 4 ? Btn.light : 0, k === 0 ? Btn.heavy : 0], 30);
+    const hit = ev.find((e) => e.type === "hit" && e.who === 0);
+    expect(hit).toMatchObject({ counter: true, damage: Math.round(FIGHTERS.tetsu.moves.light.damage * 1.2) });
+  });
+
+  it("jongle un adversaire projeté en l'air, deux fois au plus", () => {
+    const m = fight("tetsu", "brann");
+    const v = m.f[1];
+    v.x = m.f[0].x + 1;
+    Object.assign(v, { state: "knockdown", y: 1.5, vy: 2, stun: 50 });
+    let hits = 0;
+    for (let k = 0; k < 6; k++) {
+      Object.assign(v, { y: 1.5, vy: 2, state: "knockdown", invuln: 0 });
+      Object.assign(m.f[0], { state: "idle", move: null, t: 0 });
+      hits += run(m, (j) => [j === 0 ? Btn.light : 0, 0], 12).filter((e) => e.type === "hit").length;
+    }
+    expect(hits).toBe(2);
+  });
+
   it("chaque combattant a ses deux techniques", () => {
     for (const id of FIGHTER_IDS) {
       expect(FIGHTERS[id].moves.tech.name).toBeTruthy();

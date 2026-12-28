@@ -14,6 +14,14 @@ const BUFFER = 6;
 const KNOCKDOWN = 50;
 const WAKEUP_INVULN = 20;
 const FRICTION = 0.86;
+/** Images pendant lesquelles un coup qui a porté peut s'annuler dans le suivant. */
+const CANCEL_WINDOW = 12;
+/** Coups rapides enchaînés au plus avant de devoir passer à un coup plus fort. */
+const LIGHT_CHAIN = 3;
+/** Délai maximal entre deux appuis d'une même direction pour une esquive. */
+const DOUBLE_TAP = 12;
+/** Un adversaire projeté en l'air peut encore être touché ce nombre de fois. */
+const JUGGLES = 2;
 /** Vitesse initiale qui, freinée par FRICTION à chaque image, parcourt un mètre. */
 const SLIDE = (1 - FRICTION) * FPS;
 
@@ -48,6 +56,15 @@ export interface Fighter {
   prev: number;
   buffer: { btn: number; frames: number };
   airAttack: boolean;
+  /** Directions successives en notation du pavé numérique (6 : avant, 2 : bas), avec leur image de début. */
+  dirs: { d: number; at: number }[];
+  /** Dernier appui d'une direction horizontale (1 : avant, -1 : arrière), pour le double appui. */
+  tap: { rel: number; at: number };
+  /** L'attaque en cours a touché, en garde ou non : elle peut s'annuler dans la suivante. */
+  connected: boolean;
+  /** Rang de l'attaque dans l'enchaînement en cours (0 : premier coup). */
+  chain: number;
+  juggle: number;
 }
 
 export interface Projectile {
@@ -80,7 +97,7 @@ export type MatchEvent =
   | { type: "round"; round: number }
   | { type: "fight" }
   | { type: "attack"; who: 0 | 1; move: MoveId }
-  | { type: "hit"; who: 0 | 1; damage: number; blocked: boolean; x: number; y: number; heavy: boolean; combo: number }
+  | { type: "hit"; who: 0 | 1; damage: number; blocked: boolean; x: number; y: number; heavy: boolean; combo: number; counter: boolean }
   | { type: "projectile"; who: 0 | 1; move: MoveId }
   | { type: "clash"; x: number; y: number }
   | { type: "jump"; who: 0 | 1 }
@@ -113,6 +130,11 @@ function makeFighter(id: FighterId, side: 0 | 1): Fighter {
     prev: 0,
     buffer: { btn: 0, frames: 0 },
     airAttack: false,
+    dirs: [],
+    tap: { rel: 0, at: -99 },
+    connected: false,
+    chain: 0,
+    juggle: 0,
   };
 }
 
@@ -140,20 +162,54 @@ const setState = (f: Fighter, state: FighterState) => {
 const grounded = (f: Fighter) => f.y <= 0 && f.state !== "jump";
 const actionable = (f: Fighter) => f.state === "idle" || f.state === "walk" || f.state === "back";
 
-/** Bouton d'attaque mémorisé quelques images, pour qu'un appui un peu tôt ne soit pas perdu. */
-function bufferInput(f: Fighter, input: number) {
+/** Bouton d'attaque mémorisé quelques images, pour qu'un appui un peu tôt ne soit pas perdu ; l'arrêt sur image ne l'use pas. */
+function bufferInput(f: Fighter, input: number, frame: number, tick = true) {
   const pressed = input & ~f.prev & ATTACK_BTNS;
   if (pressed) f.buffer = { btn: f.buffer.frames > 0 ? f.buffer.btn | pressed : pressed, frames: BUFFER };
-  else if (f.buffer.frames > 0) f.buffer.frames--;
+  else if (tick && f.buffer.frames > 0) f.buffer.frames--;
+  const fwd = input & (f.facing === 1 ? Btn.right : Btn.left) ? 1 : 0;
+  const back = input & (f.facing === 1 ? Btn.left : Btn.right) ? 1 : 0;
+  const d = 5 + fwd - back + (input & Btn.down ? -3 : input & Btn.up ? 3 : 0);
+  if (f.dirs.at(-1)?.d !== d) {
+    f.dirs.push({ d, at: frame });
+    if (f.dirs.length > 12) f.dirs.shift();
+  }
 }
 
-function wantedMove(f: Fighter, input: number): MoveId | null {
+/** Positions, dans l'historique, des étapes d'une manipulation récente (de la plus ancienne à la plus récente), ou null. */
+function motion(f: Fighter, frame: number, steps: number[][], window: number): number[] | null {
+  const found: number[] = [];
+  let k = steps.length - 1;
+  for (let i = f.dirs.length - 1; i >= 0 && k >= 0; i--) {
+    if (f.dirs[i]!.at < frame - window) break;
+    if (steps[k]!.includes(f.dirs[i]!.d)) {
+      found.unshift(i);
+      k--;
+    }
+  }
+  return k < 0 ? found : null;
+}
+
+const QCF = [[1, 2], [3, 6]];
+/** Avant bref, bas, bas-avant : l'avant initial doit être un appui, pas une marche, pour ne pas voler le quart de cercle. */
+function dragon(f: Fighter, frame: number) {
+  const hit = motion(f, frame, [[6], [1, 2], [3, 6]], 14);
+  if (!hit) return false;
+  const next = f.dirs[hit[0]! + 1];
+  return !!next && next.at - f.dirs[hit[0]!]!.at <= 8;
+}
+
+function wantedMove(f: Fighter, input: number, frame: number): MoveId | null {
   if (f.buffer.frames <= 0) return null;
   const b = f.buffer.btn;
   if (b & Btn.light && b & Btn.heavy && f.meter >= METER_MAX) return "super";
   if (b & Btn.rise) return "rise";
   if (b & Btn.tech) return "tech";
   if (b & Btn.special) {
+    if (f.meter >= METER_MAX && motion(f, frame, [...QCF, ...QCF], 30)) return "super";
+    if (dragon(f, frame)) return "rise";
+    if (motion(f, frame, QCF, 14)) return "tech";
+    // Raccourcis sans manipulation : bas + spéciale, avant + spéciale.
     if (input & Btn.down) return "rise";
     return input & (f.facing === 1 ? Btn.right : Btn.left) ? "tech" : "special";
   }
@@ -165,9 +221,11 @@ function wantedMove(f: Fighter, input: number): MoveId | null {
 function startMove(m: Match, i: 0 | 1, id: MoveId, events: MatchEvent[]) {
   const f = m.f[i];
   if (id === "super") f.meter = 0;
+  f.chain = f.state === "attack" && f.connected ? f.chain + 1 : 0;
   f.buffer = { btn: 0, frames: 0 };
   f.move = id;
   f.hitsDone = 0;
+  f.connected = false;
   if (f.state === "jump") f.airAttack = true;
   else {
     f.vx = 0;
@@ -179,24 +237,44 @@ function startMove(m: Match, i: 0 | 1, id: MoveId, events: MatchEvent[]) {
   events.push({ type: "attack", who: i, move: id });
 }
 
-/** Les coups légers s'annulent dans un coup plus fort s'ils ont touché. */
-const canCancel = (f: Fighter, next: MoveId) => f.state === "attack" && f.move === "light" && f.hitsDone > 0 && next !== "light" && f.t >= f.def.moves.light.startup;
+const RANK: Record<MoveId, number> = { light: 0, heavy: 1, special: 2, tech: 2, rise: 2, super: 3 };
+
+/**
+ * Enchaînements, sur un coup qui a porté (même en garde) : coups rapides en chaîne, puis coup fort,
+ * puis spéciale ou technique, et la furie pour conclure n'importe quel coup.
+ */
+function canCancel(f: Fighter, next: MoveId) {
+  if (f.state !== "attack" || !f.move || !f.connected) return false;
+  const mv = f.def.moves[f.move];
+  if (f.t < mv.startup || f.t > mv.startup + mv.active + CANCEL_WINDOW) return false;
+  if (next === "super") return f.move !== "super";
+  if (f.move === "light") return next !== "light" || f.chain < LIGHT_CHAIN - 1;
+  return f.move === "heavy" && RANK[next] >= 2;
+}
+
+function dodge(f: Fighter, rel: number) {
+  setState(f, "dodge");
+  f.vx = rel * f.facing * 12;
+  f.invuln = 14;
+  f.tap = { rel: 0, at: -99 };
+}
 
 function control(m: Match, i: 0 | 1, input: number, events: MatchEvent[]) {
   const f = m.f[i];
-  bufferInput(f, input);
-  const want = wantedMove(f, input);
+  bufferInput(f, input, m.frame);
+  const want = wantedMove(f, input, m.frame);
   const fwd = f.facing === 1 ? Btn.right : Btn.left;
   const backBtn = f.facing === 1 ? Btn.left : Btn.right;
   if (want && (actionable(f) || canCancel(f, want))) return startMove(m, i, want, events);
   if (want && f.state === "jump" && !f.airAttack && (want === "light" || want === "heavy")) return startMove(m, i, want, events);
   if (!actionable(f)) return;
   const pressed = input & ~f.prev;
-  if (input & Btn.down && pressed & (fwd | backBtn)) {
-    setState(f, "dodge");
-    f.vx = (pressed & fwd ? f.facing : -f.facing) * 12;
-    f.invuln = 14;
-    return;
+  // Esquive : double appui d'une direction, ou bas + arrière (une seule combinaison, plus accessible).
+  if (input & Btn.down && pressed & backBtn) return dodge(f, -1);
+  if (!(input & Btn.down) && pressed & (fwd | backBtn)) {
+    const rel = pressed & fwd ? 1 : -1;
+    if (f.tap.rel === rel && m.frame - f.tap.at <= DOUBLE_TAP) return dodge(f, rel);
+    f.tap = { rel, at: m.frame };
   }
   if (input & Btn.up) {
     setState(f, "jump");
@@ -229,6 +307,7 @@ function applyHit(m: Match, att: 0 | 1, mv: Move, id: MoveId, x: number, y: numb
   const v = m.f[1 - att]!;
   const dir = Math.sign(v.x - x) || a.facing;
   const per = mv.damage / (mv.hits ?? 1);
+  if (a.move === id) a.connected = true;
   if (guarding(v, inputs[(1 - att) as 0 | 1])) {
     const chip = Math.round(per * 0.12);
     v.hp = Math.max(1, v.hp - chip);
@@ -238,17 +317,20 @@ function applyHit(m: Match, att: 0 | 1, mv: Move, id: MoveId, x: number, y: numb
     a.meter = Math.min(METER_MAX, a.meter + per * 0.6);
     v.meter = Math.min(METER_MAX, v.meter + per * 0.5);
     m.hitstop = 4;
-    events.push({ type: "hit", who: att, damage: chip, blocked: true, x, y, heavy: id !== "light", combo: 0 });
+    events.push({ type: "hit", who: att, damage: chip, blocked: true, x, y, heavy: id !== "light", combo: 0, counter: false });
     return;
   }
-  const scale = Math.max(0.4, 0.88 ** v.combo);
+  // Contre : touché pendant la mise en route de sa propre attaque.
+  const counter = v.state === "attack" && v.move !== null && v.t < v.def.moves[v.move].startup;
+  const scale = Math.max(0.4, 0.88 ** v.combo) * (counter ? 1.2 : 1);
   const damage = Math.max(1, Math.round(per * scale));
   v.hp = Math.max(0, v.hp - damage);
   v.combo++;
+  if (v.state === "knockdown") v.juggle++;
   a.meter = Math.min(METER_MAX, a.meter + per * 1.2);
   v.meter = Math.min(METER_MAX, v.meter + per * 0.8);
-  m.hitstop = id === "light" ? 5 : 8;
-  events.push({ type: "hit", who: att, damage, blocked: false, x, y, heavy: id !== "light", combo: v.combo });
+  m.hitstop = (id === "light" ? 5 : 8) + (counter ? 3 : 0);
+  events.push({ type: "hit", who: att, damage, blocked: false, x, y, heavy: id !== "light", combo: v.combo, counter });
   // Une armure encaisse les coups sans lâcher son attaque.
   const vm = v.move && v.state === "attack" ? v.def.moves[v.move] : null;
   if (vm?.armor && v.t < vm.startup + vm.active && v.hp > 0) return;
@@ -261,10 +343,13 @@ function applyHit(m: Match, att: 0 | 1, mv: Move, id: MoveId, x: number, y: numb
     v.vy = v.y > 0 || mv.knockdown ? 4 : 0;
   } else {
     setState(v, "hit");
-    v.stun = mv.hitstun;
+    v.stun = mv.hitstun + (counter ? 6 : 0);
     v.vx = dir * mv.push * SLIDE;
   }
 }
+
+/** À terre, on ne se fait plus toucher ; en l'air après un coup, quelques fois encore. */
+const hittable = (o: Fighter) => o.invuln <= 0 && o.state !== "ko" && (o.state !== "knockdown" || (o.y > 0.2 && o.juggle < JUGGLES));
 
 /** Zone de coup de l'attaque en cours, si elle est active à cette image. */
 function activeBox(f: Fighter): { mv: Move; from: number; to: number } | null {
@@ -295,7 +380,7 @@ function attackFrame(m: Match, i: 0 | 1, inputs: [number, number], events: Match
     return;
   }
   const box = activeBox(f);
-  if (!box || o.invuln > 0 || o.state === "ko" || o.state === "knockdown") return;
+  if (!box || !hittable(o)) return;
   // Plusieurs coups : un par tranche des images actives.
   if (Math.floor(k / step) < f.hitsDone || f.hitsDone >= hits) return;
   const top = f.y + 1.8;
@@ -368,6 +453,7 @@ function updateStates(m: Match) {
       f.invuln = WAKEUP_INVULN;
     }
     if (f.state === "idle" || f.state === "walk" || f.state === "back") f.combo = 0;
+    if (f.state !== "knockdown") f.juggle = 0;
   }
 }
 
@@ -394,7 +480,7 @@ function moveProjectiles(m: Match, inputs: [number, number], events: MatchEvent[
     const o = m.f[1 - p.owner]!;
     const mv = m.f[p.owner].def.moves[p.move];
     if (Math.abs(p.x) > STAGE_HALF + 2) p.life = 0;
-    else if (o.invuln <= 0 && o.state !== "ko" && o.state !== "knockdown" && Math.abs(o.x - p.x) < BODY + mv.projectile!.size / 2 && p.y > o.y + 0.2 && p.y < o.y + 1.8) {
+    else if (hittable(o) && Math.abs(o.x - p.x) < BODY + mv.projectile!.size / 2 && p.y > o.y + 0.2 && p.y < o.y + 1.8) {
       p.life = 0;
       applyHit(m, p.owner, mv, p.move, p.x, p.y, inputs, events, mv.hits ?? 1);
     }
@@ -424,7 +510,7 @@ export function stepMatch(m: Match, inputs: [number, number]): MatchEvent[] {
   if (m.hitstop > 0) {
     m.hitstop--;
     m.f.forEach((f, i) => {
-      bufferInput(f, inputs[i as 0 | 1]);
+      bufferInput(f, inputs[i as 0 | 1], m.frame, false);
       f.prev = inputs[i as 0 | 1];
     });
     return events;

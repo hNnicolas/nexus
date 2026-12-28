@@ -129,7 +129,20 @@ function retarget(clips: THREE.AnimationClip[], from: THREE.Vector3, to: THREE.V
   });
 }
 
-type View = { root: THREE.Group; mixer: THREE.AnimationMixer; actions: Record<string, THREE.AnimationAction>; current: string; key: string; flip: boolean };
+type View = {
+  root: THREE.Group;
+  mixer: THREE.AnimationMixer;
+  actions: Record<string, THREE.AnimationAction>;
+  /** Seconde instance d'un clip, pour fondre un coup dans le même geste rejoué. */
+  twins: Record<string, THREE.AnimationAction>;
+  playing: THREE.AnimationAction | null;
+  current: string;
+  key: string;
+  /** Position à l'image de simulation précédente, pour interpoler l'affichage entre deux images. */
+  px: number;
+  py: number;
+  yaw: number;
+};
 
 export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle | null {
   if (!hasWebGL2()) {
@@ -543,7 +556,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
     return g;
   };
 
-  const makeView = (body: GLTF, hair: GLTF, moves: GLTF, id: FighterId): View => {
+  const makeView = (body: GLTF, hair: GLTF, moves: GLTF, id: FighterId, side: 0 | 1): View => {
     const def = FIGHTERS[id];
     const look = def.look;
     let root: THREE.Object3D;
@@ -573,14 +586,15 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
     const actions: Record<string, THREE.AnimationAction> = {};
     for (const c of clips) actions[c.name] = mixer.clipAction(c);
     actions[def.idle]?.play();
-    return { root: holder, mixer, actions, current: def.idle, key: "", flip: false };
+    const f = match.f[side];
+    return { root: holder, mixer, actions, twins: {}, playing: actions[def.idle] ?? null, current: def.idle, key: "", px: f.x, py: f.y, yaw: f.facing * (Math.PI / 2) };
   };
 
   Promise.all(loads)
     .then(([g1, g2, hair, moves, lantern, stone, tree, ...backdrops]) => {
       if (disposed) return;
-      views[0] = makeView(g1!, hair!, moves!, opts.p1);
-      views[1] = makeView(g2!, hair!, moves!, opts.p2);
+      views[0] = makeView(g1!, hair!, moves!, opts.p1, 0);
+      views[1] = makeView(g2!, hair!, moves!, opts.p2, 1);
       const [l, st, tr] = [lantern, stone, tree];
       if (l && stage.hanging) for (const x of [-12, -8, -4, 0, 4, 8, 12]) {
         const o = fit(l.scene, 0.7);
@@ -683,7 +697,11 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
         else audio.hit(e.heavy);
         spark(e.x, e.y, e.blocked ? "#8fd3ff" : e.heavy ? "#ffb347" : "#fff1c2", e.blocked ? 10 : e.heavy ? 26 : 16);
         burst(e.x, e.y, e.heavy ? "#ffb347" : "#fff1c2", e.heavy, e.blocked);
-        if (!e.blocked && !opts.reducedMotion) shake = e.heavy ? 0.16 : 0.07;
+        if (!e.blocked && !opts.reducedMotion) shake = e.counter ? 0.22 : e.heavy ? 0.16 : 0.07;
+        if (e.counter) {
+          burst(e.x, e.y, "#ff5a4f", true);
+          announce = `Contre de ${match.f[e.who].def.name}`;
+        }
         if (!e.blocked && e.combo >= 2) {
           combo = { who: e.who, hits: e.combo };
           comboUntil = clock + 1.2;
@@ -705,9 +723,9 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
     const def = f.def;
     if (f.move) {
       const mv = def.moves[f.move];
-      const clip = v.actions[mv.clip]?.getClip();
-      const speed = clip ? clip.duration / ((mv.startup + mv.active + mv.recovery) / FPS) : 1;
-      return { name: mv.clip, once: true, speed: Math.min(3, Math.max(0.5, speed)), restart: `${f.move}` };
+      // Chaîne de coups rapides : un geste sur deux emprunte celui du coup fort (direct, puis cross…).
+      const name = f.move === "light" && f.chain % 2 === 1 && v.actions[def.moves.heavy.clip] ? def.moves.heavy.clip : mv.clip;
+      return { name, once: true, restart: `${f.move}${f.chain}` };
     }
     switch (f.state) {
       case "walk":
@@ -737,27 +755,40 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
     const v = views[i];
     if (!v) return;
     const f = match.f[i];
-    v.root.position.set(f.x, f.y, 0);
-    v.root.rotation.y = f.facing === 1 ? Math.PI / 2 : -Math.PI / 2;
+    // Entre deux images de simulation (60 par seconde), la position est interpolée : fluide sur un écran à 120 Hz.
+    const alpha = frozen ? 1 : Math.min(1, acc * FPS);
+    v.root.position.set(v.px + (f.x - v.px) * alpha, v.py + (f.y - v.py) * alpha, 0);
+    // Demi-tour en quelques centièmes de seconde plutôt qu'instantané.
+    const yaw = f.facing * (Math.PI / 2);
+    v.yaw += (yaw - v.yaw) * (opts.reducedMotion ? 1 : 1 - Math.exp(-dt * 30));
+    v.root.rotation.y = v.yaw;
     // Clignote pendant l'invulnérabilité au réveil.
     v.root.visible = !(f.invuln > 0 && !f.move && f.state === "idle" && Math.floor(clock * 20) % 2 === 0);
     const want = clipFor(f, v);
-    const action = v.actions[want.name] ?? v.actions[f.def.idle];
-    if (!action) return;
-    const key = `${want.name}:${want.restart ?? ""}:${f.state === "attack" || f.move ? f.t < 2 : ""}`;
-    if (want.name !== v.current || (want.restart && key !== v.key && (f.t < 2 || f.state === "hit"))) {
-      const prev = v.actions[v.current];
+    const name = v.actions[want.name] ? want.name : f.def.idle;
+    const base = v.actions[name];
+    if (!base) return;
+    let action = v.playing ?? base;
+    const key = `${name}:${want.restart ?? ""}:${f.state === "attack" || f.move ? f.t < 2 : ""}`;
+    const restart = !!want.restart && key !== v.key && (f.t < 2 || f.state === "hit");
+    if (name !== v.current || restart) {
+      const prev = v.playing;
+      action = base;
+      // Le même geste rejoué (coup rapide enchaîné, coups encaissés) passe par une seconde instance pour se fondre dans le premier.
+      if (prev === base) action = v.twins[name] ??= v.mixer.clipAction(base.getClip().clone());
       action.reset();
       action.setLoop(want.once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity);
       action.clampWhenFinished = !!want.once;
       action.timeScale = want.speed ?? 1;
       action.play();
-      if (prev && prev !== action) prev.crossFadeTo(action, f.move ? 0.1 : 0.18, false);
-      v.current = want.name;
+      const fade = f.move ? (f.chain > 0 ? 0.06 : 0.09) : f.state === "hit" ? 0.06 : 0.18;
+      if (prev && prev !== action) prev.crossFadeTo(action, fade, false);
+      v.current = name;
+      v.playing = action;
     }
     v.key = key;
     // Attaques : la pose suit les images du sim (interpolées entre deux pas), l'impact du clip tombe sur la première image active.
-    if (f.move && action === v.actions[want.name]) {
+    if (f.move) {
       const mv = f.def.moves[f.move];
       const d = action.getClip().duration;
       const t = f.t + (frozen ? 0 : Math.min(1, acc * FPS));
@@ -804,6 +835,9 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
   ro.observe(container);
   resize();
 
+  const snap = () => {
+    for (const [i, v] of views.entries()) if (v) [v.px, v.py] = [match.f[i]!.x, match.f[i]!.y];
+  };
   let raf = 0;
   let last = performance.now();
   let acc = 0;
@@ -833,6 +867,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
         acc = Math.max(0, acc - 1 / FPS);
         steps++;
         const hp = match.f[0].hp + match.f[1].hp;
+        snap();
         handleEvents(stepMatch(match, inputs));
         if (lockstep.frame % HASH_EVERY === 0) lockstep.link.hash(lockstep.frame, stateHash(match));
         if (match.f[0].hp + match.f[1].hp !== hp) emit(true);
@@ -845,6 +880,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
         const p2 = opts.mode === "cpu" ? cpuInput(match, 1, cpu) : fromKeys(KEYS_P2) | fromPad(navigator.getGamepads?.()[1]);
         const hp = match.f[0].hp + match.f[1].hp;
         tapped.clear();
+        snap();
         handleEvents(stepMatch(match, [p1, p2]));
         if (match.f[0].hp + match.f[1].hp !== hp) emit(true);
       }
@@ -860,9 +896,9 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
       const owner = match.f[p.owner];
       const mv = owner.def.moves[p.move].projectile!;
       if (!shot) shots.set(p, (shot = makeShot(mv.kind, mv.size, mv.color ?? owner.def.color, Math.sign(p.vx))));
-      shot.x = p.x;
+      shot.x = p.x - (frozen ? 0 : (p.vx / FPS) * (1 - Math.min(1, acc * FPS)));
       shot.y = p.y;
-      shot.group.position.set(p.x, p.y, 0);
+      shot.group.position.set(shot.x, p.y, 0);
       const pulse = 1 + Math.sin(clock * 28 + p.x * 3) * 0.1;
       shot.glow.material.rotation += dt * (shot.kind === "wave" ? -8 : 2);
       shot.glow.scale.set(shot.glowSize.x * pulse, shot.glowSize.y * pulse, 1);

@@ -55,9 +55,12 @@ export function cpuInput(m: Match, me: 0 | 1, c: Cpu): number {
 
   if (threat && rand(c) < lv.block) return (c.hold = back);
   if (o.state === "jump" && dist < 2.2 && rand(c) < lv.anti) return press(rand(c) < 0.6 ? Btn.down | Btn.special : Btn.heavy);
-  if ((o.state === "hit" || o.state === "block") && f.state === "attack" && rand(c) < lv.combo) {
+  // Enchaînement : coup suivant dès que le précédent a porté (rapide, fort, puis technique ou furie).
+  if (f.state === "attack" && f.connected && rand(c) < lv.combo) {
     c.wait = 2;
-    return press(rand(c) < 0.5 ? Btn.special : Btn.heavy);
+    if (f.meter >= METER_MAX && f.move !== "super" && rand(c) < 0.5) return press(Btn.light | Btn.heavy);
+    if (f.move === "light") return press(f.chain < 1 && rand(c) < 0.6 ? Btn.light : Btn.heavy);
+    if (f.move === "heavy") return press(rand(c) < 0.5 ? fwd | Btn.special : Btn.special);
   }
   if (f.meter >= METER_MAX && dist < (moves.super.projectile ? 8 : 1.8) && rand(c) < lv.attack) return press(Btn.light | Btn.heavy);
   if (dist < lightReach + 0.2) {
