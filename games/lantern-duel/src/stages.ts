@@ -25,8 +25,10 @@ export interface StageDef {
   /** Texture Poly Haven de l'estrade et du sol alentour. */
   floor: string;
   ground: string;
-  /** Mur de shōji éclairé derrière l'arène (intérieur) ; sinon le sol file jusqu'au décor. */
+  /** Arène fermée par un mur de fond ; sinon le sol file jusqu'au décor. */
   wall: boolean;
+  /** Salle de dojo assemblée à partir du kit Machiya (sol, murs, plafond) à la place du sol généré. */
+  hall?: boolean;
   light: { sky: string; ground: string; moon: string; warm: string; warmIntensity: number };
   backdrops: Backdrop[];
   /** Arbres en fond : x, z, hauteur. */
@@ -36,8 +38,6 @@ export interface StageDef {
   /** Lanternes de pierre supplémentaires en fond : x, z. */
   stones: [number, number][];
   props: Prop[];
-  /** Tatamis posés sur l'aire de combat. */
-  tatami?: boolean;
   /** Murets de pierre en fond : x, z, longueur. */
   walls?: [number, number, number][];
 }
@@ -45,22 +45,22 @@ export interface StageDef {
 export const STAGES: Record<StageId, StageDef> = {
   dojo: {
     name: "Dojo des lanternes",
-    blurb: "Plancher sombre et shōji éclairés, sous la lune.",
+    blurb: "Grande salle de tatamis, plafond à caissons et tokonoma.",
     sky: "#1b1534",
     floor: "dark_wooden_planks",
     ground: "flower_scattered_gravel",
     wall: true,
-    light: { sky: "#8ea0ff", ground: "#3a2430", moon: "#c9d4ff", warm: "#ffb46b", warmIntensity: 18 },
+    hall: true,
+    light: { sky: "#ffd6a0", ground: "#3a2418", moon: "#ffe0b8", warm: "#ffb46b", warmIntensity: 22 },
     backdrops: [],
-    trees: [[-13, -5, 7], [13.5, -6, 8], [-20, -5, 6.5], [21, -5, 7]],
-    hanging: true,
+    trees: [],
+    hanging: false,
     stones: [],
-    tatami: true,
     props: [
-      { model: "duel_taiko", height: 1.3, x: -5, z: -2.6, rot: 0.5 },
-      { model: "duel_sword_rack", height: 1.1, x: 5.5, z: -2.9 },
-      { model: "duel_screen", height: 1.8, x: -10, z: -2.8 },
-      { model: "duel_screen", height: 1.8, x: 10.5, z: -2.8 },
+      { model: "duel_taiko", height: 1.3, x: -6, z: -3.8, rot: 0.5 },
+      { model: "duel_sword_rack", height: 1.1, x: 6.5, z: -4.4 },
+      { model: "duel_screen", height: 1.8, x: -9.5, z: -4.2 },
+      { model: "duel_screen", height: 1.8, x: 9.5, z: -4.2 },
     ],
   },
   shrine: {

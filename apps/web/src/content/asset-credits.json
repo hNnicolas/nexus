@@ -1366,6 +1366,17 @@
     "use": "Lanterne de Lumi"
   },
   {
+    "name": "Japanese Machiya Set Kit",
+    "authors": [
+      "xervolt"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/japanese-machiya-set-kit-d0bb3d915bf9448a9ef46bcb6a6fa6db",
+    "source": "Sketchfab",
+    "game": "lantern-duel",
+    "use": "Cloisons et piliers du Dojo des lanternes"
+  },
+  {
     "name": "Japanese Taiko Drum",
     "authors": [
       "meicat"
@@ -1463,28 +1474,6 @@
     "source": "Poly Haven",
     "game": "lantern-duel",
     "use": "Seaux d'eau du sanctuaire"
-  },
-  {
-    "name": "Tatami Mat",
-    "authors": [
-      "Charlotte Baglioni"
-    ],
-    "license": "CC0 1.0",
-    "url": "https://polyhaven.com/a/tatami_mat",
-    "source": "Poly Haven",
-    "game": "lantern-duel",
-    "use": "Tatamis autour de l'aire de combat du dojo"
-  },
-  {
-    "name": "Japanese Wooden Wall",
-    "authors": [
-      "Charlotte Baglioni"
-    ],
-    "license": "CC0 1.0",
-    "url": "https://polyhaven.com/a/japanese_wooden_wall",
-    "source": "Poly Haven",
-    "game": "lantern-duel",
-    "use": "Lambris de bois sous les shōji du dojo"
   },
   {
     "name": "Japanese Stone Wall",
