@@ -4,6 +4,7 @@ import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
 import { cpuInput, createCpu, dummyInput, type Difficulty, type Dummy } from "./ai";
 import { buildAvatar } from "./avatar";
+import { buildHall } from "./hall";
 import { attachProps, makeThrown, settleProps, type Hanging, type PropModel } from "./props";
 import { applyGaze, createGaze, mixamoName, retargetToMixamo, type Gaze } from "./rig";
 import { FIGHTERS, type FighterId } from "./fighters";
@@ -235,15 +236,11 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
     return keep(new THREE.MeshStandardMaterial({ map: load("diff", true), normalMap: load("nor"), roughnessMap: load("rough") }));
   };
   // Le décor déborde largement de l'arène : la caméra ne voit jamais le vide, même contre un mur.
-  const floor = new THREE.Mesh(keep(new THREE.BoxGeometry(DECOR_HALF * 2, 0.4, 7)), pbr(stage.floor, DECOR_HALF * 2, 7, stage.floor === stage.ground ? 2.5 : 3));
-  floor.position.y = -0.2;
-  floor.receiveShadow = true;
-  scene.add(floor);
-  if (stage.tatami) {
-    const mat = new THREE.Mesh(keep(new THREE.BoxGeometry(STAGE_HALF * 2 + 2, 0.02, 4)), pbr("tatami_mat", STAGE_HALF * 2 + 2, 4, 2));
-    mat.position.y = 0.01;
-    mat.receiveShadow = true;
-    scene.add(mat);
+  if (!stage.hall) {
+    const floor = new THREE.Mesh(keep(new THREE.BoxGeometry(DECOR_HALF * 2, 0.4, 7)), pbr(stage.floor, DECOR_HALF * 2, 7, stage.floor === stage.ground ? 2.5 : 3));
+    floor.position.y = -0.2;
+    floor.receiveShadow = true;
+    scene.add(floor);
   }
   // Murets de pierre en fond : peu visibles, la couleur suffit.
   for (const [x, z, len] of stage.walls ?? []) {
@@ -255,7 +252,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
   const stepMat = keep(new THREE.MeshStandardMaterial({ color: "#3b2a2a", roughness: 0.9 }));
   const step = new THREE.Mesh(keep(new THREE.BoxGeometry(DECOR_HALF * 2, 0.3, 1.2)), stepMat);
   step.position.set(0, -0.35, 4);
-  scene.add(step);
+  if (!stage.hall) scene.add(step);
   const groundMat = pbr(stage.ground, DECOR_HALF * 2, 40, 4);
   groundMat.color.set("#8a8090");
   const gravel = new THREE.Mesh(keep(new THREE.PlaneGeometry(DECOR_HALF * 2, 40).rotateX(-Math.PI / 2)), groundMat);
@@ -277,41 +274,6 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
     scene.add(edge);
   }
 
-  if (stage.wall) {
-    const shoji = document.createElement("canvas");
-    shoji.width = 512;
-    shoji.height = 256;
-    const sg = shoji.getContext("2d")!;
-    sg.fillStyle = "#fff1d6";
-    sg.fillRect(0, 0, 512, 256);
-    sg.strokeStyle = "#5b3a2a";
-    sg.lineWidth = 6;
-    for (let x = 0; x <= 512; x += 64) sg.strokeRect(x, 0, 64, 256);
-    sg.lineWidth = 2;
-    for (let x = 0; x < 512; x += 32) sg.strokeRect(x, 0, 32, 256);
-    for (let y = 0; y < 256; y += 42) sg.strokeRect(0, y, 512, 42);
-    const shojiTex = keep(new THREE.CanvasTexture(shoji));
-    shojiTex.colorSpace = THREE.SRGBColorSpace;
-    shojiTex.wrapS = THREE.RepeatWrapping;
-    shojiTex.repeat.set(DECOR_HALF / 11, 1);
-    const wall = new THREE.Mesh(keep(new THREE.PlaneGeometry(DECOR_HALF * 2, 4.4)), keep(new THREE.MeshStandardMaterial({ map: shojiTex, emissive: new THREE.Color("#ffb46b"), emissiveMap: shojiTex, emissiveIntensity: 0.55 })));
-    wall.position.set(0, 2.2, -3.4);
-    scene.add(wall);
-    const panel = new THREE.Mesh(keep(new THREE.BoxGeometry(DECOR_HALF * 2, 0.9, 0.06)), pbr("japanese_wooden_wall", DECOR_HALF * 2, 0.9, 1.5, true));
-    panel.position.set(0, 0.45, -3.35);
-    scene.add(panel);
-    const beamMat = keep(new THREE.MeshStandardMaterial({ color: "#4a2c22", roughness: 0.8 }));
-    for (let x = -DECOR_HALF + 0.5; x <= DECOR_HALF; x += 5.5) {
-      const post = new THREE.Mesh(keep(new THREE.BoxGeometry(0.35, 5, 0.35)), beamMat);
-      post.position.set(x, 2.3, -3.2);
-      post.castShadow = true;
-      scene.add(post);
-    }
-    const lintel = new THREE.Mesh(keep(new THREE.BoxGeometry(DECOR_HALF * 2, 0.4, 0.5)), beamMat);
-    lintel.position.set(0, 4.6, -3.2);
-    scene.add(lintel);
-  }
-
   const starsGeo = keep(new THREE.BufferGeometry());
   const starPos = new Float32Array(600 * 3);
   for (let i = 0; i < 600; i++) starPos.set([(Math.random() - 0.5) * 80, 6 + Math.random() * 20, -20 - Math.random() * 10], i * 3);
@@ -319,7 +281,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
   scene.add(new THREE.Points(starsGeo, keep(new THREE.PointsMaterial({ color: "#ffffff", size: 0.08, fog: false }))));
 
   // Pétales qui tombent devant le mur.
-  const petalCount = opts.reducedMotion ? 0 : 160;
+  const petalCount = opts.reducedMotion || stage.hall ? 0 : 160;
   const petalGeo = keep(new THREE.BufferGeometry());
   const petalPos = new Float32Array(petalCount * 3);
   for (let i = 0; i < petalCount; i++) petalPos.set([(Math.random() - 0.5) * 36, Math.random() * 7, -2.5 + Math.random() * 5], i * 3);
@@ -579,6 +541,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
     ...stage.backdrops.map((b) => `${opts.assetBase}/environment/${b.model}.glb`),
     ...stage.props.map((p) => `${opts.assetBase}/props/${p.model}.glb`),
     ...propModels.map(propUrl),
+    ...(stage.hall ? [`${opts.assetBase}/environment/duel_machiya_kit.glb`] : []),
   ];
   const unique = [...new Set(urls)];
   let done = 0;
@@ -649,6 +612,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
     .then(([g1, g2, hair, moves, lantern, stone, tree, ...backdrops]) => {
       if (disposed) return;
       propModels.forEach((m, i) => propScenes.set(m, backdrops[stage.backdrops.length + stage.props.length + i]!.scene));
+      if (stage.hall) scene.add(buildHall(backdrops.at(-1)!.scene));
       views[0] = makeView(g1!, hair!, moves!, opts.p1, 0);
       views[1] = makeView(g2!, hair!, moves!, opts.p2, 1);
       const [l, st, tr] = [lantern, stone, tree];
@@ -657,7 +621,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
         o.position.set(x, 3.2, -2.4);
         scene.add(o);
       }
-      if (st) for (const [x, z] of [[-STAGE_HALF - 1.4, -1.6], [STAGE_HALF + 1.4, -1.6], ...stage.stones]) {
+      if (st) for (const [x, z] of [...(stage.hall ? [] : [[-STAGE_HALF - 1.4, -1.6], [STAGE_HALF + 1.4, -1.6]]), ...stage.stones]) {
         const o = fit(st.scene, 1.6);
         o.position.set(x!, 0, z!);
         scene.add(o);

@@ -125,6 +125,7 @@
     {"id": "duel_kunai", "source": "sketchfab", "uid": "456b380cd3ed4da38e9befbd59f3148f", "kind": "model", "game": "lantern-duel", "category": "props", "use": "Kunaï d'Ayame", "triangles": 1500, "textureSize": 256, "maxKb": 150},
     {"id": "duel_shuriken", "source": "sketchfab", "uid": "89a5d6a38b2449a98dbcfc320209c532", "kind": "model", "game": "lantern-duel", "category": "props", "use": "Shuriken de Sora", "triangles": 400, "textureSize": 256, "maxKb": 150},
     {"id": "duel_chochin", "source": "sketchfab", "uid": "20bcc5d20f2847f88aef3a267275d16c", "kind": "model", "game": "lantern-duel", "category": "props", "use": "Lanterne de Lumi", "triangles": 1500, "textureSize": 256, "maxKb": 150},
+    {"id": "duel_machiya_kit", "source": "sketchfab", "uid": "d0bb3d915bf9448a9ef46bcb6a6fa6db", "kind": "model", "game": "lantern-duel", "category": "environment", "use": "Cloisons et piliers du Dojo des lanternes", "textureSize": 1024, "maxKb": 900},
     {"id": "duel_taiko", "source": "sketchfab", "uid": "0b49e90d12784ca68f893b9990dfbf6a", "kind": "model", "game": "lantern-duel", "category": "props", "use": "Tambour taiko du dojo", "textureSize": 512, "maxKb": 250},
     {"id": "duel_sword_rack", "source": "sketchfab", "uid": "eaa3021844324effaf6924c94cd9c215", "kind": "model", "game": "lantern-duel", "category": "props", "use": "Râtelier d'armes du dojo", "textureSize": 512, "maxKb": 250},
     {"id": "duel_screen", "source": "sketchfab", "uid": "d3dec406af444af7b5025134005a9696", "kind": "model", "game": "lantern-duel", "category": "props", "use": "Paravent peint du dojo et du grand cerisier", "textureSize": 512, "maxKb": 250},
@@ -134,8 +135,6 @@
     {"id": "duel_fence", "source": "sketchfab", "uid": "67067ff587424f4b825c7e56c8f02c26", "kind": "model", "game": "lantern-duel", "category": "props", "use": "Palissade du temple et du sanctuaire", "textureSize": 512, "maxKb": 400},
     {"id": "duel_parasol", "source": "sketchfab", "uid": "7bdbfbab23f24e048b2ddd8e9d33438b", "kind": "model", "game": "lantern-duel", "category": "props", "use": "Ombrelles du grand cerisier", "textureSize": 512, "maxKb": 250},
     {"id": "wooden_bucket_01", "source": "polyhaven", "kind": "model", "game": "lantern-duel", "category": "props", "resolution": "1k", "use": "Seaux d'eau du sanctuaire"},
-    {"id": "tatami_mat", "source": "polyhaven", "kind": "texture", "game": "lantern-duel", "category": "textures", "resolution": "1k", "use": "Tatamis autour de l'aire de combat du dojo"},
-    {"id": "japanese_wooden_wall", "source": "polyhaven", "kind": "texture", "game": "lantern-duel", "category": "textures", "resolution": "1k", "use": "Lambris de bois sous les shōji du dojo"},
     {"id": "japanese_stone_wall", "source": "polyhaven", "kind": "texture", "game": "lantern-duel", "category": "textures", "resolution": "1k", "use": "Murets de pierre du sanctuaire et du temple"}
   ]
 }
