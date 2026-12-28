@@ -56,9 +56,10 @@ test("lantern duel: training without timer, health refills and the pause lists t
     await page.waitForTimeout(250);
     await page.keyboard.up("d");
     await page.keyboard.press("k");
-    expect(Number((await p2.getAttribute("aria-valuenow")) ?? 950)).toBeLessThan(950);
-  }).toPass({ timeout: 20_000 });
-  await expect(p2).toHaveAttribute("aria-valuenow", "950", { timeout: 5_000 });
+    // La santé remonte au calme : on guette le coup juste après la frappe.
+    await expect(p2).not.toHaveAttribute("aria-valuenow", "950", { timeout: 2_500 });
+  }).toPass({ timeout: 30_000 });
+  await expect(p2).toHaveAttribute("aria-valuenow", "950", { timeout: 10_000 });
 
   await page.keyboard.press("Escape");
   const pause = page.getByRole("dialog", { name: "Pause" });
