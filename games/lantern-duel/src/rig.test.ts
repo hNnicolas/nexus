@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { mixamoName, retargetToMixamo } from "./rig";
+import { applyGaze, createGaze, mixamoName, retargetToMixamo } from "./rig";
 
 function node<T extends THREE.Object3D>(o: T, name: string, parent: THREE.Object3D | null, pos: [number, number, number]) {
   o.name = name;
@@ -82,6 +82,7 @@ describe("mixamoName", () => {
   it("reconnaît les os Mixamo, Biped, VRoid et Rigify, préfixes et suffixes d'export compris", () => {
     expect(mixamoName("mixamorigLeftForeArm_10")).toBe("LeftForeArm");
     expect(mixamoName("mixamorig:Hips_01")).toBe("Hips");
+    expect(mixamoName("mixamorig1Hips_147")).toBe("Hips");
     expect(mixamoName("Bip001_L_Forearm_08")).toBe("LeftForeArm");
     expect(mixamoName("Bip001 Pelvis_02")).toBe("Hips");
     expect(mixamoName("Bip001_R_Toe0_65")).toBe("RightToeBase");
@@ -114,5 +115,24 @@ describe("retargetToMixamo, modèle tourné vers l'arrière", () => {
     // Le personnage se tourne comme le mannequin : sa hanche gauche passe du côté +x.
     const hip = dir(tgt.getObjectByName("mixamorigHips_01")!, tgt.getObjectByName("mixamorigLeftUpLeg_10")!);
     expect(hip.x).toBeCloseTo(1, 3);
+  });
+});
+
+describe("gaze", () => {
+  it("relève une tête penchée vers la cible, dans la limite de l'angle permis", () => {
+    const root = new THREE.Group();
+    const hips = node(new THREE.Bone(), "mixamorigHips_01", root, [0, 1, 0]);
+    node(new THREE.Bone(), "mixamorigLeftUpLeg_02", hips, [0.1, 0, 0]);
+    node(new THREE.Bone(), "mixamorigRightUpLeg_03", hips, [-0.1, 0, 0]);
+    const neck = node(new THREE.Bone(), "mixamorigNeck_04", hips, [0, 0.5, 0]);
+    const head = node(new THREE.Bone(), "mixamorigHead_05", neck, [0, 0.1, 0]);
+    const gaze = createGaze(root);
+    expect(gaze.map((g) => g.share)).toEqual([0.4, 1]);
+    // La tête s'incline de 40° vers l'avant (+z) ; la cible est droit devant, à hauteur des yeux.
+    head.rotation.x = THREE.MathUtils.degToRad(40);
+    const target = head.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0, 3));
+    applyGaze(gaze, target, 1);
+    const fwd = gaze[1]!.fwd.clone().applyQuaternion(head.getWorldQuaternion(new THREE.Quaternion()));
+    expect(fwd.angleTo(target.clone().sub(head.getWorldPosition(new THREE.Vector3())))).toBeLessThan(0.05);
   });
 });

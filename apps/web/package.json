@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test:e2e": "playwright test",
-    "capture:cover": "node scripts/capture-cover.mjs"
+    "capture:cover": "node scripts/capture-cover.mjs",
+    "portraits:duel": "node scripts/duel-portraits.mjs"
   },
   "dependencies": {
     "@nexus/api": "workspace:*",

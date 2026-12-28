@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { CARD, FighterCard, FighterSummary } from "./fighter-card";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from "react";
 import { Btn, FIGHTERS, FIGHTER_IDS, METER_MAX, ROUNDS_TO_WIN, STAGES, STAGE_IDS, type Difficulty, type DuelHandle, type DuelLink, type DuelMode, type DuelState, type FighterId, type MoveId, type StageId } from "@nexus/lantern-duel";
 
@@ -16,46 +17,30 @@ const DIFFICULTIES: { id: Difficulty; label: string }[] = [
   { id: "normal", label: "Normal" },
   { id: "hard", label: "Difficile" },
 ];
-const STATS: { key: keyof (typeof FIGHTERS)[FighterId]["stats"]; label: string }[] = [
-  { key: "power", label: "Puissance" },
-  { key: "speed", label: "Vitesse" },
-  { key: "range", label: "Portée" },
-];
 
 function FighterPicker({ name, legend, value, onChange, random }: { name: string; legend: string; value: string; onChange(v: string): void; random?: boolean }) {
   return (
     <fieldset>
       <legend className="font-semibold">{legend}</legend>
-      <div className="mt-2 grid grid-cols-2 gap-2 lg:grid-cols-3">
-        {FIGHTER_IDS.map((id) => {
-          const f = FIGHTERS[id];
-          // Petit écran : le détail des autres combattants reste lu par les lecteurs d'écran mais n'occupe pas la page.
-          const more = value === id ? "" : "max-sm:sr-only";
-          return (
-            <label key={id} className={`${value === id ? "max-sm:col-span-2" : ""} cursor-pointer rounded-2xl border-2 border-ivory/15 bg-ivory/5 p-3 has-checked:border-[#ffb46b] has-checked:bg-[#ffb46b]/10 has-focus-visible:outline-2 has-focus-visible:outline-ivory`}>
-              <input type="radio" name={name} value={id} checked={value === id} onChange={() => onChange(id)} className="sr-only" />
-              <span className="flex items-center gap-2 font-semibold">
-                <span aria-hidden="true" className="size-3 rounded-full" style={{ background: f.color }} />
-                {f.name}
-                {value === id && <span className="ml-auto text-xs text-[#ffb46b]">✓ choisi</span>}
-              </span>
-              <span className="block text-xs text-silver">{f.title}</span>
-              <span className={`mt-1 block text-sm ${more}`}>{f.description}</span>
-              <span className={`mt-2 block text-xs text-silver ${more}`}>{STATS.map((s) => `${s.label} ${f.stats[s.key]}/5`).join(" · ")}</span>
-              <span className={`mt-1 block text-xs ${more}`}>
-                <span className="text-silver">Techniques :</span> {f.moves.tech.name} · {f.moves.rise.name}
-              </span>
-            </label>
-          );
-        })}
+      <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6">
+        {FIGHTER_IDS.map((id) => (
+          <FighterCard key={id} id={id} name={name} checked={value === id} onSelect={() => onChange(id)} />
+        ))}
         {random && (
-          <label className="col-span-2 cursor-pointer rounded-2xl border-2 border-ivory/15 bg-ivory/5 p-3 sm:col-span-1 has-checked:border-[#ffb46b] has-checked:bg-[#ffb46b]/10 has-focus-visible:outline-2 has-focus-visible:outline-ivory">
-            <input type="radio" name={name} value="random" checked={value === "random"} onChange={() => onChange("random")} className="sr-only" />
-            <span className="font-semibold">Au hasard {value === "random" && <span className="text-xs text-[#ffb46b]">✓ choisi</span>}</span>
-            <span className="mt-1 block text-sm">Un adversaire tiré au sort à chaque combat.</span>
+          <label className={CARD}>
+            <input type="radio" name={name} value="random" checked={value === "random"} onChange={() => onChange("random")} aria-label="Au hasard" aria-describedby={`${name}-random`} className="sr-only" />
+            <span aria-hidden="true" className="grid aspect-3/4 w-full place-items-center text-5xl text-silver">?</span>
+            <span className="flex items-center gap-1.5 px-2 pb-2 text-sm font-semibold">
+              Au hasard
+              {value === "random" && <span aria-hidden="true" className="ml-auto text-[#ffb46b]">✓</span>}
+            </span>
+            <span id={`${name}-random`} className="sr-only">
+              Un adversaire tiré au sort à chaque combat.
+            </span>
           </label>
         )}
       </div>
+      {value in FIGHTERS && <FighterSummary id={value as FighterId} />}
     </fieldset>
   );
 }
