@@ -29,7 +29,7 @@ export interface Move {
 
 /** `tech` : avant + spéciale, `rise` : bas + spéciale. */
 export type MoveId = "light" | "heavy" | "special" | "tech" | "rise" | "super";
-export type FighterId = "tetsu" | "brann" | "lumi" | "kaede" | "sora" | "yuna" | "runa" | "mika" | "hana";
+export type FighterId = "tetsu" | "brann" | "lumi" | "kaede" | "sora" | "yuna" | "runa" | "mika" | "hana" | "akane" | "shura";
 
 /** Corps et coiffures Quaternius (CC0), tenue peinte et gonflée à partir du squelette. */
 export interface Look {
@@ -51,7 +51,7 @@ export interface Look {
 
 /** Personnage complet sur squelette Mixamo (Sketchfab, CC BY 4.0) : les clips UAL y sont transposés au chargement. */
 export interface Model {
-  model: "duel_kunoichi" | "duel_boxer" | "duel_saboteur" | "duel_monk" | "duel_agent" | "duel_striker" | "duel_valeria" | "duel_swipe" | "duel_fitness";
+  model: "duel_kunoichi" | "duel_boxer" | "duel_saboteur" | "duel_monk" | "duel_agent" | "duel_striker" | "duel_valeria" | "duel_swipe" | "duel_fitness" | "duel_samurai" | "duel_oni";
   height: number;
 }
 
@@ -259,6 +259,48 @@ export const FIGHTERS: Record<FighterId, FighterDef> = {
       tech: { name: "Soleil levant", clip: "Palms_Thrust", startup: 14, active: 1, recovery: 22, damage: 100, reach: [0, 0], hitstun: 22, blockstun: 14, push: 0.7, projectile: { speed: 7.5, life: 130, kind: "fire", size: 0.5, color: "#ff9a3c", y: 1.25 } },
       rise: { name: "Envol du phénix", clip: "Spell_Simple_Shoot", startup: 3, active: 14, recovery: 24, damage: 115, reach: [0, 1.1], hitstun: 28, blockstun: 14, push: 0.8, launch: 9, invuln: [0, 8], knockdown: true },
       super: { name: "Aube éclatante", clip: "Palms_Thrust", startup: 18, active: 1, recovery: 28, damage: 280, reach: [0, 0], hitstun: 40, blockstun: 24, push: 1.2, knockdown: true, invuln: [0, 18], projectile: { speed: 9, life: 150, kind: "fire", size: 0.9, color: "#ffb347", y: 1.25 } },
+    },
+  },
+  akane: {
+    name: "Akane",
+    title: "La lame au fourreau",
+    description: "Son sabre reste au fourreau : tranchants de la main à longue portée et croissant écarlate lancé d'un revers.",
+    look: { model: "duel_samurai", height: 1.7 },
+    idle: "Sword_Idle",
+    color: "#ff8fab",
+    health: 980,
+    walk: 3.3,
+    back: 2.7,
+    jump: 8.5,
+    stats: { power: 4, speed: 3, range: 4 },
+    moves: {
+      light: { name: "Tranchant de la main", clip: "Sword_Regular_A", startup: 6, active: 3, recovery: 10, damage: 52, reach: [0.3, 1.5], hitstun: 15, blockstun: 9, push: 0.35 },
+      heavy: { name: "Iai", clip: "Sword_Regular_C", startup: 12, active: 4, recovery: 18, damage: 115, reach: [0.3, 1.8], hitstun: 22, blockstun: 15, push: 0.7, lunge: 0.6 },
+      special: { name: "Pas glissé", clip: "Sword_Dash", startup: 10, active: 10, recovery: 20, damage: 105, reach: [0, 1.4], hitstun: 24, blockstun: 14, push: 0.8, lunge: 2.4 },
+      tech: { name: "Croissant écarlate", clip: "Sword_Regular_B", startup: 14, active: 1, recovery: 22, damage: 95, reach: [0, 0], hitstun: 22, blockstun: 14, push: 0.6, projectile: { speed: 11, life: 90, kind: "bolt", size: 0.45, color: "#ff4d6d", y: 1.1 } },
+      rise: { name: "Lune montante", clip: "Sword_Regular_B", startup: 3, active: 14, recovery: 24, damage: 120, reach: [-0.2, 1.3], hitstun: 28, blockstun: 14, push: 0.8, launch: 9, invuln: [0, 7], knockdown: true },
+      super: { name: "Cent pétales", clip: "Sword_Heavy_Combo", startup: 8, active: 30, recovery: 26, damage: 300, reach: [0.2, 1.8], hitstun: 40, blockstun: 22, push: 1.2, lunge: 2.4, hits: 5, invuln: [0, 10], knockdown: true },
+    },
+  },
+  shura: {
+    name: "Shura",
+    title: "L'oni en armure",
+    description: "Lente et massive : ses charges ne plient pas sous les coups et ses feux follets d'oni avancent sans se presser.",
+    look: { model: "duel_oni", height: 1.8 },
+    idle: "Idle_Shield_Loop",
+    color: "#b6ff3b",
+    health: 1120,
+    walk: 2.7,
+    back: 2.1,
+    jump: 7.8,
+    stats: { power: 5, speed: 2, range: 3 },
+    moves: {
+      light: { name: "Griffe", clip: "Melee_Hook", startup: 7, active: 3, recovery: 11, damage: 60, reach: [0.3, 1.3], hitstun: 16, blockstun: 10, push: 0.4 },
+      heavy: { name: "Poing-massue", clip: "Punch_Cross", startup: 15, active: 5, recovery: 20, damage: 150, reach: [0.3, 1.6], hitstun: 24, blockstun: 16, push: 0.8 },
+      special: { name: "Charge des cornes", clip: "Shield_Dash", startup: 14, active: 10, recovery: 22, damage: 130, reach: [0.2, 1.3], hitstun: 28, blockstun: 18, push: 1.2, lunge: 2, armor: true, knockdown: true },
+      tech: { name: "Onibi", clip: "Palms_Thrust", startup: 16, active: 1, recovery: 22, damage: 100, reach: [0, 0], hitstun: 22, blockstun: 14, push: 0.6, projectile: { speed: 6.5, life: 140, kind: "fire", size: 0.6, color: "#9dff3b", y: 1.25 } },
+      rise: { name: "Rugissement", clip: "Shield_OneShot", startup: 5, active: 12, recovery: 26, damage: 125, reach: [-0.6, 1.2], hitstun: 28, blockstun: 16, push: 1.2, launch: 6, armor: true, knockdown: true },
+      super: { name: "Colère de l'oni", clip: "Sword_Heavy_Combo", startup: 10, active: 30, recovery: 28, damage: 330, reach: [-0.2, 1.8], hitstun: 40, blockstun: 20, push: 1.3, lunge: 1.8, hits: 5, armor: true, knockdown: true },
     },
   },
 };

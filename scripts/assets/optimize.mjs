@@ -67,6 +67,30 @@ function dropColoredTriangles(doc, colors, tolerance = 0.08) {
     }
 }
 
+// Arme fondue dans le maillage d'un personnage : triangles entièrement portés par un os nommé (« Sword »).
+function dropJointTriangles(doc, names) {
+  for (const node of doc.getRoot().listNodes()) {
+    const skin = node.getSkin(), mesh = node.getMesh();
+    if (!skin || !mesh) continue;
+    const dropped = new Set(skin.listJoints().flatMap((j, i) => (names.some((n) => j.getName().includes(n)) ? [i] : [])));
+    if (!dropped.size) continue;
+    for (const prim of mesh.listPrimitives()) {
+      const joints = prim.getAttribute("JOINTS_0"), weights = prim.getAttribute("WEIGHTS_0"), indices = prim.getIndices();
+      if (!joints || !weights || !indices) continue;
+      const held = (v) => {
+        const j = joints.getElement(v, []), w = weights.getElement(v, []);
+        return w.reduce((s, x, k) => s + (dropped.has(j[k]) ? x : 0), 0) > 0.5;
+      };
+      const keep = [];
+      for (let i = 0; i < indices.getCount(); i += 3) {
+        const tri = [0, 1, 2].map((k) => indices.getScalar(i + k));
+        if (!tri.every(held)) keep.push(...tri);
+      }
+      indices.setArray(new Uint32Array(keep));
+    }
+  }
+}
+
 async function optimizeModel(asset, src, out) {
   // Fichier d'origine pour un modèle GitHub (`files`), nommé d'après l'identifiant sinon.
   const glb = join(src, asset.files?.[0] ?? `${asset.id}.glb`);
@@ -76,6 +100,7 @@ async function optimizeModel(asset, src, out) {
   for (const node of doc.getRoot().listNodes())
     if (asset.dropMeshes?.some((name) => node.getMesh()?.getName().includes(name) || node.getName().includes(name))) node.setMesh(null);
   if (asset.dropColors) dropColoredTriangles(doc, asset.dropColors);
+  if (asset.dropJoints) dropJointTriangles(doc, asset.dropJoints);
   const foliage = await restoreAlpha(doc, join(src, `${asset.id}_alpha.jpg`));
   const before = triangleCount(doc);
   // Les feuillages sont des cartes à découpe alpha : les simplifier détruit UV et silhouettes.

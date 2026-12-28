@@ -167,7 +167,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
 
   // Sols Poly Haven : couleur, relief et rugosité, répétés au mètre près.
   const texLoader = new THREE.TextureLoader();
-  const pbr = (id: string, w: number, h: number, tile = 2.5) => {
+  const pbr = (id: string, w: number, h: number, tile = 2.5, flat = false) => {
     const load = (suffix: string, srgb = false) => {
       const t = keep(texLoader.load(`${opts.assetBase}/textures/${id}_${suffix}.webp`));
       if (srgb) t.colorSpace = THREE.SRGBColorSpace;
@@ -177,7 +177,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
       return t;
     };
     // Mobile modeste : la couleur seule, sans relief ni rugosité (deux tiers du poids en moins).
-    if (lowPower) return keep(new THREE.MeshStandardMaterial({ map: load("diff", true), roughness: 0.8 }));
+    if (lowPower || flat) return keep(new THREE.MeshStandardMaterial({ map: load("diff", true), roughness: 0.8 }));
     return keep(new THREE.MeshStandardMaterial({ map: load("diff", true), normalMap: load("nor"), roughnessMap: load("rough") }));
   };
   // Le décor déborde largement de l'arène : la caméra ne voit jamais le vide, même contre un mur.
@@ -185,6 +185,19 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
   floor.position.y = -0.2;
   floor.receiveShadow = true;
   scene.add(floor);
+  if (stage.tatami) {
+    const mat = new THREE.Mesh(keep(new THREE.BoxGeometry(STAGE_HALF * 2 + 2, 0.02, 4)), pbr("tatami_mat", STAGE_HALF * 2 + 2, 4, 2));
+    mat.position.y = 0.01;
+    mat.receiveShadow = true;
+    scene.add(mat);
+  }
+  // Murets de pierre en fond : peu visibles, la couleur suffit.
+  for (const [x, z, len] of stage.walls ?? []) {
+    const wall = new THREE.Mesh(keep(new THREE.BoxGeometry(len, 0.8, 0.5)), pbr("japanese_stone_wall", len, 0.8, 2, true));
+    wall.position.set(x, 0.4, z);
+    wall.castShadow = wall.receiveShadow = !lowPower;
+    scene.add(wall);
+  }
   const stepMat = keep(new THREE.MeshStandardMaterial({ color: "#3b2a2a", roughness: 0.9 }));
   const step = new THREE.Mesh(keep(new THREE.BoxGeometry(DECOR_HALF * 2, 0.3, 1.2)), stepMat);
   step.position.set(0, -0.35, 4);
@@ -230,6 +243,9 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
     const wall = new THREE.Mesh(keep(new THREE.PlaneGeometry(DECOR_HALF * 2, 4.4)), keep(new THREE.MeshStandardMaterial({ map: shojiTex, emissive: new THREE.Color("#ffb46b"), emissiveMap: shojiTex, emissiveIntensity: 0.55 })));
     wall.position.set(0, 2.2, -3.4);
     scene.add(wall);
+    const panel = new THREE.Mesh(keep(new THREE.BoxGeometry(DECOR_HALF * 2, 0.9, 0.06)), pbr("japanese_wooden_wall", DECOR_HALF * 2, 0.9, 1.5, true));
+    panel.position.set(0, 0.45, -3.35);
+    scene.add(panel);
     const beamMat = keep(new THREE.MeshStandardMaterial({ color: "#4a2c22", roughness: 0.8 }));
     for (let x = -DECOR_HALF + 0.5; x <= DECOR_HALF; x += 5.5) {
       const post = new THREE.Mesh(keep(new THREE.BoxGeometry(0.35, 5, 0.35)), beamMat);
@@ -490,6 +506,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
     `${opts.assetBase}/../kawaii-town/props/japanese_stone_lantern.glb`,
     `${opts.assetBase}/../kawaii-town/vegetation/sakura_tree_low_poly.glb`,
     ...stage.backdrops.map((b) => `${opts.assetBase}/environment/${b.model}.glb`),
+    ...stage.props.map((p) => `${opts.assetBase}/props/${p.model}.glb`),
   ];
   const unique = [...new Set(urls)];
   let done = 0;
@@ -573,6 +590,14 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
         o.position.set(x, 0, z);
         scene.add(o);
       }
+      stage.props.forEach((p, i) => {
+        const g = backdrops[stage.backdrops.length + i];
+        if (!g) return;
+        const o = fit(g.scene, p.height);
+        o.position.set(p.x, 0, p.z);
+        o.rotation.y = p.rot ?? 0;
+        scene.add(o);
+      });
       stage.backdrops.forEach((b, i) => {
         const g = backdrops[i];
         if (!g) return;

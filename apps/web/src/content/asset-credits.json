@@ -1254,5 +1254,161 @@
     "source": "Sketchfab",
     "game": "lantern-duel",
     "use": "Dojo perché de l'arène du grand cerisier"
+  },
+  {
+    "name": "Female Samurai Animated",
+    "authors": [
+      "Deanvu"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/female-samurai-animated-fcfa38c820f347d7b2ca2b7ffc81a1db",
+    "source": "Sketchfab",
+    "game": "lantern-duel",
+    "use": "Akane, la samouraï"
+  },
+  {
+    "name": "Female Oni Hirai Yumeko",
+    "authors": [
+      "Deanvu"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/female-oni-hirai-yumeko-5544e862a9224746828538cd10f7c452",
+    "source": "Sketchfab",
+    "game": "lantern-duel",
+    "use": "Yumeko, l'oni"
+  },
+  {
+    "name": "Japanese Taiko Drum",
+    "authors": [
+      "meicat"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/japanese-taiko-drum-0b49e90d12784ca68f893b9990dfbf6a",
+    "source": "Sketchfab",
+    "game": "lantern-duel",
+    "use": "Tambour taiko du dojo"
+  },
+  {
+    "name": "Stands for swords",
+    "authors": [
+      "Don_Falcone"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/stands-for-swords-eaa3021844324effaf6924c94cd9c215",
+    "source": "Sketchfab",
+    "game": "lantern-duel",
+    "use": "Râtelier d'armes du dojo"
+  },
+  {
+    "name": "Shoji Screen",
+    "authors": [
+      "Geraldo Pratama Wahyu Teddy"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/shoji-screen-d3dec406af444af7b5025134005a9696",
+    "source": "Sketchfab",
+    "game": "lantern-duel",
+    "use": "Paravent peint du dojo et du grand cerisier"
+  },
+  {
+    "name": "Japanese Torii Gate",
+    "authors": [
+      "Pikas"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/japanese-torii-gate-fc6d1bee39574ddf83408dec3c6724eb",
+    "source": "Sketchfab",
+    "game": "lantern-duel",
+    "use": "Torii du sanctuaire"
+  },
+  {
+    "name": "Incense Burner",
+    "authors": [
+      "Joseph Casetta"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/incense-burner-82d7a79c62f94c979f02c2ced6126780",
+    "source": "Sketchfab",
+    "game": "lantern-duel",
+    "use": "Brûle-parfum du temple"
+  },
+  {
+    "name": "Bamboo Bush",
+    "authors": [
+      "sujirour"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/bamboo-bush-d0d5eb345ff7420bb7f5c5239fcec637",
+    "source": "Sketchfab",
+    "game": "lantern-duel",
+    "use": "Bosquets de bambous du temple et du cerisier"
+  },
+  {
+    "name": "Japanese Style Fence",
+    "authors": [
+      "Mizuchi Sensei"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/japanese-style-fence-67067ff587424f4b825c7e56c8f02c26",
+    "source": "Sketchfab",
+    "game": "lantern-duel",
+    "use": "Palissade du temple et du sanctuaire"
+  },
+  {
+    "name": "Umbrella Japanese Parasol",
+    "authors": [
+      "neutralize"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/umbrella-japanese-parasol-7bdbfbab23f24e048b2ddd8e9d33438b",
+    "source": "Sketchfab",
+    "game": "lantern-duel",
+    "use": "Ombrelles du grand cerisier"
+  },
+  {
+    "name": "Wooden Bucket 01",
+    "authors": [
+      "James Ray Cock"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://polyhaven.com/a/wooden_bucket_01",
+    "source": "Poly Haven",
+    "game": "lantern-duel",
+    "use": "Seaux d'eau du sanctuaire"
+  },
+  {
+    "name": "Tatami Mat",
+    "authors": [
+      "Charlotte Baglioni"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://polyhaven.com/a/tatami_mat",
+    "source": "Poly Haven",
+    "game": "lantern-duel",
+    "use": "Tatamis autour de l'aire de combat du dojo"
+  },
+  {
+    "name": "Japanese Wooden Wall",
+    "authors": [
+      "Charlotte Baglioni"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://polyhaven.com/a/japanese_wooden_wall",
+    "source": "Poly Haven",
+    "game": "lantern-duel",
+    "use": "Lambris de bois sous les shōji du dojo"
+  },
+  {
+    "name": "Japanese Stone Wall",
+    "authors": [
+      "Rico Cilliers",
+      "Charlotte Baglioni",
+      "Dario Barresi"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://polyhaven.com/a/japanese_stone_wall",
+    "source": "Poly Haven",
+    "game": "lantern-duel",
+    "use": "Murets de pierre du sanctuaire et du temple"
   }
 ]

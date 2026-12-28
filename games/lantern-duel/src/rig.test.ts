@@ -79,7 +79,7 @@ describe("retargetToMixamo", () => {
 });
 
 describe("mixamoName", () => {
-  it("reconnaît les os Mixamo, Biped et VRoid, préfixes et suffixes d'export compris", () => {
+  it("reconnaît les os Mixamo, Biped, VRoid et Rigify, préfixes et suffixes d'export compris", () => {
     expect(mixamoName("mixamorigLeftForeArm_10")).toBe("LeftForeArm");
     expect(mixamoName("mixamorig:Hips_01")).toBe("Hips");
     expect(mixamoName("Bip001_L_Forearm_08")).toBe("LeftForeArm");
@@ -89,6 +89,13 @@ describe("mixamoName", () => {
     expect(mixamoName("J_Bip_C_UpperChest_99")).toBe("Spine2");
     expect(mixamoName("l_shoulder_030")).toBe("LeftArm");
     expect(mixamoName("spine_3_07")).toBe("Spine2");
+    expect(mixamoName("LeftForeArmL_012")).toBe("LeftForeArm");
+    expect(mixamoName("RightHandThumb1R_40")).toBe("RightHandThumb1");
+    expect(mixamoName("spine_02")).toBe("Hips");
+    expect(mixamoName("spine006_07")).toBe("Head");
+    expect(mixamoName("upper_armR_034")).toBe("RightArm");
+    expect(mixamoName("f_index01L_014")).toBe("LeftHandIndex1");
+    expect(mixamoName("thumb02R_040")).toBe("RightHandThumb2");
   });
 });
 
