@@ -18,7 +18,11 @@ const ART = [400, 520];
 
 const transpile = async (file) =>
   ts.transpileModule(await readFile(join(game, file), "utf8"), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
-const modules = { "/rig.js": await transpile("rig.ts"), "/fighters.js": await transpile("fighters.ts") };
+const modules = {
+  "/rig.js": await transpile("rig.ts"),
+  "/props.js": (await transpile("props.ts")).replace('from "./rig"', 'from "/rig.js"'),
+  "/fighters.js": await transpile("fighters.ts"),
+};
 
 const page = /* html */ `<!doctype html><html><body style="margin:0;background:transparent">
 <canvas id="c"></canvas>
@@ -30,6 +34,7 @@ import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { applyGaze, createGaze, mixamoName, retargetToMixamo } from "/rig.js";
 import { FIGHTERS } from "/fighters.js";
+import { attachProps, settleProps } from "/props.js";
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById("c"), antialias: true, alpha: true, preserveDrawingBuffer: true });
 renderer.setClearColor(0x000000, 0);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -48,6 +53,12 @@ window.render = async ({ id, clip: clipName, t, yaw, cam, look, fov, w, h, gaze:
   const k = def.look.height / (box.max.y - box.min.y);
   model.scale.setScalar(k);
   model.position.set(-(box.min.x + box.max.x) * k / 2, -box.min.y * k, -(box.min.z + box.max.z) * k / 2);
+  let hanging = [];
+  if (def.props) {
+    const scenes = new Map();
+    for (const p of def.props) scenes.set(p.model, (await loader.loadAsync(\`/assets/props/\${p.model}.glb\`)).scene);
+    hanging = attachProps(model, def.props, scenes, false);
+  }
   const holder = new THREE.Group().add(model);
   holder.rotation.y = yaw;
   const scene = new THREE.Scene().add(holder);
@@ -84,6 +95,7 @@ window.render = async ({ id, clip: clipName, t, yaw, cam, look, fov, w, h, gaze:
   camera.position.set(...cam);
   holder.updateMatrixWorld(true);
   applyGaze(gaze, camera.position.clone(), gazeWeight);
+  settleProps(hanging);
   holder.updateMatrixWorld(true);
   camera.lookAt(...look);
   renderer.setSize(w * 2, h * 2, false);

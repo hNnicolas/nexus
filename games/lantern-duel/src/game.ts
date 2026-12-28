@@ -4,6 +4,7 @@ import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
 import { cpuInput, createCpu, dummyInput, type Difficulty, type Dummy } from "./ai";
 import { buildAvatar } from "./avatar";
+import { attachProps, makeThrown, settleProps, type Hanging, type PropModel } from "./props";
 import { applyGaze, createGaze, retargetToMixamo, type Gaze } from "./rig";
 import { FIGHTERS, type FighterId } from "./fighters";
 import { HASH_EVERY, Lockstep, stateHash, type DuelLink } from "./netplay";
@@ -148,6 +149,7 @@ type View = {
   /** Cou et tête tournés vers l'adversaire. */
   gaze: Gaze;
   gazeWeight: number;
+  hanging: Hanging;
 };
 
 const _gt = new THREE.Vector3();
@@ -407,14 +409,17 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
     if (!m) glowMats.set(key, (m = keep(new THREE.SpriteMaterial({ map: tiles[tile]!, color, opacity: 0.8, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }))));
     return m;
   };
-  type Shot = { group: THREE.Group; core: THREE.Object3D | null; glow: THREE.Sprite; glowSize: THREE.Vector2; flame: THREE.Sprite | null; ring: THREE.Sprite | null; color: string; kind: string; size: number; trail: number; x: number; y: number };
+  type Shot = { group: THREE.Group; core: THREE.Object3D | null; spin: boolean; glow: THREE.Sprite; glowSize: THREE.Vector2; flame: THREE.Sprite | null; ring: THREE.Sprite | null; color: string; kind: string; size: number; trail: number; x: number; y: number };
   const shots = new Map<object, Shot>();
   const boltGeo = keep(new THREE.CylinderGeometry(0.04, 0.04, 1, 6).rotateZ(Math.PI / 2));
   const boltMat = keep(new THREE.MeshBasicMaterial({ color: "#fff8e0" }));
-  const makeShot = (kind: string, size: number, color: string, facing: number): Shot => {
+  const makeShot = (kind: string, size: number, color: string, facing: number, model?: PropModel): Shot => {
     const group = new THREE.Group();
     let core: THREE.Object3D | null = null;
-    if (kind === "bolt") {
+    const thrown = model && propScenes.get(model);
+    if (thrown) {
+      core = makeThrown(thrown, model, facing);
+    } else if (kind === "bolt") {
       core = new THREE.Mesh(boltGeo, boltMat);
       core.scale.set(0.9, 1.4, 1.4);
     } else if (knot && kind !== "wave") {
@@ -453,7 +458,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
       group.add(tail);
     }
     scene.add(group);
-    return { group, core, glow, glowSize, flame, ring, color, kind, size, trail: 0, x: 0, y: 0 };
+    return { group, core, spin: model === "duel_shuriken", glow, glowSize, flame, ring, color, kind, size, trail: 0, x: 0, y: 0 };
   };
 
   // Formation de la boule entre les mains pendant la mise en route d'un tir d'énergie.
@@ -525,6 +530,17 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
     const look = FIGHTERS[id].look;
     return `${opts.assetBase}/characters/${"model" in look ? look.model : `duel_body_${look.body}`}.glb`;
   };
+  const propUrl = (model: PropModel) => `${opts.assetBase}/props/${model}.glb`;
+  const propScenes = new Map<PropModel, THREE.Object3D>();
+  // Objets tenus et lancés par les deux combattants.
+  const propModels = [
+    ...new Set(
+      [opts.p1, opts.p2].flatMap((id) => [
+        ...(FIGHTERS[id].props ?? []).map((p) => p.model),
+        ...Object.values(FIGHTERS[id].moves).flatMap((m) => (m.projectile?.model ? [m.projectile.model] : [])),
+      ]),
+    ),
+  ];
   const needsHair = [opts.p1, opts.p2].some((id) => !("model" in FIGHTERS[id].look));
   const urls = [
     bodyUrl(opts.p1),
@@ -536,6 +552,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
     `${opts.assetBase}/../kawaii-town/vegetation/sakura_tree_low_poly.glb`,
     ...stage.backdrops.map((b) => `${opts.assetBase}/environment/${b.model}.glb`),
     ...stage.props.map((p) => `${opts.assetBase}/props/${p.model}.glb`),
+    ...propModels.map(propUrl),
   ];
   const unique = [...new Set(urls)];
   let done = 0;
@@ -588,6 +605,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
     root.scale.setScalar(k);
     // Les modèles Sketchfab n'ont pas leur origine aux pieds.
     if ("model" in look) root.position.set(-(box.min.x + box.max.x) * k / 2, -box.min.y * k, -(box.min.z + box.max.z) * k / 2);
+    const hanging = def.props ? attachProps(root, def.props, propScenes, !lowPower) : [];
     const holder = new THREE.Group();
     holder.add(root);
     scene.add(holder);
@@ -597,12 +615,13 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
     for (const c of clips) actions[c.name] = mixer.clipAction(c);
     actions[def.idle]?.play();
     const f = match.f[side];
-    return { root: holder, mixer, actions, twins: {}, playing: actions[def.idle] ?? null, current: def.idle, key: "", px: f.x, py: f.y, yaw: f.facing * (Math.PI / 2), gaze, gazeWeight: 0 };
+    return { root: holder, mixer, actions, twins: {}, playing: actions[def.idle] ?? null, current: def.idle, key: "", px: f.x, py: f.y, yaw: f.facing * (Math.PI / 2), gaze, gazeWeight: 0, hanging };
   };
 
   Promise.all(loads)
     .then(([g1, g2, hair, moves, lantern, stone, tree, ...backdrops]) => {
       if (disposed) return;
+      propModels.forEach((m, i) => propScenes.set(m, backdrops[stage.backdrops.length + stage.props.length + i]!.scene));
       views[0] = makeView(g1!, hair!, moves!, opts.p1, 0);
       views[1] = makeView(g2!, hair!, moves!, opts.p2, 1);
       const [l, st, tr] = [lantern, stone, tree];
@@ -811,6 +830,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
     if (!frozen) {
       v.mixer.update(dt);
       lookAtOpponent(v, i, dt);
+      settleProps(v.hanging);
     }
   };
 
@@ -928,14 +948,16 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
       let shot = shots.get(p);
       const owner = match.f[p.owner];
       const mv = owner.def.moves[p.move].projectile!;
-      if (!shot) shots.set(p, (shot = makeShot(mv.kind, mv.size, mv.color ?? owner.def.color, Math.sign(p.vx))));
+      if (!shot) shots.set(p, (shot = makeShot(mv.kind, mv.size, mv.color ?? owner.def.color, Math.sign(p.vx), mv.model)));
       shot.x = p.x - (frozen ? 0 : (p.vx / FPS) * (1 - Math.min(1, acc * FPS)));
       shot.y = p.y;
       shot.group.position.set(shot.x, p.y, 0);
       const pulse = 1 + Math.sin(clock * 28 + p.x * 3) * 0.1;
       shot.glow.material.rotation += dt * (shot.kind === "wave" ? -8 : 2);
       shot.glow.scale.set(shot.glowSize.x * pulse, shot.glowSize.y * pulse, 1);
-      if (shot.core && shot.kind !== "bolt") shot.core.rotation.set(shot.core.rotation.x + dt * 5, shot.core.rotation.y + dt * 7, 0);
+      // Shuriken : tourne dans son plan ; kunaï : file droit.
+      if (shot.spin) shot.core!.rotation.z -= dt * 24 * Math.sign(p.vx);
+      else if (shot.core && shot.kind !== "bolt" && !(mv.model && propScenes.has(mv.model))) shot.core.rotation.set(shot.core.rotation.x + dt * 5, shot.core.rotation.y + dt * 7, 0);
       if (shot.flame) shot.flame.scale.setScalar(mv.size * (2.2 + Math.sin(clock * 40) * 0.25));
       if (shot.ring) shot.ring.material.rotation -= dt * 10;
       // Traînée : sprites lâchés derrière le projectile, qui s'éteignent en rétrécissant.
