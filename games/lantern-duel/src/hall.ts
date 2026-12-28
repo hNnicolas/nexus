@@ -8,7 +8,7 @@ const TILE = 1.8;
 
 /** Salle : murs du fond et des côtés, plafond et sol, en mètres autour de l'aire de combat. */
 const BACK = -4.6;
-const FRONT = 23;
+const FRONT = 12;
 const SIDE = 11.2;
 /** Aire de tatamis, le reste en plancher. */
 const MAT = { x: 8.1, back: -3.6, front: 3.6 };
@@ -87,19 +87,26 @@ export function buildHall(kit: THREE.Object3D): THREE.Group {
         const at = new THREE.Matrix4().makeTranslation(pl.x, pl.y ?? 0, pl.z).multiply(new THREE.Matrix4().makeRotationY(pl.rot)).multiply(new THREE.Matrix4().makeScale(pl.size, pl.size, pl.size));
         mesh.setMatrixAt(i, at.multiply(part.m));
       });
-      mesh.receiveShadow = true;
+      // Ombres portées sur le sol seulement : murs et plafond n'en reçoivent pas, et le rendu logiciel suit.
+      mesh.receiveShadow = name === "SM_tatami" || name === "SM_floor";
       mesh.frustumCulled = false;
       group.add(mesh);
     }
   }
-  // Bois et paille mats (pas de reflet en bande sous la caméra) ; le papier des shōji laisse passer la lumière du dehors.
+  // Bois, paille et papier mats : un éclairage de Lambert, sans relief ni reflet, coûte peu même en rendu logiciel.
+  // Le papier des shōji laisse passer la lumière du dehors.
+  const matte = new Map<THREE.Material, THREE.MeshLambertMaterial>();
   group.traverse((o) => {
     if (!(o instanceof THREE.Mesh) || !(o.material instanceof THREE.MeshStandardMaterial)) return;
-    Object.assign(o.material, { roughness: 0.92, roughnessMap: null, metalness: 0, metalnessMap: null });
-    if (!/window/i.test(o.material.name)) return;
-    o.material = o.material.clone();
-    o.material.emissive.set("#ffcf8a");
-    o.material.emissiveIntensity = 0.55;
+    const src = o.material;
+    let m = matte.get(src);
+    if (!m) {
+      const paper = /window/i.test(src.name);
+      m = new THREE.MeshLambertMaterial({ name: src.name, map: src.map, color: src.color, side: src.side, emissive: paper ? "#ffcf8a" : "#000000", emissiveIntensity: paper ? 0.55 : 0 });
+      matte.set(src, m);
+      src.dispose();
+    }
+    o.material = m;
   });
   return group;
 }
