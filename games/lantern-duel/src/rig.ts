@@ -101,6 +101,32 @@ const SIDED: Record<string, string> = {
   ),
 };
 
+/** Métarig Rigify de Blender (« upper_arm.L », points retirés par le chargeur) → nom Mixamo. */
+const RIGIFY: Record<string, string> = {
+  spine: "Hips",
+  spine001: "Spine",
+  spine002: "Spine1",
+  spine003: "Spine2",
+  spine004: "Neck",
+  spine006: "Head",
+  ...Object.fromEntries(
+    SIDES.flatMap(([s, S]) => {
+      const b = s.toUpperCase();
+      return [
+        [`shoulder${b}`, `${S}Shoulder`],
+        [`upper_arm${b}`, `${S}Arm`],
+        [`forearm${b}`, `${S}ForeArm`],
+        [`hand${b}`, `${S}Hand`],
+        [`thigh${b}`, `${S}UpLeg`],
+        [`shin${b}`, `${S}Leg`],
+        [`foot${b}`, `${S}Foot`],
+        [`toe${b}`, `${S}ToeBase`],
+        ...FINGERS.flatMap((f) => [1, 2, 3].map((i) => [`${f === "thumb" ? "" : "f_"}${f}0${i}${b}`, `${S}Hand${f[0]!.toUpperCase()}${f.slice(1)}${i}`])),
+      ];
+    }),
+  ),
+};
+
 /** Nom Mixamo d'un os (Mixamo, Biped, VRoid…), sans le préfixe ni le suffixe d'export ; le chargeur remplace les espaces par « _ ». */
 export function mixamoName(name: string): string {
   const n = name.replace(/^mixamorig:?/, "").replace(/_\d+$/, "");
@@ -108,7 +134,10 @@ export function mixamoName(name: string): string {
   if (biped) return BIPED[biped[1]!.replace(/_/g, " ")] ?? n;
   const vroid = /^J_Bip_(.+)$/.exec(n);
   if (vroid) return VROID[vroid[1]!] ?? n;
-  return SIDED[n] ?? n;
+  // Mixamo renommé dans Blender : « LeftArm.L ».
+  const suffixed = /^((?:Left|Right)[A-Za-z]+\d?)[LR]$/.exec(n);
+  if (suffixed) return suffixed[1]!;
+  return SIDED[n] ?? RIGIFY[n] ?? n;
 }
 
 const FPS = 30;
