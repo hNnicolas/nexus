@@ -72,7 +72,7 @@ describe("duel", () => {
     m.f[0].meter = METER_MAX;
     m.f[1].x = m.f[0].x + 1.2;
     const before = m.f[1].hp;
-    run(m, (k) => [k === 0 ? Btn.light | Btn.heavy : 0, 0], 90);
+    run(m, (k) => [k === 0 ? Btn.super : 0, 0], 90);
     expect(m.f[0].meter).toBeLessThan(METER_MAX / 2);
     expect(before - m.f[1].hp).toBeGreaterThan(FIGHTERS.tetsu.moves.heavy.damage * 1.5);
   });
@@ -217,10 +217,11 @@ describe("duel", () => {
     run(w, () => [Btn.right, 0], 30);
     expect(w.f[0].state).toBe("walk");
 
+    // Bas + arrière : garde basse, plus une esquive.
     const b = fight();
     run(b, (k) => [k === 0 ? Btn.down : Btn.down | Btn.left, 0], 3);
-    expect(b.f[0].state).toBe("dodge");
-    expect(b.f[0].vx).toBeLessThan(0);
+    expect(b.f[0].state).toBe("crouch");
+    expect(b.f[0].vx).toBe(0);
   });
 
   it("la touche de garde protège sur place et esquive avec une direction", () => {
@@ -288,5 +289,97 @@ describe("duel", () => {
       expect(FIGHTERS[id].moves.tech.name).toBeTruthy();
       expect(FIGHTERS[id].moves.rise.name).toBeTruthy();
     }
+  });
+});
+
+describe("fondamentaux", () => {
+  const close = (p1: FighterId = "tetsu", p2: FighterId = "brann") => {
+    const m = fight(p1, p2);
+    m.f[1].x = m.f[0].x + 1.2;
+    return m;
+  };
+
+  it("rapide + fort à distance avec la jauge pleine déclenche la furie", () => {
+    const m = fight();
+    m.f[0].meter = METER_MAX;
+    m.f[1].x = m.f[0].x + 1.6;
+    const ev = run(m, (k) => [k === 0 ? Btn.light | Btn.heavy : 0, 0], 4);
+    expect(ev).toContainEqual({ type: "attack", who: 0, move: "super" });
+  });
+
+  it("un coup bas passe la garde debout, pas la garde basse", () => {
+    const m = close();
+    const ev = run(m, (k) => [k === 0 ? Btn.down | Btn.light : 0, Btn.right], 30);
+    expect(ev.find((e) => e.type === "hit")).toMatchObject({ blocked: false });
+
+    const g = close();
+    const ev2 = run(g, (k) => [k === 0 ? Btn.down | Btn.light : 0, Btn.right | Btn.down], 30);
+    expect(ev2.find((e) => e.type === "hit")).toMatchObject({ blocked: true });
+  });
+
+  it("une attaque sautée passe la garde basse, pas la garde debout", () => {
+    const jumpIn = (guard: number) => {
+      const m = close();
+      m.f[1].x = m.f[0].x + 2.2;
+      const ev = run(m, (k) => [k === 0 ? Btn.up | Btn.right : k === 18 ? Btn.heavy : 0, guard], 60);
+      return ev.find((e) => e.type === "hit");
+    };
+    expect(jumpIn(Btn.right | Btn.down)).toMatchObject({ blocked: false });
+    expect(jumpIn(Btn.right)).toMatchObject({ blocked: true });
+  });
+
+  it("le balayage met au sol", () => {
+    const m = close();
+    run(m, (k) => [k === 0 ? Btn.down | Btn.heavy : 0, 0], 30);
+    expect(m.f[1].state).toBe("knockdown");
+  });
+
+  it("un projectile haut passe au-dessus d'un adversaire accroupi", () => {
+    const m = fight("vesna", "brann");
+    m.f[1].x = 4;
+    const before = m.f[1].hp;
+    run(m, (k) => [k === 0 ? Btn.tech : 0, Btn.down], 90);
+    expect(m.f[1].hp).toBe(before);
+  });
+
+  it("la projection est imparable, met au sol, et se fait en arrière de l'autre côté", () => {
+    const m = close();
+    const before = m.f[1].hp;
+    // En garde : la projection passe quand même.
+    const ev = run(m, (k) => [k === 0 ? Btn.light | Btn.heavy : 0, Btn.guard], 60);
+    expect(ev).toContainEqual({ type: "grab", who: 0 });
+    expect(m.f[1].hp).toBeLessThan(before);
+    expect(m.f[1].state).toBe("knockdown");
+    expect(m.f[1].x).toBeGreaterThan(m.f[0].x);
+
+    const back = close();
+    run(back, (k) => [k === 0 ? Btn.left | Btn.light | Btn.heavy : 0, 0], 40);
+    expect(back.f[1].x).toBeLessThan(back.f[0].x);
+  });
+
+  it("rapide + fort dès la saisie dégage la projection, sans dégâts", () => {
+    const m = close();
+    const before = m.f[1].hp;
+    const ev = run(m, (k) => [k === 0 ? Btn.light | Btn.heavy : 0, k === 8 ? Btn.light | Btn.heavy : 0], 50);
+    expect(ev.some((e) => e.type === "tech")).toBe(true);
+    expect(m.f[1].hp).toBe(before);
+
+    const late = close();
+    const ev2 = run(late, (k) => [k === 0 ? Btn.light | Btn.heavy : 0, k === 25 ? Btn.light | Btn.heavy : 0], 50);
+    expect(ev2.some((e) => e.type === "tech")).toBe(false);
+  });
+
+  it("on ne projette pas un adversaire qui sort d'une garde", () => {
+    const m = close();
+    let k = 0;
+    while (m.f[1].state !== "block" && k < 20) stepMatch(m, [k++ === 0 ? Btn.light : 0, Btn.guard]);
+    expect(m.f[1].state).toBe("block");
+    k = 0;
+    while (m.f[1].state === "block" && k++ < 60) stepMatch(m, [0, Btn.guard]);
+    expect(m.f[1].throwProtect).toBeGreaterThan(0);
+
+    const p = close();
+    p.f[1].throwProtect = 6;
+    expect(run(p, (k) => [k === 0 ? Btn.light | Btn.heavy : 0, 0], 10).some((e) => e.type === "grab")).toBe(false);
   });
 });

@@ -27,10 +27,16 @@ export interface Move {
   launch?: number;
   /** `y` : hauteur de vol, 1 m par défaut ; une onde rase le sol. `color` : teinte de l'effet, couleur du combattant par défaut. `model` : objet lancé. */
   projectile?: { speed: number; life: number; kind: "orb" | "bolt" | "star" | "fire" | "wave"; size: number; y?: number; color?: string; model?: PropModel };
+  /** Coup bas : à parer accroupi. Les attaques sautées sont plongeantes : à parer debout. */
+  level?: "low";
+  /** Saisie au contact, imparable ; se dégage dans les premières images. */
+  grab?: boolean;
 }
 
 /** `tech` : avant + spéciale, `rise` : bas + spéciale. */
-export type MoveId = "light" | "heavy" | "special" | "tech" | "rise" | "super";
+/** Coups propres à chaque combattant ; `low`, `sweep` et `throw` sont communs, dérivés de ses coups rapide et fort. */
+export type OwnMoveId = "light" | "heavy" | "special" | "tech" | "rise" | "super";
+export type MoveId = OwnMoveId | "low" | "sweep" | "throw";
 export type FighterId = "tetsu" | "brann" | "lumi" | "kaede" | "sora" | "yuna" | "runa" | "mika" | "hana" | "akane" | "shura" | "ayame" | "goro" | "rin" | "vesna" | "diane";
 
 /** Corps et coiffures Quaternius (CC0), tenue peinte et gonflée à partir du squelette. */
@@ -79,7 +85,9 @@ export interface FighterDef {
   moves: Record<MoveId, Move>;
 }
 
-export const FIGHTERS: Record<FighterId, FighterDef> = {
+type FighterData = Omit<FighterDef, "moves"> & { moves: Record<OwnMoveId, Move> };
+
+const DATA: Record<FighterId, FighterData> = {
   tetsu: {
     name: "Tetsu",
     title: "Le moine du pont",
@@ -453,5 +461,20 @@ export const FIGHTERS: Record<FighterId, FighterDef> = {
   },
 };
 
+/** Coups communs : bas et balayage tirés des coups rapide et fort, projection selon la puissance. */
+function complete(d: FighterData): FighterDef {
+  const { light, heavy } = d.moves;
+  return {
+    ...d,
+    moves: {
+      ...d.moves,
+      low: { name: "Coup bas", clip: `Crouch:${light.clip}`, startup: light.startup, active: light.active, recovery: light.recovery + 1, damage: Math.round(light.damage * 0.8), reach: [light.reach[0], light.reach[1]], hitstun: light.hitstun, blockstun: light.blockstun, push: light.push, level: "low" },
+      sweep: { name: "Balayage", clip: "Slide_Start", startup: heavy.startup + 2, active: 6, recovery: heavy.recovery + 8, damage: Math.round(heavy.damage * 0.7), reach: [0.2, Math.max(1.5, heavy.reach[1])], hitstun: 0, blockstun: heavy.blockstun, push: 0.6, level: "low", knockdown: true },
+      throw: { name: "Projection", clip: "Push_Loop", startup: 4, active: 2, recovery: 26, damage: 100 + d.stats.power * 10, reach: [0, 0.95], hitstun: 0, blockstun: 0, push: 1.6, knockdown: true, grab: true },
+    },
+  };
+}
+
+export const FIGHTERS = Object.fromEntries(Object.entries(DATA).map(([id, d]) => [id, complete(d)])) as Record<FighterId, FighterDef>;
 export const FIGHTER_IDS = Object.keys(FIGHTERS) as FighterId[];
-export const MOVE_IDS: MoveId[] = ["light", "heavy", "special", "tech", "rise", "super"];
+export const MOVE_IDS: MoveId[] = ["light", "heavy", "special", "tech", "rise", "super", "low", "sweep", "throw"];

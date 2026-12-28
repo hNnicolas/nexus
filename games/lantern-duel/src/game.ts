@@ -5,7 +5,7 @@ import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
 import { cpuInput, createCpu, dummyInput, type Difficulty, type Dummy } from "./ai";
 import { buildAvatar } from "./avatar";
 import { attachProps, makeThrown, settleProps, type Hanging, type PropModel } from "./props";
-import { applyGaze, createGaze, retargetToMixamo, type Gaze } from "./rig";
+import { applyGaze, createGaze, mixamoName, retargetToMixamo, type Gaze } from "./rig";
 import { FIGHTERS, type FighterId } from "./fighters";
 import { HASH_EVERY, Lockstep, stateHash, type DuelLink } from "./netplay";
 import { STAGES, type StageId } from "./stages";
@@ -66,8 +66,8 @@ export interface DuelHandle {
   dispose(): void;
 }
 
-const KEYS_P1: Record<string, number> = { z: Btn.up, w: Btn.up, q: Btn.left, a: Btn.left, s: Btn.down, d: Btn.right, j: Btn.light, k: Btn.heavy, l: Btn.special, u: Btn.tech, i: Btn.rise, o: Btn.guard, " ": Btn.up };
-const KEYS_P2: Record<string, number> = { arrowup: Btn.up, arrowleft: Btn.left, arrowdown: Btn.down, arrowright: Btn.right, "1": Btn.light, "2": Btn.heavy, "3": Btn.special, "4": Btn.tech, "5": Btn.rise, "0": Btn.guard };
+const KEYS_P1: Record<string, number> = { z: Btn.up, w: Btn.up, q: Btn.left, a: Btn.left, s: Btn.down, d: Btn.right, j: Btn.light, k: Btn.heavy, l: Btn.special, u: Btn.tech, i: Btn.rise, o: Btn.guard, p: Btn.super, " ": Btn.up };
+const KEYS_P2: Record<string, number> = { arrowup: Btn.up, arrowleft: Btn.left, arrowdown: Btn.down, arrowright: Btn.right, "1": Btn.light, "2": Btn.heavy, "3": Btn.special, "4": Btn.tech, "5": Btn.rise, "6": Btn.super, "0": Btn.guard };
 /** Demi-largeur du décor : bien plus large que l'arène pour ne jamais voir ses bords. */
 const DECOR_HALF = 30;
 /** Part du clip d'attaque où le coup porte. */
@@ -112,6 +112,32 @@ function createAudio() {
     win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.14, 0.5)),
     dispose: () => void ctx?.close(),
   };
+}
+
+/** Bassin et jambes, sur un squelette Mixamo ou Quaternius : la partie du corps que l'accroupi impose. */
+const LOWER = new Set(["Hips", "LeftUpLeg", "LeftLeg", "LeftFoot", "LeftToeBase", "RightUpLeg", "RightLeg", "RightFoot", "RightToeBase", "pelvis", "thigh_l", "calf_l", "foot_l", "ball_l", "thigh_r", "calf_r", "foot_r", "ball_r"]);
+
+/** Variante accroupie d'un geste (`Crouch:<clip>`) : le haut du corps du geste sur les jambes figées de l'accroupi. */
+function crouched(upper: THREE.AnimationClip, crouch: THREE.AnimationClip): THREE.AnimationClip {
+  const bone = (t: THREE.KeyframeTrack) => mixamoName(t.name.replace(/\.(quaternion|position|scale)$/, ""));
+  const legs = crouch.tracks
+    .filter((t) => LOWER.has(bone(t)))
+    .map((t) => {
+      const Track = t.constructor as new (name: string, times: number[], values: number[]) => THREE.KeyframeTrack;
+      return new Track(t.name, [0], Array.from(t.values.slice(0, t.getValueSize())));
+    });
+  return new THREE.AnimationClip(`Crouch:${upper.name}`, upper.duration, [...upper.tracks.filter((t) => !LOWER.has(bone(t))), ...legs]);
+}
+
+/** Ajoute les variantes accroupies des gestes utilisés par les coups bas et la garde basse. */
+function withCrouch(clips: THREE.AnimationClip[], names: string[]): THREE.AnimationClip[] {
+  const crouch = clips.find((c) => c.name === "Crouch_Idle_Loop");
+  if (!crouch) return clips;
+  const extra = [...new Set(names)].flatMap((n) => {
+    const c = clips.find((x) => x.name === n);
+    return c ? [crouched(c, crouch)] : [];
+  });
+  return [...clips, ...extra];
 }
 
 /** Clips adaptés à un corps : sur place (la simulation déplace), bassin à la hauteur de ce corps. */
@@ -612,6 +638,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
     const gaze = createGaze(holder);
     const mixer = new THREE.AnimationMixer(root);
     const actions: Record<string, THREE.AnimationAction> = {};
+    clips = withCrouch(clips, [def.moves.light.clip, def.moves.heavy.clip, "Sword_Block"]);
     for (const c of clips) actions[c.name] = mixer.clipAction(c);
     actions[def.idle]?.play();
     const f = match.f[side];
@@ -699,7 +726,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
     if (b(2)) mask |= Btn.light;
     if (b(3)) mask |= Btn.heavy;
     if (b(1)) mask |= Btn.special;
-    if (b(5)) mask |= Btn.light | Btn.heavy;
+    if (b(5)) mask |= Btn.super;
     if (b(4)) mask |= Btn.tech;
     if (b(6)) mask |= Btn.rise;
     if (b(7)) mask |= Btn.guard;
@@ -721,6 +748,12 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
       else if (e.type === "clash") {
         spark(e.x, e.y, "#ffffff", 24);
         burst(e.x, e.y, "#ffffff", true);
+      }
+      else if (e.type === "grab") audio.swing();
+      else if (e.type === "tech") {
+        audio.block();
+        spark(e.x, e.y, "#ffffff", 16);
+        say("Dégagement !", 0.8);
       }
       else if (e.type === "hit") {
         if (e.blocked) audio.block();
@@ -755,7 +788,8 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
     if (f.move) {
       const mv = def.moves[f.move];
       // Chaîne de coups rapides : un geste sur deux emprunte celui du coup fort (direct, puis cross…).
-      const name = f.move === "light" && f.chain % 2 === 1 && v.actions[def.moves.heavy.clip] ? def.moves.heavy.clip : mv.clip;
+      const name =
+        f.move === "light" && f.chain % 2 === 1 && v.actions[def.moves.heavy.clip] ? def.moves.heavy.clip : f.move === "low" && f.chain % 2 === 1 && v.actions[`Crouch:${def.moves.heavy.clip}`] ? `Crouch:${def.moves.heavy.clip}` : mv.clip;
       return { name, once: true, restart: `${f.move}${f.chain}` };
     }
     switch (f.state) {
@@ -767,8 +801,12 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
         return { name: "Jump_Loop" };
       case "hit":
         return { name: f.combo % 2 ? "Hit_Head" : "Hit_Chest", once: true, restart: `hit${f.combo}` };
+      case "crouch":
+        return { name: "Crouch_Idle_Loop" };
       case "block":
-        return { name: "Sword_Block", once: true, speed: 1.6 };
+        return { name: f.crouching ? "Crouch:Sword_Block" : "Sword_Block", once: true, speed: 1.6 };
+      case "thrown":
+        return { name: "Hit_Chest", once: true, speed: 0.5 };
       case "dodge":
         return { name: "Roll", once: true, speed: 1.6 };
       case "knockdown":

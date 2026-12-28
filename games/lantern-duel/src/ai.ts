@@ -2,10 +2,11 @@ import { Btn, METER_MAX, type Match } from "./sim";
 
 export type Difficulty = "easy" | "normal" | "hard";
 
-const LEVELS: Record<Difficulty, { think: number; block: number; attack: number; combo: number; anti: number }> = {
-  easy: { think: 20, block: 0.2, attack: 0.35, combo: 0.1, anti: 0.1 },
-  normal: { think: 11, block: 0.5, attack: 0.55, combo: 0.45, anti: 0.35 },
-  hard: { think: 5, block: 0.8, attack: 0.7, combo: 0.85, anti: 0.7 },
+/** `tech` : chance de dégager une projection ; `read` : chance de lire le niveau d'un coup (garde basse ou debout). */
+const LEVELS: Record<Difficulty, { think: number; block: number; attack: number; combo: number; anti: number; tech: number; read: number }> = {
+  easy: { think: 20, block: 0.2, attack: 0.35, combo: 0.1, anti: 0.1, tech: 0.1, read: 0.3 },
+  normal: { think: 11, block: 0.5, attack: 0.55, combo: 0.45, anti: 0.35, tech: 0.4, read: 0.6 },
+  hard: { think: 5, block: 0.8, attack: 0.7, combo: 0.85, anti: 0.7, tech: 0.75, read: 0.9 },
 };
 
 export interface Cpu {
@@ -27,6 +28,8 @@ export function cpuInput(m: Match, me: 0 | 1, c: Cpu): number {
   const o = m.f[1 - me]!;
   const lv = LEVELS[c.level];
   if (m.phase !== "fight") return 0;
+  // Saisi : dégage, ou pas, au moment de réagir.
+  if (f.state === "thrown") return f.t === Math.min(8, lv.think) && rand(c) < lv.tech ? Btn.light | Btn.heavy : 0;
   if (c.release) {
     c.release = false;
     return c.hold & (Btn.left | Btn.right);
@@ -38,8 +41,11 @@ export function cpuInput(m: Match, me: 0 | 1, c: Cpu): number {
     (o.state === "attack" && o.move !== null && o.t < o.def.moves[o.move].startup + o.def.moves[o.move].active && dist < o.def.moves[o.move].reach[1] + 0.8) ||
     m.projectiles.some((p) => p.owner !== me && Math.abs(p.x - f.x) < 3.5 && Math.sign(f.x - p.x) === Math.sign(p.vx));
 
-  // Garde maintenue tant que la menace dure.
-  if (c.hold === back && threat) return back;
+  // Garde basse contre un coup bas, debout contre une attaque sautée.
+  const omv = o.move ? o.def.moves[o.move] : null;
+  const guard = back | (omv?.level === "low" ? Btn.down : 0);
+  // Garde maintenue tant que la menace dure ; le niveau du coup se lit (ou pas) selon le niveau.
+  if ((c.hold & ~Btn.down) === back && threat) return o.y > 0.3 ? back : c.hold === guard || rand(c) < lv.read ? (c.hold = guard) : c.hold;
   if (--c.wait > 0) return c.hold;
   c.wait = lv.think + Math.floor(rand(c) * lv.think);
 
@@ -53,22 +59,24 @@ export function cpuInput(m: Match, me: 0 | 1, c: Cpu): number {
   const ranged = !!moves.special.projectile;
   const techRanged = !!moves.tech.projectile;
 
-  if (threat && rand(c) < lv.block) return (c.hold = back);
+  if (threat && rand(c) < lv.block) return (c.hold = o.y > 0.3 ? back : rand(c) < lv.read ? guard : back);
   if (o.state === "jump" && dist < 2.2 && rand(c) < lv.anti) return press(rand(c) < 0.6 ? Btn.down | Btn.special : Btn.heavy);
   // Enchaînement : coup suivant dès que le précédent a porté (rapide, fort, puis technique ou furie).
   if (f.state === "attack" && f.connected && rand(c) < lv.combo) {
     c.wait = 2;
-    if (f.meter >= METER_MAX && f.move !== "super" && rand(c) < 0.5) return press(Btn.light | Btn.heavy);
-    if (f.move === "light") return press(f.chain < 1 && rand(c) < 0.6 ? Btn.light : Btn.heavy);
+    if (f.meter >= METER_MAX && f.move !== "super" && rand(c) < 0.5) return press(Btn.super);
+    if (f.move === "light" || f.move === "low") return press(f.chain < 1 && rand(c) < 0.6 ? Btn.light : Btn.heavy);
     if (f.move === "heavy") return press(rand(c) < 0.5 ? fwd | Btn.special : Btn.special);
   }
-  if (f.meter >= METER_MAX && dist < (moves.super.projectile ? 8 : 1.8) && rand(c) < lv.attack) return press(Btn.light | Btn.heavy);
+  if (f.meter >= METER_MAX && dist < (moves.super.projectile ? 8 : 1.8) && rand(c) < lv.attack) return press(Btn.super);
   if (dist < lightReach + 0.2) {
     const r = rand(c);
-    if (r < lv.attack * 0.6) return press(Btn.light);
-    if (r < lv.attack) return press(rand(c) < 0.7 ? Btn.heavy : Btn.special);
+    // Au contact : projection, coups bas pour passer une garde debout, balayage.
+    if (dist < 1.25 && r < lv.attack * 0.25) return press(Btn.light | Btn.heavy);
+    if (r < lv.attack * 0.6) return press(rand(c) < 0.35 ? Btn.down | Btn.light : Btn.light);
+    if (r < lv.attack) return press(rand(c) < 0.25 ? Btn.down | Btn.heavy : rand(c) < 0.7 ? Btn.heavy : Btn.special);
     if (r < lv.attack + 0.15) return (c.hold = back);
-    return press(Btn.down | back);
+    return (c.hold = back | Btn.down);
   }
   if ((ranged || techRanged) && dist > 3.5 && rand(c) < lv.attack * 0.7) return press(techRanged && (!ranged || rand(c) < 0.5) ? fwd | Btn.special : Btn.special);
   if (!techRanged && dist > 1.6 && dist < 3.2 && rand(c) < lv.attack * 0.3) return press(fwd | Btn.special);

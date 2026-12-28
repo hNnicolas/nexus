@@ -24,14 +24,27 @@ const DOUBLE_TAP = 12;
 const JUGGLES = 2;
 /** Entraînement : images au calme avant que la santé revienne au plein. */
 const REFILL = 45;
+/** Hauteur touchable debout et accroupi : un projectile haut passe au-dessus d'un adversaire baissé. */
+const STAND_HEIGHT = 1.75;
+const CROUCH_HEIGHT = 1.15;
+/** Écart entre les corps sous lequel une projection saisit. */
+const THROW_GAP = 0.4;
+/** Images de saisie pendant lesquelles la victime peut se dégager, puis durée totale de la saisie. */
+const TECH_WINDOW = 10;
+const THROW_HOLD = 22;
+/** Images à l'abri des projections en sortant d'une garde ou d'un coup encaissé. */
+const THROW_PROTECT = 6;
 /** Vitesse initiale qui, freinée par FRICTION à chaque image, parcourt un mètre. */
 const SLIDE = (1 - FRICTION) * FPS;
 
-/** `tech` et `rise` : touches directes des techniques, sans combinaison (tactile, accessibilité). `guard` : garde sur place, esquive avec une direction. */
-export const Btn = { left: 1, right: 2, up: 4, down: 8, light: 16, heavy: 32, special: 64, tech: 128, rise: 256, guard: 512 } as const;
-const ATTACK_BTNS = Btn.light | Btn.heavy | Btn.special | Btn.tech | Btn.rise;
+/**
+ * `tech`, `rise` et `super` : touches directes des techniques et de la furie, sans combinaison (tactile, accessibilité).
+ * `guard` : garde sur place, esquive avec une direction. Rapide + fort : projection au contact, furie sinon (jauge pleine).
+ */
+export const Btn = { left: 1, right: 2, up: 4, down: 8, light: 16, heavy: 32, special: 64, tech: 128, rise: 256, guard: 512, super: 1024 } as const;
+const ATTACK_BTNS = Btn.light | Btn.heavy | Btn.special | Btn.tech | Btn.rise | Btn.super;
 
-export type FighterState = "idle" | "walk" | "back" | "jump" | "attack" | "hit" | "block" | "knockdown" | "dodge" | "ko" | "win";
+export type FighterState = "idle" | "walk" | "back" | "crouch" | "jump" | "attack" | "hit" | "block" | "knockdown" | "dodge" | "thrown" | "ko" | "win";
 
 export interface Fighter {
   id: FighterId;
@@ -67,6 +80,11 @@ export interface Fighter {
   /** Rang de l'attaque dans l'enchaînement en cours (0 : premier coup). */
   chain: number;
   juggle: number;
+  /** Accroupi (au repos, en garde ou pendant un coup bas) : plus bas à toucher, pare les coups bas. */
+  crouching: boolean;
+  throwProtect: number;
+  /** Projection en arrière : la victime retombe de l'autre côté. */
+  throwBack: boolean;
 }
 
 export interface Projectile {
@@ -106,6 +124,8 @@ export type MatchEvent =
   | { type: "hit"; who: 0 | 1; damage: number; blocked: boolean; x: number; y: number; heavy: boolean; combo: number; counter: boolean }
   | { type: "projectile"; who: 0 | 1; move: MoveId }
   | { type: "clash"; x: number; y: number }
+  | { type: "grab"; who: 0 | 1 }
+  | { type: "tech"; who: 0 | 1; x: number; y: number }
   | { type: "jump"; who: 0 | 1 }
   | { type: "ko"; loser: 0 | 1 | null; timeout: boolean }
   | { type: "roundWin"; winner: 0 | 1 | null }
@@ -141,6 +161,9 @@ function makeFighter(id: FighterId, side: 0 | 1): Fighter {
     connected: false,
     chain: 0,
     juggle: 0,
+    crouching: false,
+    throwProtect: 0,
+    throwBack: false,
   };
 }
 
@@ -188,7 +211,7 @@ const setState = (f: Fighter, state: FighterState) => {
 };
 
 const grounded = (f: Fighter) => f.y <= 0 && f.state !== "jump";
-const actionable = (f: Fighter) => f.state === "idle" || f.state === "walk" || f.state === "back";
+const actionable = (f: Fighter) => f.state === "idle" || f.state === "walk" || f.state === "back" || f.state === "crouch";
 
 /** Bouton d'attaque mémorisé quelques images, pour qu'un appui un peu tôt ne soit pas perdu ; l'arrêt sur image ne l'use pas. */
 function bufferInput(f: Fighter, input: number, frame: number, tick = true) {
@@ -230,7 +253,8 @@ function dragon(f: Fighter, frame: number) {
 function wantedMove(f: Fighter, input: number, frame: number): MoveId | null {
   if (f.buffer.frames <= 0) return null;
   const b = f.buffer.btn;
-  if (b & Btn.light && b & Btn.heavy && f.meter >= METER_MAX) return "super";
+  if (b & Btn.super && f.meter >= METER_MAX) return "super";
+  if (b & Btn.light && b & Btn.heavy) return "throw";
   if (b & Btn.rise) return "rise";
   if (b & Btn.tech) return "tech";
   if (b & Btn.special) {
@@ -241,19 +265,26 @@ function wantedMove(f: Fighter, input: number, frame: number): MoveId | null {
     if (input & Btn.down) return "rise";
     return input & (f.facing === 1 ? Btn.right : Btn.left) ? "tech" : "special";
   }
-  if (b & Btn.heavy) return "heavy";
-  if (b & Btn.light) return "light";
+  const low = (input & Btn.down) !== 0;
+  if (b & Btn.heavy) return low ? "sweep" : "heavy";
+  if (b & Btn.light) return low ? "low" : "light";
   return null;
 }
 
-function startMove(m: Match, i: 0 | 1, id: MoveId, events: MatchEvent[]) {
+/** Saisissable : au sol, ni en l'air, ni étourdi, ni intouchable, ni tout juste sorti d'une garde. */
+const throwable = (o: Fighter) => grounded(o) && o.invuln <= 0 && o.throwProtect <= 0 && (actionable(o) || o.state === "attack");
+const inThrowRange = (f: Fighter, o: Fighter) => Math.abs(o.x - f.x) <= BODY * 2 + THROW_GAP;
+
+function startMove(m: Match, i: 0 | 1, id: MoveId, events: MatchEvent[], input = 0) {
   const f = m.f[i];
   if (id === "super") f.meter = 0;
+  if (id === "throw") f.throwBack = (input & (f.facing === 1 ? Btn.left : Btn.right)) !== 0;
   f.chain = f.state === "attack" && f.connected ? f.chain + 1 : 0;
   f.buffer = { btn: 0, frames: 0 };
   f.move = id;
   f.hitsDone = 0;
   f.connected = false;
+  f.crouching = f.def.moves[id].level === "low";
   if (f.state === "jump") f.airAttack = true;
   else {
     f.vx = 0;
@@ -265,7 +296,7 @@ function startMove(m: Match, i: 0 | 1, id: MoveId, events: MatchEvent[]) {
   events.push({ type: "attack", who: i, move: id });
 }
 
-const RANK: Record<MoveId, number> = { light: 0, heavy: 1, special: 2, tech: 2, rise: 2, super: 3 };
+const RANK: Record<MoveId, number> = { light: 0, low: 0, heavy: 1, sweep: 1, special: 2, tech: 2, rise: 2, super: 3, throw: 9 };
 
 /**
  * Enchaînements, sur un coup qui a porté (même en garde) : coups rapides en chaîne, puis coup fort,
@@ -275,8 +306,10 @@ function canCancel(f: Fighter, next: MoveId) {
   if (f.state !== "attack" || !f.move || !f.connected) return false;
   const mv = f.def.moves[f.move];
   if (f.t < mv.startup || f.t > mv.startup + mv.active + CANCEL_WINDOW) return false;
+  if (next === "throw" || f.move === "throw" || f.move === "sweep") return false;
   if (next === "super") return f.move !== "super";
-  if (f.move === "light") return next !== "light" || f.chain < LIGHT_CHAIN - 1;
+  // Coups rapides, debout ou bas, en chaîne : trois au plus.
+  if (RANK[f.move] === 0) return RANK[next] > 0 || f.chain < LIGHT_CHAIN - 1;
   return f.move === "heavy" && RANK[next] >= 2;
 }
 
@@ -289,24 +322,37 @@ function dodge(f: Fighter, rel: number) {
 
 function control(m: Match, i: 0 | 1, input: number, events: MatchEvent[]) {
   const f = m.f[i];
+  const o = m.f[1 - i]!;
   bufferInput(f, input, m.frame);
-  const want = wantedMove(f, input, m.frame);
+  let want = wantedMove(f, input, m.frame);
+  // Saisi : rapide + fort tout de suite dégage la projection.
+  if (f.state === "thrown") {
+    if (want === "throw" && f.t <= TECH_WINDOW) techThrow(m, i, events);
+    return;
+  }
   const fwd = f.facing === 1 ? Btn.right : Btn.left;
   const backBtn = f.facing === 1 ? Btn.left : Btn.right;
-  if (want && (actionable(f) || canCancel(f, want))) return startMove(m, i, want, events);
+  // Rapide + fort : projection au contact, furie à distance si la jauge est pleine, coup rapide sinon.
+  if (want === "throw" && !(actionable(f) && inThrowRange(f, o))) want = f.meter >= METER_MAX && f.state !== "jump" ? "super" : f.state === "jump" ? "heavy" : "light";
+  if (f.state === "jump" && want === "low") want = "light";
+  if (f.state === "jump" && want === "sweep") want = "heavy";
+  if (want && (actionable(f) || canCancel(f, want))) return startMove(m, i, want, events, input);
   if (want && f.state === "jump" && !f.airAttack && (want === "light" || want === "heavy")) return startMove(m, i, want, events);
+  if (f.state === "block") f.crouching = (input & Btn.down) !== 0;
   if (!actionable(f)) return;
   const pressed = input & ~f.prev;
+  f.crouching = false;
   // Touche de garde : avec une direction, esquive de ce côté ; seule, garde sur place.
   if (input & Btn.guard) {
     const dir = input & (fwd | backBtn);
     if (dir && dir !== (fwd | backBtn) && (pressed & (fwd | backBtn | Btn.guard)) !== 0) return dodge(f, dir & fwd ? 1 : -1);
-    if (f.state !== "idle") setState(f, "idle");
+    const low = (input & Btn.down) !== 0;
+    if (f.state !== (low ? "crouch" : "idle")) setState(f, low ? "crouch" : "idle");
+    f.crouching = low;
     f.vx = 0;
     return;
   }
-  // Esquive : double appui d'une direction, ou bas + arrière (une seule combinaison, plus accessible).
-  if (input & Btn.down && pressed & backBtn) return dodge(f, -1);
+  // Esquive : double appui d'une direction.
   if (!(input & Btn.down) && pressed & (fwd | backBtn)) {
     const rel = pressed & fwd ? 1 : -1;
     if (f.tap.rel === rel && m.frame - f.tap.at <= DOUBLE_TAP) return dodge(f, rel);
@@ -318,6 +364,13 @@ function control(m: Match, i: 0 | 1, input: number, events: MatchEvent[]) {
     f.vx = (input & fwd ? 1 : input & backBtn ? -1 : 0) * f.facing * f.def.walk * 1.1;
     f.airAttack = false;
     events.push({ type: "jump", who: i });
+    return;
+  }
+  // Bas : accroupi, immobile ; avec arrière, garde basse.
+  if (input & Btn.down) {
+    if (f.state !== "crouch") setState(f, "crouch");
+    f.crouching = true;
+    f.vx = 0;
     return;
   }
   if (input & fwd && !(input & backBtn)) {
@@ -338,16 +391,24 @@ const guarding = (f: Fighter, input: number) => {
   return grounded(f) && (f.state === "block" || (actionable(f) && (input & (backBtn | Btn.guard)) !== 0));
 };
 
-function applyHit(m: Match, att: 0 | 1, mv: Move, id: MoveId, x: number, y: number, inputs: [number, number], events: MatchEvent[], hitsLeft = 1) {
+/** Une garde debout ne pare pas un coup bas ; une garde accroupie ne pare pas une attaque plongeante (sautée). */
+function parries(v: Fighter, input: number, mv: Move, overhead: boolean) {
+  if (mv.grab || !guarding(v, input)) return false;
+  const low = (input & Btn.down) !== 0;
+  return mv.level === "low" ? low : overhead ? !low : true;
+}
+
+function applyHit(m: Match, att: 0 | 1, mv: Move, id: MoveId, x: number, y: number, inputs: [number, number], events: MatchEvent[], hitsLeft = 1, overhead = false) {
   const a = m.f[att];
   const v = m.f[1 - att]!;
   const dir = Math.sign(v.x - x) || a.facing;
   const per = mv.damage / (mv.hits ?? 1);
   if (a.move === id) a.connected = true;
-  if (guarding(v, inputs[(1 - att) as 0 | 1])) {
+  if (parries(v, inputs[(1 - att) as 0 | 1], mv, overhead)) {
     const chip = Math.round(per * 0.12);
     v.hp = Math.max(1, v.hp - chip);
     setState(v, "block");
+    v.crouching = (inputs[(1 - att) as 0 | 1] & Btn.down) !== 0;
     v.stun = mv.blockstun;
     v.vx = dir * mv.push * SLIDE;
     a.meter = Math.min(METER_MAX, a.meter + per * 0.6);
@@ -371,6 +432,7 @@ function applyHit(m: Match, att: 0 | 1, mv: Move, id: MoveId, x: number, y: numb
   const vm = v.move && v.state === "attack" ? v.def.moves[v.move] : null;
   if (vm?.armor && v.t < vm.startup + vm.active && v.hp > 0) return;
   v.move = null;
+  v.crouching = false;
   const last = hitsLeft <= 1;
   if (v.hp <= 0 || (mv.knockdown && last) || v.y > 0) {
     setState(v, "knockdown");
@@ -385,7 +447,8 @@ function applyHit(m: Match, att: 0 | 1, mv: Move, id: MoveId, x: number, y: numb
 }
 
 /** À terre, on ne se fait plus toucher ; en l'air après un coup, quelques fois encore. */
-const hittable = (o: Fighter) => o.invuln <= 0 && o.state !== "ko" && (o.state !== "knockdown" || (o.y > 0.2 && o.juggle < JUGGLES));
+const hittable = (o: Fighter) => o.invuln <= 0 && o.state !== "ko" && o.state !== "thrown" && (o.state !== "knockdown" || (o.y > 0.2 && o.juggle < JUGGLES));
+const height = (o: Fighter) => (o.crouching ? CROUCH_HEIGHT : STAND_HEIGHT);
 
 /** Zone de coup de l'attaque en cours, si elle est active à cette image. */
 function activeBox(f: Fighter): { mv: Move; from: number; to: number } | null {
@@ -415,14 +478,55 @@ function attackFrame(m: Match, i: 0 | 1, inputs: [number, number], events: Match
     events.push({ type: "projectile", who: i, move: f.move });
     return;
   }
+  if (mv.grab) return grabFrame(m, i, mv, inputs, events);
   const box = activeBox(f);
   if (!box || !hittable(o)) return;
   // Plusieurs coups : un par tranche des images actives.
   if (Math.floor(k / step) < f.hitsDone || f.hitsDone >= hits) return;
   const top = f.y + 1.8;
-  if (o.x + BODY < box.from || o.x - BODY > box.to || o.y > top || o.y + 1.7 < f.y) return;
+  if (o.x + BODY < box.from || o.x - BODY > box.to || o.y > top || o.y + height(o) < f.y) return;
   f.hitsDone++;
-  applyHit(m, i, mv, f.move, (Math.max(box.from, o.x - BODY) + Math.min(box.to, o.x + BODY)) / 2, f.y + 1.2, inputs, events, hits - f.hitsDone + 1);
+  const y = mv.level === "low" ? f.y + 0.4 : f.y + 1.2;
+  applyHit(m, i, mv, f.move, (Math.max(box.from, o.x - BODY) + Math.min(box.to, o.x + BODY)) / 2, y, inputs, events, hits - f.hitsDone + 1, f.y > 0.3);
+}
+
+/** Projection : saisit à la première image active, tient la victime, puis la jette (de l'autre côté si en arrière). */
+function grabFrame(m: Match, i: 0 | 1, mv: Move, inputs: [number, number], events: MatchEvent[]) {
+  const f = m.f[i];
+  const o = m.f[1 - i]!;
+  const k = f.t - mv.startup;
+  if (k === 0 && !f.connected && throwable(o) && inThrowRange(f, o)) {
+    f.connected = true;
+    o.move = null;
+    o.crouching = false;
+    o.vx = 0;
+    setState(o, "thrown");
+    o.facing = (-f.facing) as 1 | -1;
+    events.push({ type: "grab", who: i });
+  }
+  if (!f.connected || o.state !== "thrown") return;
+  o.x = f.x + f.facing * (BODY * 2 + 0.05);
+  if (k < THROW_HOLD) return;
+  if (f.throwBack) {
+    o.x = f.x - f.facing * (BODY * 2 + 0.05);
+    f.facing = (-f.facing) as 1 | -1;
+  }
+  f.hitsDone++;
+  applyHit(m, i, mv, "throw", (f.x + o.x) / 2, 1.1, inputs, events);
+}
+
+/** Dégagement : les deux combattants se repoussent, sans dégâts. */
+function techThrow(m: Match, victim: 0 | 1, events: MatchEvent[]) {
+  const v = m.f[victim];
+  const a = m.f[1 - victim]!;
+  for (const f of [v, a]) {
+    f.move = null;
+    f.connected = false;
+    setState(f, "block");
+    f.stun = 14;
+    f.vx = Math.sign(f.x - (f === v ? a.x : v.x) || f.facing * -1) * 1.2 * SLIDE;
+  }
+  events.push({ type: "tech", who: victim, x: (v.x + a.x) / 2, y: 1.2 });
 }
 
 function physics(f: Fighter) {
@@ -482,13 +586,20 @@ function updateStates(m: Match) {
     }
     if (f.state === "jump" && f.move && f.t >= totalFrames(f.def.moves[f.move])) f.move = null;
     if (f.state === "dodge" && f.t >= 18) setState(f, "idle");
-    if ((f.state === "hit" || f.state === "block") && --f.stun <= 0) setState(f, "idle");
+    if (f.throwProtect > 0) f.throwProtect--;
+    if ((f.state === "hit" || f.state === "block") && --f.stun <= 0) {
+      setState(f, f.crouching ? "crouch" : "idle");
+      f.throwProtect = THROW_PROTECT;
+    }
+    // Saisie orpheline (lanceur interrompu) : la victime se relève.
+    if (f.state === "thrown" && f.t > THROW_HOLD + 20) setState(f, "idle");
     if (f.state === "knockdown" && f.hp > 0 && f.y <= 0 && --f.stun <= 0) {
       setState(f, "idle");
       f.combo = 0;
       f.invuln = WAKEUP_INVULN;
     }
-    if (f.state === "idle" || f.state === "walk" || f.state === "back") f.combo = 0;
+    if (actionable(f)) f.combo = 0;
+    if (f.state !== "crouch" && f.state !== "block" && !(f.state === "attack" && f.move && f.def.moves[f.move].level === "low")) f.crouching = false;
     if (f.state !== "knockdown") f.juggle = 0;
   }
 }
@@ -516,7 +627,7 @@ function moveProjectiles(m: Match, inputs: [number, number], events: MatchEvent[
     const o = m.f[1 - p.owner]!;
     const mv = m.f[p.owner].def.moves[p.move];
     if (Math.abs(p.x) > STAGE_HALF + 2) p.life = 0;
-    else if (hittable(o) && Math.abs(o.x - p.x) < BODY + mv.projectile!.size / 2 && p.y > o.y + 0.2 && p.y < o.y + 1.8) {
+    else if (hittable(o) && Math.abs(o.x - p.x) < BODY + mv.projectile!.size / 2 && p.y > o.y + 0.2 && p.y < o.y + height(o) + 0.05) {
       p.life = 0;
       applyHit(m, p.owner, mv, p.move, p.x, p.y, inputs, events, mv.hits ?? 1);
     }
