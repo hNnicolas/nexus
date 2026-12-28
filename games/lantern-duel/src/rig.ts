@@ -129,7 +129,7 @@ const RIGIFY: Record<string, string> = {
 
 /** Nom Mixamo d'un os (Mixamo, Biped, VRoid…), sans le préfixe ni le suffixe d'export ; le chargeur remplace les espaces par « _ ». */
 export function mixamoName(name: string): string {
-  const n = name.replace(/^mixamorig:?/, "").replace(/_\d+$/, "");
+  const n = name.replace(/^mixamorig\d*:?/, "").replace(/_\d+$/, "");
   const biped = /^Bip0*1[ _](.+)$/.exec(n);
   if (biped) return BIPED[biped[1]!.replace(/_/g, " ")] ?? n;
   const vroid = /^J_Bip_(.+)$/.exec(n);
@@ -151,15 +151,23 @@ interface Pair {
   offset: THREE.Quaternion;
 }
 
-/** Premier descendant apparié : donne la direction de l'os au repos. */
-function childDir(bone: THREE.Object3D, paired: Set<THREE.Object3D>): THREE.Vector3 | null {
-  let child: THREE.Object3D | undefined;
-  bone.traverse((o) => {
-    if (!child && o !== bone && paired.has(o)) child = o;
+const dirTo = (from: THREE.Object3D, to: THREE.Object3D) => to.getWorldPosition(new THREE.Vector3()).sub(from.getWorldPosition(new THREE.Vector3())).normalize();
+
+/**
+ * Direction au repos d'un os de chaque squelette, vers un même homologue descendant des deux côtés.
+ * Les hiérarchies diffèrent (clavicules sous le cou dans un Biped, sous le buste ailleurs) : viser « le premier enfant » de chacun
+ * ferait comparer le cou → tête de l'un au cou → clavicule de l'autre.
+ */
+function pairDirs(a: THREE.Object3D, b: THREE.Object3D, partner: Map<THREE.Object3D, THREE.Object3D>): [THREE.Vector3, THREE.Vector3] | null {
+  let found: [THREE.Vector3, THREE.Vector3] | null = null;
+  a.traverse((o) => {
+    if (found || o === a) return;
+    const t = partner.get(o);
+    let up = t?.parent;
+    while (up && up !== b) up = up.parent;
+    if (t && up === b) found = [dirTo(a, o), dirTo(b, t)];
   });
-  if (!child) return null;
-  const a = bone.getWorldPosition(new THREE.Vector3());
-  return child.getWorldPosition(new THREE.Vector3()).sub(a).normalize();
+  return found;
 }
 
 /** Repère du bassin : vers le haut et de la hanche droite à la gauche. */
@@ -190,8 +198,7 @@ export function retargetToMixamo(clips: THREE.AnimationClip[], source: THREE.Obj
     const b = tgt.get(t);
     return a && b ? [{ a, b }] : [];
   });
-  const srcPaired = new Set(raw.map((p) => p.a));
-  const tgtPaired = new Set<THREE.Object3D>(raw.map((p) => p.b));
+  const partner = new Map<THREE.Object3D, THREE.Object3D>(raw.map((p) => [p.a, p.b]));
   // Orientation d'ensemble d'abord (repère du bassin) : un modèle tourné vers l'arrière donnerait sinon,
   // os par os, des demi-tours d'axe arbitraire.
   const frame = (h?: THREE.Object3D, up?: THREE.Object3D, l?: THREE.Object3D, r?: THREE.Object3D) => (h && up && l && r ? hipsFrame(h, up, l, r) : null);
@@ -203,9 +210,8 @@ export function retargetToMixamo(clips: THREE.AnimationClip[], source: THREE.Obj
     const tgtRest = b.getWorldQuaternion(new THREE.Quaternion());
     const align = facing.clone();
     if (a.name !== "pelvis") {
-      const ds = childDir(a, srcPaired);
-      const dt = childDir(b, tgtPaired);
-      if (ds && dt) align.premultiply(new THREE.Quaternion().setFromUnitVectors(dt.applyQuaternion(facing), ds));
+      const dirs = pairDirs(a, b, partner);
+      if (dirs) align.premultiply(new THREE.Quaternion().setFromUnitVectors(dirs[1].applyQuaternion(facing), dirs[0]));
     }
     return { src: a, tgt: b, offset: srcRest.invert().multiply(align).multiply(tgtRest) };
   });
@@ -290,4 +296,45 @@ export function retargetToMixamo(clips: THREE.AnimationClip[], source: THREE.Obj
     return new THREE.AnimationClip(clip.name, clip.duration, tracks);
   });
   return out;
+}
+
+/** Cou puis tête, avec la direction du regard au repos dans le repère de chaque os. */
+export type Gaze = { bone: THREE.Object3D; fwd: THREE.Vector3; share: number }[];
+
+/** À appeler au repos : l'avant du corps se déduit des hanches, (gauche − droite) × haut. */
+export function createGaze(root: THREE.Object3D): Gaze {
+  const bones = new Map<string, THREE.Object3D>();
+  root.traverse((o) => o instanceof THREE.Bone && !bones.has(mixamoName(o.name)) && bones.set(mixamoName(o.name), o));
+  root.updateMatrixWorld(true);
+  const [l, r] = [bones.get("LeftUpLeg"), bones.get("RightUpLeg")];
+  if (!l || !r) return [];
+  const fwd = dirTo(r, l).cross(new THREE.Vector3(0, 1, 0)).normalize();
+  return (["Neck", "Head"] as const).flatMap((name, i) => {
+    const bone = bones.get(name);
+    return bone ? [{ bone, share: i ? 1 : 0.4, fwd: fwd.clone().applyQuaternion(bone.getWorldQuaternion(new THREE.Quaternion()).invert()) }] : [];
+  });
+}
+
+const _gq = new THREE.Quaternion();
+const _gc = new THREE.Quaternion();
+const _gi = new THREE.Quaternion();
+const _gp = new THREE.Vector3();
+
+/** Après l'animation : tourne le cou puis la tête vers `target` (monde), d'au plus `max` radians, au poids `weight`. */
+export function applyGaze(gaze: Gaze, target: THREE.Vector3, weight: number, max = THREE.MathUtils.degToRad(50)) {
+  if (weight < 0.02 || !gaze.length) return;
+  gaze[0]!.bone.parent?.updateMatrixWorld(true);
+  for (const g of gaze) {
+    g.bone.updateMatrixWorld(true);
+    g.bone.getWorldQuaternion(_gq);
+    const cur = g.fwd.clone().applyQuaternion(_gq);
+    const dir = target.clone().sub(g.bone.getWorldPosition(_gp)).normalize();
+    _gc.setFromUnitVectors(cur, dir);
+    const angle = 2 * Math.acos(Math.min(1, Math.abs(_gc.w)));
+    const k = g.share * weight * (angle > max ? max / angle : 1);
+    _gc.slerp(_gi.identity(), 1 - k);
+    g.bone.parent!.getWorldQuaternion(_gi).invert();
+    g.bone.quaternion.copy(_gi.multiply(_gc.multiply(_gq)));
+    g.bone.updateMatrixWorld(true);
+  }
 }

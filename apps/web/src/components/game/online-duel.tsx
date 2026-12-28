@@ -7,6 +7,7 @@ import { FIGHTERS, FIGHTER_IDS, STAGES, STAGE_IDS, type FighterId, type StageId 
 import { PLAYER_NAME_MAX, ROOM_CODE_LENGTH, isRoomCode, type DuelRoomInfo } from "@nexus/shared-types";
 import { useAuth } from "@/components/auth/auth-provider";
 import { DuelPlayer, type OnlineFight } from "@/components/game/duel-player";
+import { FighterCard, FighterSummary } from "@/components/game/fighter-card";
 import { DuelClient, createDuelRoom, duelTokenKey, type DuelSnapshot } from "@/lib/duel-realtime";
 import { REALTIME_URL } from "@/lib/realtime";
 
@@ -321,22 +322,12 @@ function Lobby({ client, room, seat, error, onLeave }: { client: DuelClient; roo
 
       <fieldset>
         <legend className="text-lg font-medium">Votre combattant</legend>
-        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {FIGHTER_IDS.map((fid) => {
-            const f = FIGHTERS[fid];
-            return (
-              <label key={fid} className="cursor-pointer rounded-xl border-2 border-ivory/15 bg-ivory/5 px-3 py-2 has-checked:border-[#ffb46b] has-checked:bg-[#ffb46b]/10 has-focus-visible:outline-2 has-focus-visible:outline-ivory">
-                <input type="radio" name="duel-online-fighter" value={fid} checked={me?.fighter === fid} onChange={() => client.send({ type: "pick", fighter: fid })} className="sr-only" />
-                <span className="flex items-center gap-2 font-semibold">
-                  <span aria-hidden="true" className="size-3 rounded-full" style={{ background: f.color }} />
-                  {f.name}
-                  {me?.fighter === fid && <span className="ml-auto text-xs text-[#ffb46b]">✓</span>}
-                </span>
-                <span className="block text-xs text-silver">{f.title}</span>
-              </label>
-            );
-          })}
+        <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6">
+          {FIGHTER_IDS.map((fid) => (
+            <FighterCard key={fid} id={fid} name="duel-online-fighter" checked={me?.fighter === fid} onSelect={() => client.send({ type: "pick", fighter: fid })} />
+          ))}
         </div>
+        {me?.fighter && me.fighter in FIGHTERS && <FighterSummary id={me.fighter as FighterId} />}
       </fieldset>
 
       {isHost ? (

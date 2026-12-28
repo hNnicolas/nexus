@@ -4,7 +4,7 @@ import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
 import { cpuInput, createCpu, type Difficulty } from "./ai";
 import { buildAvatar } from "./avatar";
-import { retargetToMixamo } from "./rig";
+import { applyGaze, createGaze, retargetToMixamo, type Gaze } from "./rig";
 import { FIGHTERS, type FighterId } from "./fighters";
 import { HASH_EVERY, Lockstep, stateHash, type DuelLink } from "./netplay";
 import { STAGES, type StageId } from "./stages";
@@ -142,7 +142,12 @@ type View = {
   px: number;
   py: number;
   yaw: number;
+  /** Cou et tête tournés vers l'adversaire. */
+  gaze: Gaze;
+  gazeWeight: number;
 };
+
+const _gt = new THREE.Vector3();
 
 export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle | null {
   if (!hasWebGL2()) {
@@ -582,12 +587,13 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
     const holder = new THREE.Group();
     holder.add(root);
     scene.add(holder);
+    const gaze = createGaze(holder);
     const mixer = new THREE.AnimationMixer(root);
     const actions: Record<string, THREE.AnimationAction> = {};
     for (const c of clips) actions[c.name] = mixer.clipAction(c);
     actions[def.idle]?.play();
     const f = match.f[side];
-    return { root: holder, mixer, actions, twins: {}, playing: actions[def.idle] ?? null, current: def.idle, key: "", px: f.x, py: f.y, yaw: f.facing * (Math.PI / 2) };
+    return { root: holder, mixer, actions, twins: {}, playing: actions[def.idle] ?? null, current: def.idle, key: "", px: f.x, py: f.y, yaw: f.facing * (Math.PI / 2), gaze, gazeWeight: 0 };
   };
 
   Promise.all(loads)
@@ -797,7 +803,26 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
       action.timeScale = 0;
       action.time = t < mv.startup ? (t / mv.startup) * hitAt : Math.min(d, hitAt + ((t - mv.startup) / (mv.active + mv.recovery)) * (d - hitAt));
     }
-    if (!frozen) v.mixer.update(dt);
+    if (!frozen) {
+      v.mixer.update(dt);
+      lookAtOpponent(v, i, dt);
+    }
+  };
+
+  /** Après l'animation, le cou puis la tête se tournent vers la tête de l'adversaire (angle borné, fondu selon l'état). */
+  const lookAtOpponent = (v: View, i: 0 | 1, dt: number) => {
+    const f = match.f[i];
+    const o = match.f[1 - i]!;
+    const want = f.state === "idle" || f.state === "walk" || f.state === "back" || f.state === "block" || f.state === "jump" ? 0.85 : f.state === "attack" ? 0.5 : 0;
+    v.gazeWeight += (want - v.gazeWeight) * (1 - Math.exp(-dt * 10));
+    const other = views[1 - i]?.gaze.at(-1)?.bone;
+    if (other) other.getWorldPosition(_gt);
+    else _gt.set(o.x, o.y + 1.6, 0);
+    // Le regard reste dans le plan du combat.
+    v.root.updateMatrixWorld(true);
+    const head = v.gaze.at(-1)?.bone.getWorldPosition(new THREE.Vector3());
+    if (head) _gt.z = head.z;
+    applyGaze(v.gaze, _gt, v.gazeWeight);
   };
 
   let lastEmit = 0;
