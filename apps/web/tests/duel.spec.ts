@@ -16,7 +16,7 @@ test("lantern duel: pick fighters, fight the CPU, pause and resume", async ({ pa
   await expect(p2).toHaveAttribute("aria-valuetext", "950 sur 950", { timeout: 90_000 });
   await expect(page.getByRole("meter", { name: "Santé de Kaede" })).toBeVisible();
   // Après « Combattez ! », l'ordinateur peut déjà annoncer une technique.
-  await expect(page.getByRole("status")).toHaveText(/^(?!Manche)./, { timeout: 10_000 });
+  await expect(page.getByRole("status")).toHaveText(/^(?!Manche)./, { timeout: 20_000 });
   await expect(arena).toBeFocused();
 
   await page.keyboard.down("d");

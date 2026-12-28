@@ -72,7 +72,7 @@ const PAD: { label: string; mask: number; cls: string }[] = [
   { label: "Haut (sauter)", mask: Btn.up, cls: "col-start-2" },
   { label: "Gauche", mask: Btn.left, cls: "col-start-1 row-start-2" },
   { label: "Droite", mask: Btn.right, cls: "col-start-3 row-start-2" },
-  { label: "Bas (esquive avec une direction)", mask: Btn.down, cls: "col-start-2 row-start-3" },
+  { label: "Bas (esquive avec arrière)", mask: Btn.down, cls: "col-start-2 row-start-3" },
 ];
 /** Boutons d'attaque tactiles : le nom du coup du combattant choisi est lu par les lecteurs d'écran. */
 const ATTACKS: { move: MoveId; label: string; short: string; mask: number }[] = [
@@ -292,11 +292,13 @@ export function DuelPlayer({ online }: { online?: OnlineFight } = {}) {
                   </>
                 )}
                 <dt className="text-silver">Défense</dt>
-                <dd>Reculer pour se mettre en garde, bas + direction pour esquiver, haut pour sauter</dd>
+                <dd>Reculer pour se mettre en garde, double appui d’une direction ou bas + arrière pour esquiver, haut pour sauter</dd>
                 <dt className="text-silver">Manette</dt>
                 <dd>Stick ou croix, A sauter, X rapide, Y fort, B spéciale, LB technique, LT envol, RB furie</dd>
-                <dt className="text-silver">Combinaisons</dt>
-                <dd>Avant + spéciale lance la technique, bas + spéciale la technique d’envol</dd>
+                <dt className="text-silver">Techniques</dt>
+                <dd>Quart de cercle bas → avant + spéciale (ou avant + spéciale) : technique ; avant, bas, bas-avant + spéciale (ou bas + spéciale) : envol ; deux quarts de cercle + spéciale, jauge pleine : furie</dd>
+                <dt className="text-silver">Enchaînements</dt>
+                <dd>Sur un coup qui porte : jusqu’à trois coups rapides, puis un coup fort, puis une spéciale ou une technique ; la furie conclut n’importe quel coup. Frapper un adversaire en pleine attaque est un contre, plus fort.</dd>
                 <dt className="text-silver">Écran tactile</dt>
                 <dd>Croix à gauche, six boutons d’attaque à droite, dont un par technique</dd>
               </dl>
@@ -341,7 +343,7 @@ export function DuelPlayer({ online }: { online?: OnlineFight } = {}) {
       <p id={helpId} className="sr-only">
         {online
           ? "ZQSD ou les flèches pour bouger, J, K et L pour attaquer, U et I pour les techniques. Reculer pour se mettre en garde. Duel en ligne : pas de pause."
-          : "Joueur 1 : ZQSD pour bouger, J, K et L pour attaquer, U et I pour les techniques. Reculer pour se mettre en garde. Échap pour la pause."}
+          : "Joueur 1 : ZQSD pour bouger, J, K et L pour attaquer, U et I pour les techniques. Reculer pour se mettre en garde, double appui d’une direction pour esquiver. Les coups qui portent s’enchaînent : rapide, fort, puis technique. Échap pour la pause."}
       </p>
 
       {a && b && phase !== "loading" && (
