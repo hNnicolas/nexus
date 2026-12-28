@@ -52,13 +52,14 @@ test("lantern duel: training without timer, health refills and the pause lists t
   await expect(page.getByRole("status")).toHaveText(/^(?!Entraînement)./, { timeout: 20_000 });
 
   await expect(async () => {
+    // Rendu logiciel de la CI : le jeu y tourne au ralenti, la marche doit durer pour arriver à portée.
     await page.keyboard.down("d");
-    await page.waitForTimeout(250);
+    await page.waitForTimeout(600);
     await page.keyboard.up("d");
     await page.keyboard.press("k");
     // Sur une machine lente, la santé peut remonter avant d'être affichée : le compteur de dégâts, lui, reste à l'écran.
-    await expect(page.getByText(/^\d+ dégâts$/)).toBeVisible({ timeout: 2_500 });
-  }).toPass({ timeout: 30_000 });
+    await expect(page.getByText(/^\d+ dégâts$/)).toBeVisible({ timeout: 4_000 });
+  }).toPass({ timeout: 60_000 });
   await expect(p2).toHaveAttribute("aria-valuenow", "950", { timeout: 10_000 });
 
   await page.keyboard.press("Escape");

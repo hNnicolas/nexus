@@ -17,7 +17,7 @@ async function api(path, auth) {
 
 async function fetchAsset(asset) {
   const dir = join(CACHE, "sketchfab", asset.id);
-  const info = await api(`/models/${asset.uid}`, false);
+  const info = await api(`/models/${asset.uid}`, !!token);
   const license = ALLOWED[info.license?.label];
   if (!license) throw new Error(`licence refusée : ${info.license?.label ?? "inconnue"}`);
 
@@ -42,7 +42,9 @@ async function fetchAsset(asset) {
   return [await download(links.glb.url, dest)];
 }
 
-const sources = (await loadSources()).filter((a) => a.source === "sketchfab");
+// Ids en argument : ne télécharge que ceux-là.
+const only = process.argv.slice(2);
+const sources = (await loadSources()).filter((a) => a.source === "sketchfab" && (!only.length || only.includes(a.id)));
 for (const asset of sources) {
   try {
     const r = await fetchAsset(asset);

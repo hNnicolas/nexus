@@ -1316,7 +1316,7 @@
       "Marcus Rain Skoog"
     ],
     "license": "CC BY 4.0",
-    "url": "https://sketchfab.com/3d-models/11268b10989246c981d872849cc8bb8e",
+    "url": "https://sketchfab.com/3d-models/the-winged-huntress-11268b10989246c981d872849cc8bb8e",
     "source": "Sketchfab",
     "game": "lantern-duel",
     "use": "Vesna, la chasseresse ailée"
@@ -1327,10 +1327,43 @@
       "outcast945"
     ],
     "license": "CC BY 4.0",
-    "url": "https://sketchfab.com/3d-models/a71531292a9f4c41bacda65c740de274",
+    "url": "https://sketchfab.com/3d-models/diana-the-female-knight-vol2-a71531292a9f4c41bacda65c740de274",
     "source": "Sketchfab",
     "game": "lantern-duel",
     "use": "Diane, la chevalière"
+  },
+  {
+    "name": "Kunai",
+    "authors": [
+      "Ahsan.Faraz"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/kunai-456b380cd3ed4da38e9befbd59f3148f",
+    "source": "Sketchfab",
+    "game": "lantern-duel",
+    "use": "Kunaï d'Ayame"
+  },
+  {
+    "name": "Shuriken",
+    "authors": [
+      "equilibre"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/shuriken-89a5d6a38b2449a98dbcfc320209c532",
+    "source": "Sketchfab",
+    "game": "lantern-duel",
+    "use": "Shuriken de Sora"
+  },
+  {
+    "name": "Chinese \\ Japanese paper lantern chochin",
+    "authors": [
+      "DeepDown"
+    ],
+    "license": "CC BY 4.0",
+    "url": "https://sketchfab.com/3d-models/chinese-japanese-paper-lantern-chochin-20bcc5d20f2847f88aef3a267275d16c",
+    "source": "Sketchfab",
+    "game": "lantern-duel",
+    "use": "Lanterne de Lumi"
   },
   {
     "name": "Japanese Taiko Drum",

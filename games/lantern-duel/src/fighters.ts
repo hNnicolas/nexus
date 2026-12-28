@@ -1,3 +1,5 @@
+import type { Prop, PropModel } from "./props";
+
 /** Une attaque : durées en images (60 par seconde), distances en mètres devant le combattant. */
 export interface Move {
   name: string;
@@ -23,8 +25,8 @@ export interface Move {
   invuln?: [number, number];
   /** Élan vertical au départ (m/s) : l'attaque décolle du sol. */
   launch?: number;
-  /** `y` : hauteur de vol, 1 m par défaut ; une onde rase le sol. `color` : teinte de l'effet, couleur du combattant par défaut. */
-  projectile?: { speed: number; life: number; kind: "orb" | "bolt" | "star" | "fire" | "wave"; size: number; y?: number; color?: string };
+  /** `y` : hauteur de vol, 1 m par défaut ; une onde rase le sol. `color` : teinte de l'effet, couleur du combattant par défaut. `model` : objet lancé. */
+  projectile?: { speed: number; life: number; kind: "orb" | "bolt" | "star" | "fire" | "wave"; size: number; y?: number; color?: string; model?: PropModel };
 }
 
 /** `tech` : avant + spéciale, `rise` : bas + spéciale. */
@@ -65,6 +67,8 @@ export interface FighterDef {
   art: { clip: string; t: number };
   /** Kanji de l'écran de sélection et du face-à-face. */
   emblem: string;
+  /** Armes et objets tenus en main. */
+  props?: Prop[];
   color: string;
   health: number;
   walk: number;
@@ -130,6 +134,7 @@ export const FIGHTERS: Record<FighterId, FighterDef> = {
     idle: "Sword_Idle",
     art: { clip: "Spell_Simple_Shoot", t: 0.35 },
     emblem: "光",
+    props: [{ model: "duel_chochin", hand: "Left" }],
     color: "#c69bff",
     health: 900,
     walk: 2.9,
@@ -176,6 +181,7 @@ export const FIGHTERS: Record<FighterId, FighterDef> = {
     idle: "Sword_Idle",
     art: { clip: "Punch_Cross", t: 0.45 },
     emblem: "影",
+    props: [{ model: "duel_shuriken", hand: "Right" }],
     color: "#ffd166",
     health: 950,
     walk: 3.3,
@@ -185,10 +191,10 @@ export const FIGHTERS: Record<FighterId, FighterDef> = {
     moves: {
       light: { name: "Direct", clip: "Punch_Jab", startup: 5, active: 3, recovery: 9, damage: 48, reach: [0.3, 1.2], hitstun: 15, blockstun: 9, push: 0.3 },
       heavy: { name: "Cross", clip: "Punch_Cross", startup: 11, active: 4, recovery: 17, damage: 105, reach: [0.3, 1.5], hitstun: 22, blockstun: 14, push: 0.7 },
-      special: { name: "Shuriken", clip: "OverhandThrow", startup: 10, active: 1, recovery: 20, damage: 70, reach: [0, 0], hitstun: 16, blockstun: 10, push: 0.4, projectile: { speed: 14, life: 70, kind: "bolt", size: 0.2 } },
-      tech: { name: "Shuriken de braise", clip: "OverhandThrow", startup: 14, active: 1, recovery: 22, damage: 90, reach: [0, 0], hitstun: 22, blockstun: 12, push: 0.6, projectile: { speed: 11, life: 90, kind: "fire", size: 0.35, color: "#ff7a2f" } },
+      special: { name: "Shuriken", clip: "OverhandThrow", startup: 10, active: 1, recovery: 20, damage: 70, reach: [0, 0], hitstun: 16, blockstun: 10, push: 0.4, projectile: { speed: 14, life: 70, kind: "bolt", size: 0.2, model: "duel_shuriken" } },
+      tech: { name: "Shuriken de braise", clip: "OverhandThrow", startup: 14, active: 1, recovery: 22, damage: 90, reach: [0, 0], hitstun: 22, blockstun: 12, push: 0.6, projectile: { speed: 11, life: 90, kind: "fire", size: 0.35, color: "#ff7a2f", model: "duel_shuriken" } },
       rise: { name: "Ressort du toit", clip: "Roll", startup: 3, active: 14, recovery: 24, damage: 105, reach: [0, 1.1], hitstun: 28, blockstun: 14, push: 0.8, launch: 9, invuln: [0, 6], knockdown: true },
-      super: { name: "Pluie de shuriken", clip: "OverhandThrow", startup: 12, active: 24, recovery: 24, damage: 270, reach: [0, 0], hitstun: 30, blockstun: 16, push: 0.5, hits: 4, projectile: { speed: 15, life: 70, kind: "bolt", size: 0.3 } },
+      super: { name: "Pluie de shuriken", clip: "OverhandThrow", startup: 12, active: 24, recovery: 24, damage: 270, reach: [0, 0], hitstun: 30, blockstun: 16, push: 0.5, hits: 4, projectile: { speed: 15, life: 70, kind: "bolt", size: 0.3, model: "duel_shuriken" } },
     },
   },
   yuna: {
@@ -285,8 +291,8 @@ export const FIGHTERS: Record<FighterId, FighterDef> = {
   },
   akane: {
     name: "Akane",
-    title: "La lame au fourreau",
-    description: "Son sabre reste au fourreau : tranchants de la main à longue portée et croissant écarlate lancé d'un revers.",
+    title: "La lame du iai",
+    description: "Maîtresse du iai : son sabre jaillit à longue portée et son croissant écarlate part d'un revers.",
     look: { model: "duel_samurai", height: 1.7 },
     idle: "Sword_Idle",
     art: { clip: "Sword_Regular_C", t: 0.45 },
@@ -298,7 +304,7 @@ export const FIGHTERS: Record<FighterId, FighterDef> = {
     jump: 8.5,
     stats: { power: 4, speed: 3, range: 4 },
     moves: {
-      light: { name: "Tranchant de la main", clip: "Sword_Regular_A", startup: 6, active: 3, recovery: 10, damage: 52, reach: [0.3, 1.5], hitstun: 15, blockstun: 9, push: 0.35 },
+      light: { name: "Taille éclair", clip: "Sword_Regular_A", startup: 6, active: 3, recovery: 10, damage: 52, reach: [0.3, 1.5], hitstun: 15, blockstun: 9, push: 0.35 },
       heavy: { name: "Iai", clip: "Sword_Regular_C", startup: 12, active: 4, recovery: 18, damage: 115, reach: [0.3, 1.8], hitstun: 22, blockstun: 15, push: 0.7, lunge: 0.6 },
       special: { name: "Pas glissé", clip: "Sword_Dash", startup: 10, active: 10, recovery: 20, damage: 105, reach: [0, 1.4], hitstun: 24, blockstun: 14, push: 0.8, lunge: 2.4 },
       tech: { name: "Croissant écarlate", clip: "Sword_Regular_B", startup: 14, active: 1, recovery: 22, damage: 95, reach: [0, 0], hitstun: 22, blockstun: 14, push: 0.6, projectile: { speed: 11, life: 90, kind: "bolt", size: 0.45, color: "#ff4d6d", y: 1.1 } },
@@ -337,6 +343,7 @@ export const FIGHTERS: Record<FighterId, FighterDef> = {
     idle: "Sword_Idle",
     art: { clip: "Melee_Hook", t: 0.45 },
     emblem: "菖",
+    props: [{ model: "duel_kunai", hand: "Right" }, { model: "duel_kunai", hand: "Left", reverse: true }],
     color: "#d94dff",
     health: 870,
     walk: 3.8,
@@ -346,7 +353,7 @@ export const FIGHTERS: Record<FighterId, FighterDef> = {
     moves: {
       light: { name: "Paume vive", clip: "Punch_Jab", startup: 4, active: 3, recovery: 8, damage: 44, reach: [0.3, 1.2], hitstun: 15, blockstun: 9, push: 0.3 },
       heavy: { name: "Coup de talon", clip: "Melee_Hook", startup: 9, active: 4, recovery: 15, damage: 95, reach: [0.3, 1.45], hitstun: 21, blockstun: 13, push: 0.55, lunge: 0.4 },
-      special: { name: "Kunaï de braise", clip: "OverhandThrow", startup: 10, active: 1, recovery: 20, damage: 75, reach: [0, 0], hitstun: 18, blockstun: 11, push: 0.45, projectile: { speed: 12, life: 90, kind: "fire", size: 0.3, color: "#ff5fa0" } },
+      special: { name: "Kunaï de braise", clip: "OverhandThrow", startup: 10, active: 1, recovery: 20, damage: 75, reach: [0, 0], hitstun: 18, blockstun: 11, push: 0.45, projectile: { speed: 12, life: 90, kind: "fire", size: 0.3, color: "#ff5fa0", model: "duel_kunai" } },
       tech: { name: "Tourbillon pourpre", clip: "Slide_Start", startup: 7, active: 12, recovery: 18, damage: 95, reach: [0, 1.3], hitstun: 26, blockstun: 12, push: 0.6, lunge: 2.6, knockdown: true },
       rise: { name: "Vol de l'iris", clip: "NinjaJump_Start", startup: 2, active: 18, recovery: 22, damage: 118, reach: [-0.3, 1.1], hitstun: 28, blockstun: 14, push: 0.8, launch: 10, hits: 3, invuln: [0, 6], knockdown: true },
       super: { name: "Floraison de lames", clip: "Sword_Heavy_Combo", startup: 6, active: 26, recovery: 22, damage: 285, reach: [0.2, 1.5], hitstun: 40, blockstun: 20, push: 1, lunge: 2, hits: 5, invuln: [0, 8], knockdown: true },
