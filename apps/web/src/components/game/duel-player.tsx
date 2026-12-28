@@ -11,7 +11,11 @@ const coarse = (cb: () => void) => {
   return () => mq.removeEventListener("change", cb);
 };
 
-type Setup = { mode: DuelMode; p1: FighterId; p2: FighterId | "random"; stage: StageId | "random"; difficulty: Difficulty; dummy: Dummy };
+type SetupMode = DuelMode | "arcade";
+type Setup = { mode: SetupMode; p1: FighterId; p2: FighterId | "random"; stage: StageId | "random"; difficulty: Difficulty; dummy: Dummy };
+/** Arcade : un tiers d'adversaires faciles, puis normaux, les derniers difficiles. */
+const arcadeLevel = (at: number, total: number): Difficulty => (at < total * 0.3 ? "easy" : at < total * 0.7 ? "normal" : "hard");
+const pick = <T,>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)]!;
 const DUMMIES: { id: Dummy; label: string }[] = [
   { id: "stand", label: "Immobile" },
   { id: "guard", label: "En garde" },
@@ -124,7 +128,9 @@ export function DuelPlayer({ online }: { online?: OnlineFight } = {}) {
   const pauseRef = useRef<HTMLDialogElement>(null);
   const touchRef = useRef(new Map<number, number>());
   const [setup, setSetup] = useState<Setup>({ mode: "cpu", p1: "tetsu", p2: "random", stage: "random", difficulty: "normal", dummy: "stand" });
-  const [localFight, setFight] = useState<{ p1: FighterId; p2: FighterId; stage: StageId; key: number } | null>(null);
+  const [localFight, setFight] = useState<{ p1: FighterId; p2: FighterId; stage: StageId; key: number; difficulty?: Difficulty } | null>(null);
+  /** Arcade : ordre des adversaires et rang du combat en cours. */
+  const [ladder, setLadder] = useState<{ order: FighterId[]; at: number } | null>(null);
   const fight = online ? { p1: online.p1, p2: online.p2, stage: online.stage, key: online.key } : localFight;
   const fightKey = fight?.key ?? null;
   const [state, setState] = useState<DuelState | null>(null);
@@ -149,9 +155,9 @@ export function DuelPlayer({ online }: { online?: OnlineFight } = {}) {
           p1: fight.p1,
           p2: fight.p2,
           stage: fight.stage,
-          mode: online ? "versus" : setup.mode,
+          mode: online ? "versus" : setup.mode === "arcade" ? "cpu" : setup.mode,
           ...(online ? { link: online.link } : {}),
-          difficulty: setup.difficulty,
+          difficulty: localFight?.difficulty ?? setup.difficulty,
           dummy: setup.dummy,
           reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches,
           touch: matchMedia("(pointer: coarse)").matches,
@@ -175,13 +181,28 @@ export function DuelPlayer({ online }: { online?: OnlineFight } = {}) {
 
   useEffect(() => handleRef.current?.setMuted(muted), [muted, state?.phase]);
 
-  const start = () => {
-    const others = FIGHTER_IDS.filter((id) => id !== setup.p1);
-    const p2 = setup.p2 === "random" ? others[Math.floor(Math.random() * others.length)]! : setup.p2;
+  const stageFor = () => (setup.stage === "random" ? pick(STAGE_IDS) : setup.stage);
+  const launchArcade = (order: FighterId[], at: number) => {
     setState(null);
     setError(null);
-    const stage = setup.stage === "random" ? STAGE_IDS[Math.floor(Math.random() * STAGE_IDS.length)]! : setup.stage;
-    setFight({ p1: setup.p1, p2, stage, key: Date.now() });
+    setLadder({ order, at });
+    setFight({ p1: setup.p1, p2: order[at]!, stage: stageFor(), key: Date.now(), difficulty: arcadeLevel(at, order.length) });
+  };
+  const start = () => {
+    const others = FIGHTER_IDS.filter((id) => id !== setup.p1);
+    if (setup.mode === "arcade") {
+      const order = [...others];
+      for (let i = order.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [order[i], order[j]] = [order[j]!, order[i]!];
+      }
+      return launchArcade(order, 0);
+    }
+    setLadder(null);
+    const p2 = setup.p2 === "random" ? pick(others) : setup.p2;
+    setState(null);
+    setError(null);
+    setFight({ p1: setup.p1, p2, stage: stageFor(), key: Date.now() });
   };
   const backToSelect = () => {
     pauseRef.current?.close();
@@ -244,11 +265,12 @@ export function DuelPlayer({ online }: { online?: OnlineFight } = {}) {
                   [
                     ["cpu", "Contre l'ordinateur"],
                     ["versus", "À deux sur le même clavier"],
+                    ["arcade", "Arcade"],
                     ["training", "Entraînement"],
                   ] as const
                 ).map(([id, label]) => (
                   <label key={id} className="cursor-pointer rounded-full border border-ivory/20 px-4 py-2 text-sm has-checked:border-[#ffb46b] has-checked:bg-[#ffb46b] has-checked:text-[#1b1534] has-focus-visible:outline-2 has-focus-visible:outline-ivory">
-                    <input type="radio" name="duel-mode" className="sr-only" checked={setup.mode === id} onChange={() => setSetup((s) => ({ ...s, mode: id, p2: id !== "cpu" && s.p2 === "random" ? "brann" : s.p2 }))} />
+                    <input type="radio" name="duel-mode" className="sr-only" checked={setup.mode === id} onChange={() => setSetup((s) => ({ ...s, mode: id, p2: id !== "cpu" && id !== "arcade" && s.p2 === "random" ? "brann" : s.p2 }))} />
                     {label}
                   </label>
                 ))}
@@ -261,13 +283,17 @@ export function DuelPlayer({ online }: { online?: OnlineFight } = {}) {
               </Link>
             </p>
             <FighterPicker name="duel-p1" legend="Joueur 1 : votre combattant" value={setup.p1} onChange={(v) => setSetup((s) => ({ ...s, p1: v as FighterId }))} />
-            <FighterPicker
-              name="duel-p2"
-              legend={setup.mode === "cpu" ? "Adversaire" : setup.mode === "training" ? "Partenaire d'entraînement" : "Joueur 2 : son combattant"}
-              value={setup.p2}
-              random={setup.mode === "cpu"}
-              onChange={(v) => setSetup((s) => ({ ...s, p2: v as Setup["p2"] }))}
-            />
+            {setup.mode === "arcade" ? (
+              <p className="rounded-2xl bg-ivory/5 p-4 text-sm">Les {FIGHTER_IDS.length - 1} autres combattants à la suite, dans le désordre : faciles d’abord, de plus en plus coriaces. Une défaite se rejoue.</p>
+            ) : (
+              <FighterPicker
+                name="duel-p2"
+                legend={setup.mode === "cpu" ? "Adversaire" : setup.mode === "training" ? "Partenaire d'entraînement" : "Joueur 2 : son combattant"}
+                value={setup.p2}
+                random={setup.mode === "cpu"}
+                onChange={(v) => setSetup((s) => ({ ...s, p2: v as Setup["p2"] }))}
+              />
+            )}
             <fieldset>
               <legend className="font-semibold">Arène</legend>
               <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -357,6 +383,9 @@ export function DuelPlayer({ online }: { online?: OnlineFight } = {}) {
   const [a, b] = state?.fighters ?? [];
   const over = phase === "over";
   const training = !online && setup.mode === "training";
+  const arcade = !online && setup.mode === "arcade" ? ladder : null;
+  const arcadeWon = !!arcade && over && state?.winner === 0;
+  const arcadeDone = arcadeWon && arcade.at === arcade.order.length - 1;
 
   return (
     <main id="contenu" className="fixed inset-0 bg-[#1b1534] text-ivory select-none">
@@ -418,6 +447,12 @@ export function DuelPlayer({ online }: { online?: OnlineFight } = {}) {
             <p aria-label={training ? "Sans limite de temps" : `Temps restant : ${state?.timer ?? 0} secondes`} className="rounded-xl bg-void/60 px-2 py-0.5 text-center font-display text-xl tabular-nums backdrop-blur roomy:rounded-2xl roomy:bg-void/70 roomy:px-3 roomy:py-2 roomy:text-3xl">
               {training ? "∞" : state?.timer}
             </p>
+            {arcade && (
+              <p className="rounded-full bg-void/60 px-2 text-xs tabular-nums backdrop-blur">
+                <span className="sr-only">Arcade : combat </span>
+                {arcade.at + 1}/{arcade.order.length}
+              </p>
+            )}
             {!over && (
               <div className="pointer-events-auto flex gap-1">
                 <button type="button" aria-pressed={muted} className="min-h-11 min-w-11 rounded-full bg-void/60 px-2 text-xs font-semibold backdrop-blur roomy:px-3 roomy:text-sm" onClick={() => setMuted((m) => !m)}>
@@ -509,18 +544,45 @@ export function DuelPlayer({ online }: { online?: OnlineFight } = {}) {
       {over && a && b && (
         <section aria-labelledby="duel-result" className="absolute inset-x-3 bottom-6 mx-auto max-w-md rounded-2xl bg-void/85 p-5 text-center backdrop-blur">
           <h2 id="duel-result" className="font-display text-3xl">
-            {state?.winner === null ? "Match nul" : `${state?.winner === 0 ? a.name : b.name} gagne le duel`}
+            {arcadeDone ? "Arcade terminée !" : state?.winner === null ? "Match nul" : `${state?.winner === 0 ? a.name : b.name} gagne le duel`}
           </h2>
           <p className="mt-1 text-sm text-silver">
-            Manches : {a.name} {a.rounds} – {b.rounds} {b.name}
+            {arcadeDone
+              ? `${a.name} a vaincu les ${arcade.order.length} combattants.`
+              : arcade
+                ? `Combat ${arcade.at + 1} sur ${arcade.order.length} ${arcadeWon ? "remporté" : "à rejouer"} · manches ${a.rounds} – ${b.rounds}`
+                : `Manches : ${a.name} ${a.rounds} – ${b.rounds} ${b.name}`}
           </p>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
-            <button type="button" className="btn-primary" autoFocus onClick={online ? online.onRematch : rematch}>
-              Revanche
-            </button>
-            <button type="button" className="btn-ghost" onClick={online ? online.onLeave : backToSelect}>
-              {online ? "Quitter la salle" : "Changer de combattants"}
-            </button>
+            {arcade ? (
+              <>
+                {arcadeDone ? (
+                  <button type="button" className="btn-primary" autoFocus onClick={start}>
+                    Rejouer l’arcade
+                  </button>
+                ) : arcadeWon ? (
+                  <button type="button" className="btn-primary" autoFocus onClick={() => launchArcade(arcade.order, arcade.at + 1)}>
+                    Combat suivant : {FIGHTERS[arcade.order[arcade.at + 1]!].name}
+                  </button>
+                ) : (
+                  <button type="button" className="btn-primary" autoFocus onClick={rematch}>
+                    Réessayer
+                  </button>
+                )}
+                <button type="button" className="btn-ghost" onClick={backToSelect}>
+                  {arcadeDone ? "Changer de combattant" : "Abandonner l’arcade"}
+                </button>
+              </>
+            ) : (
+              <>
+                <button type="button" className="btn-primary" autoFocus onClick={online ? online.onRematch : rematch}>
+                  Revanche
+                </button>
+                <button type="button" className="btn-ghost" onClick={online ? online.onLeave : backToSelect}>
+                  {online ? "Quitter la salle" : "Changer de combattants"}
+                </button>
+              </>
+            )}
           </div>
         </section>
       )}

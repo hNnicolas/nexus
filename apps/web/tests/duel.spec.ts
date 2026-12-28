@@ -67,3 +67,15 @@ test("lantern duel: training without timer, health refills and the pause lists t
   await expect(pause.getByText("Vague de ki")).toBeVisible();
   await expect(pause.getByRole("button", { name: "Replacer les combattants" })).toBeVisible();
 });
+
+test("lantern duel: arcade chains every other fighter", async ({ page }) => {
+  await page.goto("/games/lantern-duel/play");
+  await page.getByRole("group", { name: "Mode" }).getByText("Arcade").click();
+  await expect(page.getByRole("group", { name: "Adversaire" })).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "Difficulté" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Combattre" }).click();
+  await expect(page.getByText(/^Arcade : combat 1\/\d+$/)).toBeAttached({ timeout: 90_000 });
+  await page.getByRole("application", { name: "Arène de Lantern Duel" }).press("Escape");
+  await page.getByRole("dialog", { name: "Pause" }).getByRole("button", { name: "Changer de combattants" }).click();
+  await expect(page.getByRole("button", { name: "Combattre" })).toBeVisible();
+});

@@ -100,7 +100,8 @@ sim.ts        match à 60 images/s, sans rendu ni hasard : garde en reculant ou 
               furie), contres, jongles limités, dégâts dégressifs, armure, mise au sol, arrêt sur image, jauge de furie,
               manches de 99 s, deux manches gagnantes ; entraînement sans chrono ni K.-O. (furie pleine, santé rendue après 45 images au calme)
 ai.ts         ordinateur en trois niveaux (temps de réaction, garde, enchaînements, anti-aérien), à graine ; partenaire d'entraînement
-              immobile, en garde, qui saute ou qui riposte
+              immobile, en garde, qui saute ou qui riposte ; l'arcade (côté interface) enchaîne tous les autres combattants,
+              faciles, puis normaux, puis difficiles
 game.ts       rendu Three.js vu de côté : positions interpolées entre deux images du sim, demi-tours adoucis, gestes fondus
               même quand un coup rejoue le même clip (seconde instance), chaînes alternant les gestes, étincelles, secousses
 ```
