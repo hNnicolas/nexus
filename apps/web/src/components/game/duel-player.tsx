@@ -64,8 +64,12 @@ function MoveList({ id }: { id: FighterId }) {
     [m.special.name, "L"],
     [m.tech.name, "U, ou ↓ ↘ → puis L"],
     [m.rise.name, "I, ou → ↓ ↘ puis L"],
-    [m.super.name, "J + K, jauge pleine"],
-    ["Garde", "O, ou reculer"],
+    [m.super.name, "P, ou J + K à distance, jauge pleine"],
+    [m.low.name, "S + J"],
+    [m.sweep.name, "S + K (met au sol)"],
+    [m.throw.name, "J + K au contact (arrière : derrière soi)"],
+    ["Dégagement", "J + K dès la saisie"],
+    ["Garde", "O, ou reculer ; basse avec bas"],
     ["Esquive", "O + direction, ou double appui"],
   ];
   return (
@@ -95,7 +99,7 @@ const PAD: { label: string; mask: number; cls: string }[] = [
   { label: "Haut (sauter)", mask: Btn.up, cls: "col-start-2" },
   { label: "Gauche", mask: Btn.left, cls: "col-start-1 row-start-2" },
   { label: "Droite", mask: Btn.right, cls: "col-start-3 row-start-2" },
-  { label: "Bas (esquive avec arrière)", mask: Btn.down, cls: "col-start-2 row-start-3" },
+  { label: "Bas (s’accroupir ; avec arrière : garde basse)", mask: Btn.down, cls: "col-start-2 row-start-3" },
 ];
 /** Boutons d'attaque tactiles : le nom du coup du combattant choisi est lu par les lecteurs d'écran. */
 const ATTACKS: { move: MoveId; label: string; short: string; mask: number }[] = [
@@ -104,9 +108,10 @@ const ATTACKS: { move: MoveId; label: string; short: string; mask: number }[] = 
   { move: "special", label: "Attaque spéciale", short: "Spécial", mask: Btn.special },
   { move: "tech", label: "Technique", short: "Tech.", mask: Btn.tech },
   { move: "rise", label: "Technique d'envol", short: "Envol", mask: Btn.rise },
-  { move: "super", label: "Furie (jauge pleine)", short: "Furie", mask: Btn.light | Btn.heavy },
+  { move: "super", label: "Furie (jauge pleine)", short: "Furie", mask: Btn.super },
+  { move: "throw", label: "Projection (au contact, ou dégagement si saisi)", short: "Proj.", mask: Btn.light | Btn.heavy },
 ];
-const DEFENSE = [{ label: "Garde (avec une direction : esquive)", short: "Garde", mask: Btn.guard }];
+const DEFENSE = [{ label: "Garde (avec une direction : esquive ; avec bas : garde basse)", short: "Garde", mask: Btn.guard }];
 
 /** Combat en ligne : configuration fixée par la salle, entrées relayées par `link`. */
 export interface OnlineFight {
@@ -346,23 +351,23 @@ export function DuelPlayer({ online }: { online?: OnlineFight } = {}) {
               </h2>
               <dl className="mt-2 grid gap-x-6 gap-y-1 sm:grid-cols-[auto_1fr]">
                 <dt className="text-silver">Joueur 1</dt>
-                <dd>ZQSD ou WASD pour bouger{setup.mode !== "versus" ? " (ou les flèches)" : ""}, J coup rapide, K coup fort, L spéciale, U technique, I technique d’envol, O garde, J + K furie</dd>
+                <dd>ZQSD ou WASD pour bouger{setup.mode !== "versus" ? " (ou les flèches)" : ""}, J coup rapide, K coup fort, L spéciale, U technique, I technique d’envol, O garde, P furie, J + K projection au contact</dd>
                 {setup.mode === "versus" && (
                   <>
                     <dt className="text-silver">Joueur 2</dt>
-                    <dd>Flèches pour bouger, 1 coup rapide, 2 coup fort, 3 spéciale, 4 technique, 5 technique d’envol, 0 garde, 1 + 2 furie</dd>
+                    <dd>Flèches pour bouger, 1 coup rapide, 2 coup fort, 3 spéciale, 4 technique, 5 technique d’envol, 0 garde, 6 furie, 1 + 2 projection au contact</dd>
                   </>
                 )}
                 <dt className="text-silver">Défense</dt>
-                <dd>Touche de garde tenue, ou reculer, pour se protéger ; garde + direction, double appui d’une direction ou bas + arrière pour esquiver ; haut pour sauter</dd>
+                <dd>Touche de garde tenue, ou reculer, pour se protéger : debout contre les attaques sautées, accroupi (bas + arrière) contre les coups bas et les balayages ; une projection ne se pare pas, rapide + fort dès la saisie la dégage. Garde + direction ou double appui d’une direction pour esquiver ; haut pour sauter, bas pour s’accroupir</dd>
                 <dt className="text-silver">Manette</dt>
-                <dd>Stick ou croix, A sauter, X rapide, Y fort, B spéciale, LB technique, LT envol, RB furie, RT garde</dd>
+                <dd>Stick ou croix, A sauter, X rapide, Y fort, B spéciale, LB technique, LT envol, RB furie, RT garde, X + Y projection au contact</dd>
                 <dt className="text-silver">Techniques</dt>
                 <dd>Quart de cercle bas → avant + spéciale (ou avant + spéciale) : technique ; avant, bas, bas-avant + spéciale (ou bas + spéciale) : envol ; deux quarts de cercle + spéciale, jauge pleine : furie</dd>
                 <dt className="text-silver">Enchaînements</dt>
                 <dd>Sur un coup qui porte : jusqu’à trois coups rapides, puis un coup fort, puis une spéciale ou une technique ; la furie conclut n’importe quel coup. Frapper un adversaire en pleine attaque est un contre, plus fort.</dd>
                 <dt className="text-silver">Écran tactile</dt>
-                <dd>Croix à gauche ; à droite, six boutons d’attaque, dont un par technique, et la garde (avec une direction : esquive)</dd>
+                <dd>Croix à gauche ; à droite, sept boutons d’attaque, dont un par technique, la furie et la projection, et la garde (avec une direction : esquive)</dd>
               </dl>
             </section>
             <div className="flex flex-wrap gap-3">
@@ -408,8 +413,8 @@ export function DuelPlayer({ online }: { online?: OnlineFight } = {}) {
       />
       <p id={helpId} className="sr-only">
         {online
-          ? "ZQSD ou les flèches pour bouger, J, K et L pour attaquer, U et I pour les techniques. O ou reculer pour se mettre en garde, O + direction pour esquiver. Duel en ligne : pas de pause."
-          : "Joueur 1 : ZQSD pour bouger, J, K et L pour attaquer, U et I pour les techniques. O ou reculer pour se mettre en garde, O + direction pour esquiver. Les coups qui portent s’enchaînent : rapide, fort, puis technique. Échap pour la pause."}
+          ? "ZQSD ou les flèches pour bouger, S pour s’accroupir, J, K et L pour attaquer, U et I pour les techniques, P pour la furie, J + K au contact pour projeter. O ou reculer pour se mettre en garde, avec bas pour la garde basse, O + direction pour esquiver. Duel en ligne : pas de pause."
+          : "Joueur 1 : ZQSD pour bouger, S pour s’accroupir, J, K et L pour attaquer, U et I pour les techniques, P pour la furie, J + K au contact pour projeter. O ou reculer pour se mettre en garde, avec bas pour la garde basse, O + direction pour esquiver. Les coups qui portent s’enchaînent : rapide, fort, puis technique. Échap pour la pause."}
       </p>
 
       {a && b && phase !== "loading" && (
@@ -508,7 +513,7 @@ export function DuelPlayer({ online }: { online?: OnlineFight } = {}) {
               </button>
             ))}
             {DEFENSE.map((d) => (
-              <button key={d.label} type="button" aria-label={d.label} {...press(d.mask)} className="col-span-3 h-11 touch-none rounded-full border-2 border-[#8fd3ff]/70 bg-void/60 text-xs font-semibold active:bg-ivory/30 [@media(max-height:420px)]:h-10">
+              <button key={d.label} type="button" aria-label={d.label} {...press(d.mask)} className="col-span-2 h-11 touch-none rounded-full border-2 border-[#8fd3ff]/70 bg-void/60 text-xs font-semibold active:bg-ivory/30 [@media(max-height:420px)]:h-10">
                 {d.short}
               </button>
             ))}
