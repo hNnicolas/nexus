@@ -83,6 +83,9 @@ describe("mixamoName", () => {
     expect(mixamoName("mixamorigLeftForeArm_10")).toBe("LeftForeArm");
     expect(mixamoName("mixamorig:Hips_01")).toBe("Hips");
     expect(mixamoName("mixamorig1Hips_147")).toBe("Hips");
+    expect(mixamoName("knee_L_\ufffd\ufffd\ufffd")).toBe("LeftLeg");
+    expect(mixamoName("hoot_R_\ufffd\ufffd")).toBe("RightFoot");
+    expect(mixamoName("neck_\ufffd\ufffd")).toBe("neck");
     expect(mixamoName("Bip001_L_Forearm_08")).toBe("LeftForeArm");
     expect(mixamoName("Bip001 Pelvis_02")).toBe("Hips");
     expect(mixamoName("Bip001_R_Toe0_65")).toBe("RightToeBase");

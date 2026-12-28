@@ -91,6 +91,48 @@ function dropJointTriangles(doc, names) {
   }
 }
 
+/** Produit de matrices 4×4 en colonnes, comme dans glTF. */
+const mul = (a, b) => Array.from({ length: 16 }, (_, i) => [0, 1, 2, 3].reduce((sum, k) => sum + a[k * 4 + (i % 4)] * b[Math.floor(i / 4) * 4 + k], 0));
+
+/** Inverse d'une matrice 4×4 (cofacteurs). */
+function invert(m) {
+  const inv = new Array(16);
+  const [a, b, c, d, e, f, g, h, i, j, k, l, mm, n, o, p] = m;
+  inv[0] = f * k * p - f * l * o - j * g * p + j * h * o + n * g * l - n * h * k;
+  inv[4] = -e * k * p + e * l * o + i * g * p - i * h * o - mm * g * l + mm * h * k;
+  inv[8] = e * j * p - e * l * n - i * f * p + i * h * n + mm * f * l - mm * h * j;
+  inv[12] = -e * j * o + e * k * n + i * f * o - i * g * n - mm * f * k + mm * g * j;
+  inv[1] = -b * k * p + b * l * o + j * c * p - j * d * o - n * c * l + n * d * k;
+  inv[5] = a * k * p - a * l * o - i * c * p + i * d * o + mm * c * l - mm * d * k;
+  inv[9] = -a * j * p + a * l * n + i * b * p - i * d * n - mm * b * l + mm * d * j;
+  inv[13] = a * j * o - a * k * n - i * b * o + i * c * n + mm * b * k - mm * c * j;
+  inv[2] = b * g * p - b * h * o - f * c * p + f * d * o + n * c * h - n * d * g;
+  inv[6] = -a * g * p + a * h * o + e * c * p - e * d * o - mm * c * h + mm * d * g;
+  inv[10] = a * f * p - a * h * n - e * b * p + e * d * n + mm * b * h - mm * d * f;
+  inv[14] = -a * f * o + a * g * n + e * b * o - e * c * n - mm * b * g + mm * c * f;
+  inv[3] = -b * g * l + b * h * k + f * c * l - f * d * k - j * c * h + j * d * g;
+  inv[7] = a * g * l - a * h * k - e * c * l + e * d * k + i * c * h - i * d * g;
+  inv[11] = -a * f * l + a * h * j + e * b * l - e * d * j - i * b * h + i * d * f;
+  inv[15] = a * f * k - a * g * j - e * b * k + e * c * j + i * b * g - i * c * f;
+  const det = a * inv[0] + b * inv[4] + c * inv[8] + d * inv[12];
+  return inv.map((v) => v / det);
+}
+
+/** Maillage rigide rangé hors du squelette (haut d'une tenue…) : rattaché à un os, à la même place, pour suivre l'animation. */
+function attachMeshes(doc, attach) {
+  const nodes = doc.getRoot().listNodes();
+  for (const [mesh, joint] of Object.entries(attach)) {
+    const bone = nodes.find((n) => n.getName().startsWith(joint));
+    if (!bone) throw new Error(`os introuvable : ${joint}`);
+    for (const node of nodes.filter((n) => n.getMesh() && !n.getSkin() && n.getName().includes(mesh))) {
+      const local = mul(invert(bone.getWorldMatrix()), node.getWorldMatrix());
+      for (const parent of node.listParents()) if ("removeChild" in parent) parent.removeChild(node);
+      bone.addChild(node);
+      node.setMatrix(local);
+    }
+  }
+}
+
 async function optimizeModel(asset, src, out) {
   // Fichier d'origine pour un modèle GitHub (`files`), nommé d'après l'identifiant sinon.
   const glb = join(src, asset.files?.[0] ?? `${asset.id}.glb`);
@@ -99,6 +141,7 @@ async function optimizeModel(asset, src, out) {
   // Accessoires inutiles en jeu (arme d'un personnage qui se bat à mains nues…).
   for (const node of doc.getRoot().listNodes())
     if (asset.dropMeshes?.some((name) => node.getMesh()?.getName().includes(name) || node.getName().includes(name))) node.setMesh(null);
+  if (asset.attach) attachMeshes(doc, asset.attach);
   if (asset.dropColors) dropColoredTriangles(doc, asset.dropColors);
   if (asset.dropJoints) dropJointTriangles(doc, asset.dropJoints);
   const foliage = await restoreAlpha(doc, join(src, `${asset.id}_alpha.jpg`));
