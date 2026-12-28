@@ -25,8 +25,8 @@ const JUGGLES = 2;
 /** Vitesse initiale qui, freinée par FRICTION à chaque image, parcourt un mètre. */
 const SLIDE = (1 - FRICTION) * FPS;
 
-/** `tech` et `rise` : touches directes des techniques, sans combinaison (tactile, accessibilité). */
-export const Btn = { left: 1, right: 2, up: 4, down: 8, light: 16, heavy: 32, special: 64, tech: 128, rise: 256 } as const;
+/** `tech` et `rise` : touches directes des techniques, sans combinaison (tactile, accessibilité). `guard` : garde sur place, esquive avec une direction. */
+export const Btn = { left: 1, right: 2, up: 4, down: 8, light: 16, heavy: 32, special: 64, tech: 128, rise: 256, guard: 512 } as const;
 const ATTACK_BTNS = Btn.light | Btn.heavy | Btn.special | Btn.tech | Btn.rise;
 
 export type FighterState = "idle" | "walk" | "back" | "jump" | "attack" | "hit" | "block" | "knockdown" | "dodge" | "ko" | "win";
@@ -269,6 +269,14 @@ function control(m: Match, i: 0 | 1, input: number, events: MatchEvent[]) {
   if (want && f.state === "jump" && !f.airAttack && (want === "light" || want === "heavy")) return startMove(m, i, want, events);
   if (!actionable(f)) return;
   const pressed = input & ~f.prev;
+  // Touche de garde : avec une direction, esquive de ce côté ; seule, garde sur place.
+  if (input & Btn.guard) {
+    const dir = input & (fwd | backBtn);
+    if (dir && dir !== (fwd | backBtn) && (pressed & (fwd | backBtn | Btn.guard)) !== 0) return dodge(f, dir & fwd ? 1 : -1);
+    if (f.state !== "idle") setState(f, "idle");
+    f.vx = 0;
+    return;
+  }
   // Esquive : double appui d'une direction, ou bas + arrière (une seule combinaison, plus accessible).
   if (input & Btn.down && pressed & backBtn) return dodge(f, -1);
   if (!(input & Btn.down) && pressed & (fwd | backBtn)) {
@@ -296,10 +304,10 @@ function control(m: Match, i: 0 | 1, input: number, events: MatchEvent[]) {
   }
 }
 
-/** Garde : en reculant (ou déjà en garde), au sol, sans attaquer. */
+/** Garde : en reculant, touche de garde tenue (ou déjà en garde), au sol, sans attaquer. */
 const guarding = (f: Fighter, input: number) => {
   const backBtn = f.facing === 1 ? Btn.left : Btn.right;
-  return grounded(f) && (f.state === "block" || (actionable(f) && (input & backBtn) !== 0));
+  return grounded(f) && (f.state === "block" || (actionable(f) && (input & (backBtn | Btn.guard)) !== 0));
 };
 
 function applyHit(m: Match, att: 0 | 1, mv: Move, id: MoveId, x: number, y: number, inputs: [number, number], events: MatchEvent[], hitsLeft = 1) {

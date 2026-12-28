@@ -94,7 +94,7 @@ Le paquet `games/lantern-duel` sépare la simulation du rendu :
 
 ```
 fighters.ts   onze combattants originaux : statistiques, attaques (images de mise en route, frappe, récupération), portée, recul
-sim.ts        match à 60 images/s, sans rendu ni hasard : garde en reculant, esquive (double appui ou bas + arrière), sauts,
+sim.ts        match à 60 images/s, sans rendu ni hasard : garde en reculant ou touche de garde, esquive (garde + direction, double appui ou bas + arrière), sauts,
               projectiles qui s'annulent, manipulations (quart de cercle, dragon, double quart de cercle) lues dans
               l'historique des directions, enchaînements annulés sur un coup qui a porté (trois rapides, fort, technique,
               furie), contres, jongles limités, dégâts dégressifs, armure, mise au sol, arrêt sur image, jauge de furie,
