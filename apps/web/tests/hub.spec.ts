@@ -33,7 +33,8 @@ test("keyboard focus on a portal drives the scene, Enter opens it", async ({ pag
   await expect(stage(page)).toHaveAttribute("data-focused", "party-rush");
   await expect(party).toHaveAccessibleDescription(/Quartier de l'Arène.*Portail en construction/);
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/\/games\/party-rush$/);
+  // La CI charge le code de la page à la demande : la navigation peut y dépasser cinq secondes.
+  await expect(page).toHaveURL(/\/games\/party-rush$/, { timeout: 15_000 });
 });
 
 test("clicking a portal in the 3D view enters it", async ({ page }) => {
