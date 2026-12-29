@@ -101,35 +101,122 @@ export const hasWebGL2 = () => {
   }
 };
 
-function createAudio() {
+const range = (prefix: string, n: number, from = 0) => Array.from({ length: n }, (_, i) => `${prefix}${i + from}.ogg`);
+
+/** Sons Kenney (CC0) : plusieurs prises par geste, tirées au hasard. */
+const SFX = {
+  light: range("kenney_impact_sounds_impact_punch_medium_00", 5),
+  heavy: range("kenney_impact_sounds_impact_punch_heavy_00", 5),
+  block: range("kenney_impact_sounds_impact_plank_medium_00", 3),
+  fall: range("kenney_impact_sounds_impact_soft_heavy_00", 2),
+  bell: ["kenney_impact_sounds_impact_bell_heavy_000.ogg"],
+  chime: ["kenney_impact_sounds_impact_bell_heavy_001.ogg"],
+  shatter: ["kenney_impact_sounds_impact_plate_heavy_000.ogg"],
+  swing: range("kenney_rpg_audio_cloth_", 4, 1),
+  grab: ["kenney_rpg_audio_cloth_belt.ogg"],
+  shoot: ["kenney_rpg_audio_draw_knife_1.ogg"],
+  stinger: ["kenney_music_jingles_jingles_hit_3.ogg"],
+  win: ["kenney_music_jingles_jingles_nes_0.ogg"],
+} as const;
+type Sfx = keyof typeof SFX;
+
+/**
+ * Sons chargés seulement quand le son est actif ; tant qu'un fichier n'est pas décodé (ou si le navigateur ne lit pas l'OGG),
+ * une tonalité synthétique le remplace. Le panoramique suit la position du coup sur la scène.
+ */
+function createAudio(base: string) {
   let ctx: AudioContext | null = null;
+  let out: AudioNode | null = null;
   let muted = false;
+  let loading = false;
+  const buffers = new Map<string, AudioBuffer>();
+  const context = () => {
+    if (!ctx) {
+      ctx = new AudioContext();
+      const master = ctx.createGain();
+      master.gain.value = 0.8;
+      const limiter = ctx.createDynamicsCompressor();
+      limiter.threshold.value = -10;
+      master.connect(limiter).connect(ctx.destination);
+      out = master;
+    }
+    if (ctx.state === "suspended") void ctx.resume();
+    return ctx;
+  };
+  const prepare = () => {
+    if (muted || loading) return;
+    loading = true;
+    const c = context();
+    for (const file of new Set(Object.values(SFX).flat()))
+      fetch(`${base}/audio/${file}`)
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.statusText))))
+        .then((data) => c.decodeAudioData(data))
+        .then((buf) => void buffers.set(file, buf))
+        .catch(() => {});
+  };
   const tone = (freq: number, at: number, dur: number, gain = 0.08, type: OscillatorType = "triangle", slide = 1) => {
-    if (muted) return;
-    ctx ??= new AudioContext();
-    const t = ctx.currentTime + at;
-    const o = ctx.createOscillator();
-    const g = ctx.createGain();
+    const c = context();
+    const t = c.currentTime + at;
+    const o = c.createOscillator();
+    const g = c.createGain();
     o.type = type;
     o.frequency.setValueAtTime(freq, t);
     o.frequency.exponentialRampToValueAtTime(freq * slide, t + dur);
     g.gain.setValueAtTime(gain, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g).connect(ctx.destination);
+    o.connect(g).connect(out!);
     o.start(t);
     o.stop(t + dur);
+  };
+  /** Joue une prise de `name` ; renvoie faux si aucune n'est prête. */
+  const play = (name: Sfx, { at = 0, gain = 1, rate = 1, x = 0 } = {}) => {
+    const takes = SFX[name];
+    const buf = buffers.get(takes[Math.floor(Math.random() * takes.length)]!);
+    if (!buf) return false;
+    const c = context();
+    const src = c.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.value = rate * (0.95 + Math.random() * 0.1);
+    const g = c.createGain();
+    g.gain.value = gain;
+    const pan = c.createStereoPanner();
+    pan.pan.value = THREE.MathUtils.clamp(x / 7, -0.8, 0.8);
+    src.connect(g).connect(pan).connect(out!);
+    src.start(c.currentTime + at);
+    return true;
+  };
+  const sfx = (name: Sfx, fallback: () => void, o?: Parameters<typeof play>[1]) => {
+    if (muted) return;
+    prepare();
+    if (!play(name, o)) fallback();
   };
   return {
     set muted(m: boolean) {
       muted = m;
+      if (!m) prepare();
     },
-    swing: () => tone(420, 0, 0.09, 0.03, "sine", 0.5),
-    hit: (heavy: boolean) => tone(heavy ? 120 : 190, 0, heavy ? 0.22 : 0.12, heavy ? 0.16 : 0.11, "square", 0.4),
-    block: () => tone(1500, 0, 0.07, 0.05, "square", 0.8),
-    shoot: () => tone(700, 0, 0.25, 0.05, "sine", 2),
-    bell: () => [523, 784].forEach((f, i) => tone(f, i * 0.12, 0.6, 0.07, "sine")),
-    ko: () => tone(90, 0, 0.9, 0.18, "sawtooth", 0.3),
-    win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.14, 0.5)),
+    prepare,
+    swing: () => sfx("swing", () => tone(420, 0, 0.09, 0.03, "sine", 0.5), { gain: 0.5 }),
+    grab: () => sfx("grab", () => tone(300, 0, 0.12, 0.04, "sine", 0.6), { gain: 0.8 }),
+    hit: (heavy: boolean, x = 0) =>
+      sfx(heavy ? "heavy" : "light", () => tone(heavy ? 120 : 190, 0, heavy ? 0.22 : 0.12, heavy ? 0.16 : 0.11, "square", 0.4), { x, gain: heavy ? 1 : 0.8 }),
+    block: (x = 0) => sfx("block", () => tone(1500, 0, 0.07, 0.05, "square", 0.8), { x, gain: 0.7, rate: 1.15 }),
+    guardBreak: (x = 0) => {
+      sfx("shatter", () => tone(1500, 0, 0.2, 0.08, "square", 0.3), { x });
+      if (!muted) play("heavy", { x, at: 0.02 });
+    },
+    shoot: () => sfx("shoot", () => tone(700, 0, 0.25, 0.05, "sine", 2), { gain: 0.8 }),
+    bell: () => sfx("bell", () => [523, 784].forEach((f, i) => tone(f, i * 0.12, 0.6, 0.07, "sine")), { gain: 0.6 }),
+    dizzy: () => sfx("chime", () => tone(880, 0, 0.5, 0.05, "sine", 1.5), { gain: 0.5, rate: 1.4 }),
+    /** K.-O. : coup appuyé, fanfare, puis la chute ; au temps écoulé, la cloche seule. */
+    ko: (x: number | null) => {
+      if (x === null) return sfx("bell", () => tone(523, 0, 0.8, 0.07, "sine"), { gain: 0.7, rate: 0.9 });
+      sfx("heavy", () => tone(90, 0, 0.9, 0.18, "sawtooth", 0.3), { x, rate: 0.8 });
+      if (muted) return;
+      play("stinger", { gain: 0.7 });
+      play("fall", { x, at: 0.55, gain: 0.9, rate: 0.85 });
+    },
+    win: () => sfx("win", () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.14, 0.5)), { gain: 0.7 }),
     dispose: () => void ctx?.close(),
   };
 }
@@ -244,7 +331,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
   scene.background = new THREE.Color(stage.sky);
   scene.fog = new THREE.Fog(stage.dome?.horizon ?? stage.sky, 14, 40);
   const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 80);
-  const audio = createAudio();
+  const audio = createAudio(opts.assetBase);
   const disposables: { dispose(): void }[] = [];
   const keep = <T extends { dispose(): void }>(d: T) => (disposables.push(d), d);
   if (stage.dome) {
@@ -730,6 +817,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
   Promise.all(loads)
     .then(([g1, g2, hair, moves, lantern, stone, tree, ...backdrops]) => {
       if (disposed) return;
+      audio.prepare();
       propModels.forEach((m, i) => propScenes.set(m, backdrops[stage.backdrops.length + stage.props.length + i]!.scene));
       if (stage.hall) scene.add(buildHall(backdrops.at(-1)!.scene));
       views[0] = makeView(g1!, hair!, moves!, opts.p1, 0);
@@ -836,13 +924,13 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
         spark(e.x, e.y, "#ffffff", 24);
         burst(e.x, e.y, "#ffffff", true);
       }
-      else if (e.type === "grab") audio.swing();
+      else if (e.type === "grab") audio.grab();
       else if (e.type === "dizzy") {
-        audio.ko();
+        audio.dizzy();
         say("Étourdi !", 1);
         announce = `${match.f[e.who].def.name} est étourdi : martelez les touches pour reprendre ses esprits`;
       } else if (e.type === "guardBreak") {
-        audio.hit(true);
+        audio.guardBreak(e.x);
         spark(e.x, e.y, "#8fd3ff", 40);
         puff(T.circle, "#8fd3ff", e.x, e.y, 0.6, 0.4, { grow: 5 });
         for (let k = 0; k < 8; k++) {
@@ -853,7 +941,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
         say("Garde brisée !", 1);
         announce = `Garde de ${match.f[e.who].def.name} brisée`;
       } else if (e.type === "tech") {
-        audio.block();
+        audio.block(e.x);
         spark(e.x, e.y, "#ffffff", 16);
         say("Dégagement !", 0.8);
       }
@@ -864,8 +952,8 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
         }
       } else if (e.type === "hit") {
         lastDamage = e.damage;
-        if (e.blocked) audio.block();
-        else audio.hit(e.heavy);
+        if (e.blocked) audio.block(e.x);
+        else audio.hit(e.heavy, e.x);
         spark(e.x, e.y, e.blocked ? "#8fd3ff" : e.heavy ? "#ffb347" : "#fff1c2", e.blocked ? 10 : e.heavy ? 26 : 16);
         burst(e.x, e.y, e.heavy ? "#ffb347" : "#fff1c2", e.heavy, e.blocked);
         if (!e.blocked && !opts.reducedMotion) shake = e.counter ? 0.22 : e.heavy ? 0.16 : 0.07;
@@ -879,7 +967,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
           comboUntil = clock + (opts.mode === "training" ? 2.5 : 1.2);
         }
       } else if (e.type === "ko") {
-        audio.ko();
+        audio.ko(e.timeout || e.loser === null ? null : match.f[e.loser].x);
         say(e.timeout ? "Temps écoulé !" : e.loser === null ? "Double K.-O. !" : "K.-O. !", 1.2);
         // Les manches sont déjà comptées quand l'événement arrive ici.
         const decisive = match.f.some((f) => f.rounds >= ROUNDS_TO_WIN);

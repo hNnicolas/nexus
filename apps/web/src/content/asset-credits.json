@@ -1311,6 +1311,39 @@
     "use": "Rin, la combattante au singe"
   },
   {
+    "name": "Impact Sounds",
+    "authors": [
+      "Kenney"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://kenney.nl/assets/impact-sounds",
+    "source": "Kenney (miroir GitHub)",
+    "game": "lantern-duel",
+    "use": "Coups, gardes, chutes et cloche de Lantern Duel"
+  },
+  {
+    "name": "RPG Audio",
+    "authors": [
+      "Kenney"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://kenney.nl/assets/rpg-audio",
+    "source": "Kenney (miroir GitHub)",
+    "game": "lantern-duel",
+    "use": "Froissements des gestes, saisies et lancers de Lantern Duel"
+  },
+  {
+    "name": "Music Jingles",
+    "authors": [
+      "Kenney"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://kenney.nl/assets/music-jingles",
+    "source": "Kenney (miroir GitHub)",
+    "game": "lantern-duel",
+    "use": "Fanfares de victoire et de K.-O. de Lantern Duel"
+  },
+  {
     "name": "The Winged Huntress",
     "authors": [
       "Marcus Rain Skoog"
