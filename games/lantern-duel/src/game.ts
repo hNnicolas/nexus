@@ -94,8 +94,8 @@ const FLOOR_DEPTH = 18;
 const IMPACT = 0.4;
 // Un coup de pied accroupi n'a pas de sens : le coup bas enchaîné garde alors son propre geste.
 const KICK = /^(Kick_|Capoeira)/;
-/** Gestes communs à tous : déplacements, coups reçus, garde, chutes, victoire par défaut. */
-const SHARED_CLIPS = ["Walk_Loop", "Jump_Loop", "Hit_Head", "Hit_Chest", "Hit_Knockback", "Crouch_Idle_Loop", "Sword_Block", "Idle_Shield_Break", "Zombie_Idle_Loop", "Roll", "LayToIdle", "Death01", "Yes"];
+/** Gestes communs à tous : déplacements, coups reçus, garde, chutes. */
+const SHARED_CLIPS = ["Walk_Loop", "Jump_Loop", "Hit_Head", "Hit_Chest", "Hit_Knockback", "Crouch_Idle_Loop", "Sword_Block", "Idle_Shield_Break", "Zombie_Idle_Loop", "Roll", "LayToIdle", "Death01"];
 
 export const hasWebGL2 = () => {
   try {
@@ -802,7 +802,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
     let root: THREE.Object3D;
     let clips: THREE.AnimationClip[];
     // Seuls les gestes du combattant sont transposés sur son squelette.
-    const wanted = new Set([...SHARED_CLIPS, def.idle, def.walkClip, def.winClip, ...Object.values(def.moves).map((m) => m.clip.replace(/^Crouch:/, ""))]);
+    const wanted = new Set([...SHARED_CLIPS, def.idle, def.walkClip, def.winClip, def.blockClip, ...Object.values(def.moves).map((m) => m.clip.replace(/^Crouch:/, ""))]);
     const used = moves.animations.filter((c) => wanted.has(c.name));
     if ("model" in look) {
       root = cloneSkinned(body.scene);
@@ -829,7 +829,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
     const gaze = createGaze(holder);
     const mixer = new THREE.AnimationMixer(root);
     const actions: Record<string, THREE.AnimationAction> = {};
-    clips = withCrouch(clips, [def.moves.low.clip.replace(/^Crouch:/, ""), def.moves.heavy.clip, "Sword_Block"]);
+    clips = withCrouch(clips, [def.moves.low.clip.replace(/^Crouch:/, ""), def.moves.heavy.clip, def.blockClip ?? "Sword_Block"]);
     for (const c of clips) actions[c.name] = mixer.clipAction(c);
     actions[def.idle]?.play();
     const f = match.f[side];
@@ -1033,7 +1033,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
       case "crouch":
         return { name: "Crouch_Idle_Loop" };
       case "block":
-        return { name: f.crouching ? "Crouch:Sword_Block" : "Sword_Block", once: true, speed: 1.6 };
+        return { name: `${f.crouching ? "Crouch:" : ""}${def.blockClip ?? "Sword_Block"}`, once: true, speed: 1.6 };
       case "thrown":
         return { name: "Hit_Chest", once: true, speed: 0.5 };
       case "broken":
@@ -1047,7 +1047,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
       case "ko":
         return { name: "Death01", once: true };
       case "win":
-        return def.winClip ? { name: def.winClip, once: true } : { name: "Yes" };
+        return { name: def.winClip ?? def.idle, once: !!def.winClip };
       default:
         return { name: def.idle };
     }

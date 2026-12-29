@@ -83,6 +83,8 @@ export interface FighterDef {
   /** Marche (à reculons pour reculer) et victoire, à défaut celles de tous. */
   walkClip?: string;
   winClip?: string;
+  /** Garde (debout, et accroupie par composition) ; à défaut, la parade d'épée. */
+  blockClip?: string;
   /** Illustration : pose signature (clip et instant, en part de sa durée). */
   art: { clip: string; t: number };
   /** Kanji de l'écran de sélection et du face-à-face. */
@@ -110,6 +112,7 @@ const DATA: Record<FighterId, FighterData> = {
     look: { model: "duel_monk", height: 1.8 },
     idle: "Sword_Idle",
     winClip: "Bow",
+    blockClip: "Block_High",
     art: { clip: "Shield_Dash", t: 0.45 },
     emblem: "鉄",
     color: "#7fb4ff",
@@ -135,6 +138,7 @@ const DATA: Record<FighterId, FighterData> = {
     look: { model: "duel_boxer", height: 1.86 },
     idle: "Bounce",
     winClip: "Victory_Jump",
+    blockClip: "Block_High",
     art: { clip: "Sword_Dash", t: 0.45 },
     emblem: "拳",
     color: "#ff9b5e",
@@ -149,7 +153,7 @@ const DATA: Record<FighterId, FighterData> = {
       special: { name: "Ruée", clip: "Body_Hook", startup: 12, active: 14, recovery: 22, damage: 130, reach: [0, 1.5], hitstun: 24, blockstun: 16, push: 0.8, lunge: 1.4, hits: 2, armor: true },
       tech: { name: "Étau du docker", clip: "Push_Loop", startup: 8, active: 3, recovery: 30, damage: 180, reach: [0, 0.9], hitstun: 30, blockstun: 0, push: 1.2, lunge: 0.8, grab: true, knockdown: true },
       rise: { name: "Crochet de la grue", clip: "Uppercut", startup: 5, active: 10, recovery: 26, damage: 140, reach: [0.1, 1.3], hitstun: 30, blockstun: 18, push: 0.9, launch: 6, armor: true, knockdown: true },
-      super: { name: "Tempête de fer", clip: "Sword_Heavy_Combo", startup: 10, active: 30, recovery: 28, damage: 340, reach: [-0.4, 1.8], hitstun: 40, blockstun: 20, push: 1.2, lunge: 1.6, hits: 5, armor: true, knockdown: true },
+      super: { name: "Tempête de fer", clip: "Punch_Combo", startup: 10, active: 30, recovery: 28, damage: 340, reach: [-0.4, 1.8], hitstun: 40, blockstun: 20, push: 1.2, lunge: 1.6, hits: 5, armor: true, knockdown: true },
     },
   },
   telimia: {
@@ -187,6 +191,7 @@ const DATA: Record<FighterId, FighterData> = {
     look: { model: "duel_kunoichi", height: 1.68 },
     idle: "Sword_Idle",
     winClip: "Taunt",
+    blockClip: "Block_High",
     art: { clip: "Melee_Hook", t: 0.45 },
     emblem: "楓",
     color: "#7fe0b0",
@@ -212,6 +217,7 @@ const DATA: Record<FighterId, FighterData> = {
     look: { model: "duel_saboteur", height: 1.78 },
     idle: "Sword_Idle",
     winClip: "Victory_Fist",
+    blockClip: "Block_High",
     art: { clip: "Punch_Cross", t: 0.45 },
     emblem: "影",
     props: [{ model: "duel_shuriken", hand: "Right" }],
@@ -238,6 +244,7 @@ const DATA: Record<FighterId, FighterData> = {
     look: { model: "duel_cyber_agent", height: 1.78 },
     idle: "Sword_Idle",
     winClip: "Victory_Fist",
+    blockClip: "Block_High",
     art: { clip: "Sword_Dash", t: 0.45 },
     emblem: "機",
     color: "#2ee6c5",
@@ -252,7 +259,7 @@ const DATA: Record<FighterId, FighterData> = {
       special: { name: "Tir plasma", clip: "Pistol_Shoot", startup: 9, active: 1, recovery: 18, damage: 60, reach: [0, 0], hitstun: 16, blockstun: 10, push: 0.4, projectile: { speed: 18, life: 55, kind: "bolt", size: 0.22, color: "#2ee6c5" } },
       tech: { name: "Saisie magnétique", clip: "Shield_Dash", startup: 10, active: 3, recovery: 30, damage: 150, reach: [0, 0.9], hitstun: 30, blockstun: 0, push: 1, lunge: 3.2, grab: true, knockdown: true },
       rise: { name: "Réacteur dorsal", clip: "Kick_Front", startup: 3, active: 14, recovery: 26, damage: 125, reach: [0, 1.1], hitstun: 30, blockstun: 16, push: 0.8, launch: 11, invuln: [0, 8], knockdown: true },
-      super: { name: "Protocole universel", clip: "Sword_Dash", startup: 6, active: 30, recovery: 26, damage: 310, reach: [0.2, 1.5], hitstun: 40, blockstun: 20, push: 1.2, lunge: 3, hits: 6, armor: true, invuln: [0, 6], knockdown: true },
+      super: { name: "Protocole universel", clip: "Body_Combo", startup: 6, active: 30, recovery: 26, damage: 310, reach: [0.2, 1.5], hitstun: 40, blockstun: 20, push: 1.2, lunge: 3, hits: 6, armor: true, invuln: [0, 6], knockdown: true },
     },
   },
 
@@ -277,7 +284,7 @@ const DATA: Record<FighterId, FighterData> = {
       heavy: { name: "Taille montante", clip: "Sword_Regular_C", startup: 15, active: 5, recovery: 20, damage: 150, reach: [0.3, 1.7], hitstun: 24, blockstun: 16, push: 0.8, knockdown: true },
       special: { name: "Fauche des steppes", clip: "Sword_Regular_C", startup: 14, active: 5, recovery: 22, damage: 105, reach: [0.4, 2.1], hitstun: 22, blockstun: 12, push: 0.8, level: "low", knockdown: true },
       tech: { name: "Javelot de foudre", clip: "OverhandThrow", startup: 15, active: 1, recovery: 22, damage: 100, reach: [0, 0], hitstun: 22, blockstun: 14, push: 0.7, projectile: { speed: 15, life: 70, kind: "bolt", size: 0.35 } },
-      rise: { name: "Bond du loup", clip: "Sword_Regular_A", startup: 4, active: 12, recovery: 26, damage: 130, reach: [0, 1.2], hitstun: 30, blockstun: 16, push: 0.9, launch: 8, armor: true, knockdown: true },
+      rise: { name: "Bond du loup", clip: "Uppercut_Left", startup: 4, active: 12, recovery: 26, damage: 130, reach: [0, 1.2], hitstun: 30, blockstun: 16, push: 0.9, launch: 8, armor: true, knockdown: true },
       super: { name: "Orage de javelots", clip: "OverhandThrow", startup: 10, active: 24, recovery: 26, damage: 320, reach: [0, 0], hitstun: 40, blockstun: 18, push: 1.2, hits: 3, invuln: [0, 10], knockdown: true, projectile: { speed: 16, life: 70, kind: "bolt", size: 0.45 } },
     },
   },
@@ -298,7 +305,7 @@ const DATA: Record<FighterId, FighterData> = {
     jump: 9.2,
     stats: { power: 2, speed: 5, range: 3 },
     moves: {
-      light: { name: "Revers éclair", clip: "Sword_Regular_A", startup: 4, active: 3, recovery: 8, damage: 44, reach: [0.3, 1.3], hitstun: 15, blockstun: 9, push: 0.3 },
+      light: { name: "Revers éclair", clip: "Backfist_Left", startup: 4, active: 3, recovery: 8, damage: 44, reach: [0.3, 1.3], hitstun: 15, blockstun: 9, push: 0.3 },
       heavy: { name: "Double taille", clip: "Sword_Regular_B", startup: 10, active: 8, recovery: 16, damage: 96, reach: [0.2, 1.5], hitstun: 21, blockstun: 13, push: 0.6, hits: 2 },
       special: { name: "Ruée scie", clip: "Sword_Dash", startup: 8, active: 12, recovery: 18, damage: 90, reach: [0, 1.3], hitstun: 20, blockstun: 12, push: 0.6, lunge: 2.6, hits: 3, guardCrush: 2 },
       tech: { name: "Disque boomerang", clip: "OverhandThrow", startup: 11, active: 1, recovery: 20, damage: 80, reach: [0, 0], hitstun: 20, blockstun: 12, push: 0.5, projectile: { speed: 10, life: 80, kind: "star", size: 0.4, back: true } },
@@ -314,6 +321,7 @@ const DATA: Record<FighterId, FighterData> = {
     look: { model: "duel_elle", height: 1.66 },
     idle: "Bounce",
     winClip: "Victory_Jump",
+    blockClip: "Block_High",
     art: { clip: "OverhandThrow", t: 0.4 },
     emblem: "隼",
     color: "#ff7ab6",
@@ -430,7 +438,7 @@ const DATA: Record<FighterId, FighterData> = {
       heavy: { name: "Ruade du démon", clip: "Kick_Back", startup: 15, active: 5, recovery: 20, damage: 160, reach: [0.3, 1.6], hitstun: 25, blockstun: 17, push: 0.9, knockdown: true },
       special: { name: "Charge du taureau", clip: "Shield_Dash", startup: 13, active: 10, recovery: 22, damage: 130, reach: [0.2, 1.3], hitstun: 28, blockstun: 18, push: 1.2, lunge: 2.2, armor: true, knockdown: true },
       tech: { name: "Poing de lave", clip: "Palms_Thrust", startup: 16, active: 1, recovery: 22, damage: 105, reach: [0, 0], hitstun: 22, blockstun: 16, push: 0.8, armor: true, guardCrush: 3, projectile: { speed: 6.5, life: 120, kind: "fire", size: 0.6, color: "#ff5a36", y: 1.2 } },
-      rise: { name: "Corne montante", clip: "Melee_Hook", startup: 5, active: 10, recovery: 26, damage: 145, reach: [0.1, 1.3], hitstun: 30, blockstun: 18, push: 0.9, launch: 6, armor: true, knockdown: true },
+      rise: { name: "Corne montante", clip: "Uppercut", startup: 5, active: 10, recovery: 26, damage: 145, reach: [0.1, 1.3], hitstun: 30, blockstun: 18, push: 0.9, launch: 6, armor: true, knockdown: true },
       super: { name: "Colère du volcan", clip: "Shield_OneShot", startup: 8, active: 30, recovery: 30, damage: 350, reach: [-1.4, 1.6], hitstun: 40, blockstun: 20, push: 1.4, hits: 5, armor: true, guardCrush: 2, knockdown: true },
     },
   },
@@ -442,6 +450,7 @@ const DATA: Record<FighterId, FighterData> = {
     look: { model: "duel_martial", height: 1.66 },
     idle: "Sword_Idle",
     winClip: "Victory_Fist",
+    blockClip: "Block_High",
     art: { clip: "Melee_Hook", t: 0.45 },
     emblem: "猿",
     color: "#ffb02e",
@@ -492,6 +501,7 @@ const DATA: Record<FighterId, FighterData> = {
     look: { model: "duel_taila", height: 1.62 },
     idle: "Bounce",
     winClip: "Victory_Jump",
+    blockClip: "Block_High",
     art: { clip: "Punch_Cross", t: 0.4 },
     emblem: "嵐",
     color: "#4f8dff",
@@ -517,6 +527,7 @@ const DATA: Record<FighterId, FighterData> = {
     look: { model: "duel_kayn", height: 1.8 },
     idle: "Sword_Idle",
     winClip: "Taunt",
+    blockClip: "Block_High",
     art: { clip: "Spell_Simple_Shoot", t: 0.4 },
     emblem: "歌",
     color: "#f2c94c",
