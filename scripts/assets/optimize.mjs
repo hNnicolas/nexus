@@ -422,6 +422,17 @@ async function optimizeSprites(asset, src, out) {
   return { files: [file] };
 }
 
+/** Sons : fichiers OGG Vorbis d'origine (déjà légers), aplatis en « <id>_<nom>.ogg ». */
+async function optimizeSounds(asset, src, out) {
+  const files = [];
+  for (const file of asset.files) {
+    const dest = join(out, `${asset.id}_${file.split("/").pop()}`);
+    await copyFile(join(src, file), dest);
+    files.push(dest);
+  }
+  return { files };
+}
+
 async function optimizeTexture(asset, src, out) {
   const files = [];
   for (const suffix of ["diff", "nor", "rough"]) {
@@ -449,7 +460,7 @@ for (const asset of await loadSources()) {
   const src = join(CACHE, asset.source, asset.id);
   const out = outputDir(asset);
   await mkdir(out, { recursive: true });
-  const fn = { model: optimizeModel, texture: optimizeTexture, hdri: optimizeHdri, bundle: optimizeBundle, animations: optimizeAnimations, sprites: optimizeSprites }[asset.kind];
+  const fn = { model: optimizeModel, texture: optimizeTexture, hdri: optimizeHdri, bundle: optimizeBundle, animations: optimizeAnimations, sprites: optimizeSprites, sounds: optimizeSounds }[asset.kind];
   const result = await fn(asset, src, out);
   const bytes = (await Promise.all(result.files.map((f) => stat(f)))).reduce((s, st) => s + st.size, 0);
   report[asset.id] = { ...result, bytes, files: result.files.map((f) => relative(ASSETS, f)) };

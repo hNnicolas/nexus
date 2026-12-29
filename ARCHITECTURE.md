@@ -114,7 +114,9 @@ ai.ts         ordinateur en trois niveaux (temps de réaction, garde, enchaînem
 game.ts       rendu Three.js vu de côté : positions interpolées entre deux images du sim, demi-tours adoucis, gestes fondus
               même quand un coup rejoue le même clip (seconde instance), chaînes alternant les gestes, étincelles, secousses,
               ralenti du K.-O. décisif, annonces de fin de manche ; en entraînement, historique des entrées du joueur 1 et
-              enregistrement du partenaire (R : le joueur le pilote dix secondes au plus, T : il rejoue en boucle, vu de son côté)
+              enregistrement du partenaire (R : le joueur le pilote dix secondes au plus, T : il rejoue en boucle, vu de son côté) ;
+              sons Kenney (CC0, OGG d'environ 10 Ko : coups, gardes, chutes, cloche, froissements, fanfares) chargés seulement
+              son actif, plusieurs prises tirées au hasard, panoramique selon la position du coup, tonalité synthétique en repli
 ```
 
 - **Personnages** : Universal Base Characters de Quaternius (CC0), deux corps humains (≈ 420 Ko chacun) et un lot de coiffures rattachées au squelette du corps par nom d'os. Les tenues (gi, débardeur, pantalon, ceinture, bandes de mains) n'ajoutent aucun fichier : `avatar.ts` les peint dans le shader d'après l'os dominant de chaque sommet et les gonfle le long de la normale.
