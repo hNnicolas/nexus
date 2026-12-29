@@ -189,7 +189,8 @@ export function mixamoName(name: string): string {
   // Mixamo renommé dans Blender : « LeftArm.L ».
   const suffixed = /^((?:Left|Right)[A-Za-z]+\d?)[LR]$/.exec(n);
   if (suffixed) return suffixed[1]!;
-  return SIDED[n] ?? RIGIFY[n] ?? n;
+  // Rigify exporté sans ses os ORG- : seuls les os déformants « DEF-spine.003 »… restent.
+  return SIDED[n] ?? RIGIFY[n] ?? RIGIFY[n.replace(/^DEF-/, "")] ?? n;
 }
 
 const FPS = 30;

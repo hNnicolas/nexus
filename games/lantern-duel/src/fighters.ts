@@ -37,7 +37,7 @@ export interface Move {
 /** Coups propres à chaque combattant ; `low`, `sweep` et `throw` sont communs, dérivés de ses coups rapide et fort. */
 export type OwnMoveId = "light" | "heavy" | "special" | "tech" | "rise" | "super";
 export type MoveId = OwnMoveId | "low" | "sweep" | "throw";
-export type FighterId = "tetsu" | "brann" | "lumi" | "kaede" | "sora" | "yuna" | "runa" | "mika" | "hana" | "akane" | "shura" | "ayame" | "goro" | "rin" | "vesna" | "diane";
+export type FighterId = "tetsu" | "brann" | "lumi" | "kaede" | "sora" | "yuna" | "runa" | "mika" | "hana" | "akane" | "shura" | "ayame" | "goro" | "rin" | "vesna" | "diane" | "taila";
 
 /** Corps et coiffures Quaternius (CC0), tenue peinte et gonflée à partir du squelette. */
 export interface Look {
@@ -59,7 +59,7 @@ export interface Look {
 
 /** Personnage complet sur squelette Mixamo (Sketchfab, CC BY 4.0) : les clips UAL y sont transposés au chargement. */
 export interface Model {
-  model: "duel_kunoichi" | "duel_boxer" | "duel_saboteur" | "duel_monk" | "duel_agent" | "duel_striker" | "duel_valeria" | "duel_swipe" | "duel_fitness" | "duel_samurai" | "duel_oni" | "duel_ayame" | "duel_ronin" | "duel_martial" | "duel_huntress" | "duel_knight";
+  model: "duel_kunoichi" | "duel_boxer" | "duel_saboteur" | "duel_monk" | "duel_agent" | "duel_striker" | "duel_valeria" | "duel_swipe" | "duel_fitness" | "duel_samurai" | "duel_oni" | "duel_ayame" | "duel_ronin" | "duel_martial" | "duel_huntress" | "duel_knight" | "duel_taila";
   height: number;
 }
 
@@ -451,6 +451,30 @@ const DATA: Record<FighterId, FighterData> = {
       tech: { name: "Tir du faucon", clip: "Spell_Simple_Shoot", startup: 14, active: 1, recovery: 22, damage: 92, reach: [0, 0], hitstun: 22, blockstun: 14, push: 0.6, projectile: { speed: 14, life: 90, kind: "bolt", size: 0.35, y: 1.35 } },
       rise: { name: "Piqué du rapace", clip: "NinjaJump_Start", startup: 3, active: 16, recovery: 22, damage: 118, reach: [-0.3, 1.15], hitstun: 28, blockstun: 14, push: 0.8, launch: 9, hits: 2, invuln: [0, 6], knockdown: true },
       super: { name: "Tempête de plumes", clip: "Sword_Heavy_Combo", startup: 8, active: 28, recovery: 24, damage: 290, reach: [0.2, 1.7], hitstun: 40, blockstun: 20, push: 1.1, lunge: 2, hits: 5, invuln: [0, 8], knockdown: true },
+    },
+  },
+  taila: {
+    name: "Taila",
+    title: "La messagère de l'orage",
+    description: "Coursière des toits en veste de pluie : elle glisse sous les coups, frappe en rafales et lance l'éclair qu'elle porte en poche.",
+    quote: "Livraison express. Signe ici… ah, trop tard.",
+    look: { model: "duel_taila", height: 1.62 },
+    idle: "Sword_Idle",
+    art: { clip: "Punch_Cross", t: 0.4 },
+    emblem: "嵐",
+    color: "#4f8dff",
+    health: 880,
+    walk: 3.8,
+    back: 3.2,
+    jump: 9.6,
+    stats: { power: 3, speed: 5, range: 3 },
+    moves: {
+      light: { name: "Revers de manche", clip: "Punch_Jab", startup: 4, active: 3, recovery: 9, damage: 44, reach: [0.3, 1.2], hitstun: 15, blockstun: 9, push: 0.3 },
+      heavy: { name: "Direct du coursier", clip: "Punch_Cross", startup: 9, active: 4, recovery: 16, damage: 98, reach: [0.3, 1.45], hitstun: 22, blockstun: 14, push: 0.6 },
+      special: { name: "Glissade sur flaque", clip: "Slide_Start", startup: 7, active: 12, recovery: 16, damage: 80, reach: [0, 1.2], hitstun: 22, blockstun: 12, push: 0.6, lunge: 3.4, invuln: [0, 10] },
+      tech: { name: "Éclair de poche", clip: "Spell_Simple_Shoot", startup: 12, active: 1, recovery: 22, damage: 86, reach: [0, 0], hitstun: 20, blockstun: 13, push: 0.5, projectile: { speed: 13, life: 90, kind: "bolt", size: 0.4, color: "#7fb8ff", y: 1.2 } },
+      rise: { name: "Paratonnerre", clip: "NinjaJump_Start", startup: 3, active: 16, recovery: 22, damage: 116, reach: [-0.3, 1.1], hitstun: 28, blockstun: 14, push: 0.8, launch: 9.5, hits: 2, invuln: [0, 6], knockdown: true },
+      super: { name: "Orage d'été", clip: "Sword_Heavy_Combo", startup: 7, active: 28, recovery: 24, damage: 290, reach: [0.2, 1.6], hitstun: 40, blockstun: 20, push: 1.1, lunge: 2.4, hits: 5, invuln: [0, 8], knockdown: true },
     },
   },
   diane: {
