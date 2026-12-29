@@ -76,6 +76,11 @@ export function cpuInput(m: Match, me: 0 | 1, c: Cpu): number {
     if (f.move === "light" || f.move === "low") return press(f.chain < 1 && rand(c) < 0.6 ? Btn.light : Btn.heavy);
     if (f.move === "heavy") return press(rand(c) < 0.5 ? fwd | Btn.special : Btn.special);
   }
+  // Garde tenue : une saisie de commande la traverse.
+  if (o.state === "block" && dist < 2.4 && rand(c) < lv.read * 0.4) {
+    if (moves.super.grab && f.meter >= METER_MAX) return press(Btn.super);
+    if (moves.tech.grab) return press(fwd | Btn.special);
+  }
   if (f.meter >= METER_MAX && dist < (moves.super.projectile ? 8 : 1.8) && rand(c) < lv.attack) return press(Btn.super);
   if (dist < lightReach + 0.2) {
     const r = rand(c);

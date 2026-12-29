@@ -378,7 +378,8 @@ function control(m: Match, i: 0 | 1, input: number, events: MatchEvent[]) {
   let want = wantedMove(f, input, m.frame);
   // Saisi : rapide + fort tout de suite dégage la projection.
   if (f.state === "thrown") {
-    if (want === "throw" && f.t <= TECH_WINDOW) techThrow(m, i, events);
+    // Seule la projection commune se dégage : une saisie de commande (spéciale, furie) est imparable et indégageable.
+    if (want === "throw" && f.t <= TECH_WINDOW && o.move === "throw") techThrow(m, i, events);
     return;
   }
   // Étourdi : chaque nouvel appui (touche ou direction) raccourcit l'étourdissement.
@@ -619,12 +620,12 @@ function grabFrame(m: Match, i: 0 | 1, mv: Move, inputs: [number, number], event
   if (!f.connected || o.state !== "thrown") return;
   o.x = f.x + f.facing * (BODY * 2 + 0.05);
   if (k < THROW_HOLD) return;
-  if (f.throwBack) {
+  if (f.move === "throw" && f.throwBack) {
     o.x = f.x - f.facing * (BODY * 2 + 0.05);
     f.facing = (-f.facing) as 1 | -1;
   }
   f.hitsDone++;
-  applyHit(m, i, mv, "throw", (f.x + o.x) / 2, 1.1, inputs, events);
+  applyHit(m, i, mv, f.move ?? "throw", (f.x + o.x) / 2, 1.1, inputs, events);
 }
 
 /** Dégagement : les deux combattants se repoussent, sans dégâts. */

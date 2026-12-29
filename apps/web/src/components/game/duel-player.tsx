@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { CARD, FighterCard, FighterSummary, Versus } from "./fighter-card";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from "react";
-import { Btn, FIGHTERS, FIGHTER_IDS, METER_MAX, ofName, ROUNDS_TO_WIN, STAGES, STAGE_IDS, type Difficulty, type DuelHandle, type Dummy, type DuelLink, type DuelMode, type DuelState, type FighterId, type MoveId, type RoundHow, type StageId } from "@nexus/lantern-duel";
+import { Btn, FIGHTERS, FIGHTER_IDS, METER_MAX, ofName, ROUNDS_TO_WIN, STAGES, STAGE_IDS, type Difficulty, type DuelHandle, type Dummy, type DuelLink, type DuelMode, type DuelState, type FighterId, type Move, type MoveId, type RoundHow, type StageId } from "@nexus/lantern-duel";
 
 const coarse = (cb: () => void) => {
   const mq = matchMedia("(pointer: coarse)");
@@ -58,16 +58,30 @@ function FighterPicker({ name, legend, value, onChange, random }: { name: string
   );
 }
 
+/** Ce qu'il faut savoir d'un coup pour le placer ou le parer. */
+function traits(mv: Move): string {
+  return [
+    mv.projectile && (mv.projectile.y ?? 1) > 1.5 ? "projectile haut" : mv.projectile ? "projectile" : null,
+    mv.level === "low" ? "à parer accroupi" : null,
+    mv.grab ? "saisie indégageable" : null,
+    mv.armor ? "encaisse les coups" : null,
+    mv.knockdown && !mv.grab ? "met au sol" : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
 /** Commandes de chaque coup du combattant, rappelées dans la pause. */
 function MoveList({ id }: { id: FighterId }) {
   const m = FIGHTERS[id].moves;
+  const own = (mv: Move) => (traits(mv) ? `${mv.name} (${traits(mv)})` : mv.name);
   const rows: [string, string][] = [
-    [m.light.name, "J"],
-    [m.heavy.name, "K"],
-    [m.special.name, "L"],
-    [m.tech.name, "U, ou ↓ ↘ → puis L"],
-    [m.rise.name, "I, ou → ↓ ↘ puis L"],
-    [m.super.name, "P, ou J + K à distance, jauge pleine"],
+    [own(m.light), "J"],
+    [own(m.heavy), "K"],
+    [own(m.special), "L"],
+    [own(m.tech), "U, ou ↓ ↘ → puis L"],
+    [own(m.rise), "I, ou → ↓ ↘ puis L"],
+    [own(m.super), "P, ou J + K à distance, jauge pleine"],
     [m.low.name, "S + J"],
     [m.sweep.name, "S + K (met au sol)"],
     [m.throw.name, "J + K au contact (arrière : derrière soi)"],
@@ -79,7 +93,7 @@ function MoveList({ id }: { id: FighterId }) {
   ];
   return (
     <details className="mt-4 text-sm">
-      <summary className="cursor-pointer font-semibold">Coups de {FIGHTERS[id].name}</summary>
+      <summary className="cursor-pointer font-semibold">Coups {ofName(FIGHTERS[id].name)}</summary>
       <dl className="mt-2 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1">
         {rows.map(([name, keys]) => (
           <div key={name} className="contents">

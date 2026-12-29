@@ -553,3 +553,48 @@ describe("fins de manche et données d'image", () => {
     expect(seen).toEqual(new Set([Btn.guard, Btn.guard | Btn.down]));
   });
 });
+
+describe("coups propres", () => {
+  const facing = (p1: FighterId, p2: FighterId, gap: number) => {
+    const m = fight(p1, p2);
+    m.f[1].x = m.f[0].x + gap;
+    return m;
+  };
+
+  it("la saisie magnétique de Shin traverse la garde, ne se dégage pas et compte comme sa technique", () => {
+    const m = facing("shin", "brann", 2);
+    const before = m.f[1].hp;
+    const ev = run(m, (k) => [k === 0 ? Btn.tech : 0, k === 12 ? Btn.light | Btn.heavy : Btn.guard], 90);
+    expect(ev).toContainEqual({ type: "grab", who: 0 });
+    expect(ev.some((e) => e.type === "tech")).toBe(false);
+    expect(m.f[1].hp).toBeLessThan(before);
+    expect(ev.find((e) => e.type === "frames")).toMatchObject({ move: "tech" });
+  });
+
+  it("les ronces de Telimia se parent accroupi, pas debout", () => {
+    const stand = facing("telimia", "brann", 4);
+    const hp = stand.f[1].hp;
+    const hit = run(stand, (k) => [k === 0 ? Btn.special : 0, Btn.guard], 120);
+    expect(hit.some((e) => e.type === "hit" && !e.blocked)).toBe(true);
+    expect(stand.f[1].hp).toBeLessThan(hp);
+
+    const crouch = facing("telimia", "brann", 4);
+    const ev = run(crouch, (k) => [k === 0 ? Btn.special : 0, Btn.guard | Btn.down], 120);
+    expect(ev.some((e) => e.type === "hit" && e.blocked)).toBe(true);
+    // Seule l'usure de garde entame la santé.
+    expect(hp - crouch.f[1].hp).toBeLessThan(FIGHTERS.telimia.moves.special.damage / 4);
+  });
+
+  it("les pétales de Telimia passent au-dessus d'un adversaire accroupi", () => {
+    const m = facing("telimia", "brann", 4);
+    const hp = m.f[1].hp;
+    run(m, (k) => [k === 0 ? Btn.tech : 0, Btn.down], 150);
+    expect(m.f[1].hp).toBe(hp);
+  });
+
+  it("la glissade d'Elle est un coup bas qui met au sol", () => {
+    const m = facing("elle", "brann", 2.5);
+    run(m, (k) => [k === 0 ? Btn.special : 0, Btn.guard], 40);
+    expect(m.f[1].state).toBe("knockdown");
+  });
+});
