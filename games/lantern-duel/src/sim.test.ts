@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cpuInput, createCpu } from "./ai";
+import { cpuInput, createCpu, dummyInput } from "./ai";
 import { FIGHTER_IDS, FIGHTERS, type FighterId } from "./fighters";
 import { Btn, FPS, GUARD_MAX, METER_MAX, ROUND_SECONDS, STUN_MAX, createMatch, stepMatch, type Match, type MatchEvent } from "./sim";
 
@@ -483,5 +483,73 @@ describe("étourdissement et garde", () => {
     const cpu = createCpu("hard", 3);
     run(m, () => [0, cpuInput(m, 1, cpu)], 200);
     expect(m.f[1].state).not.toBe("dizzy");
+  });
+});
+
+describe("fins de manche et données d'image", () => {
+  it("une manche gagnée sans perdre de santé est un parfait ; la suivante, décisive, est annoncée", () => {
+    const m = fight();
+    m.f[1].hp = 1;
+    m.f[1].x = m.f[0].x + 1.2;
+    const events = run(m, (k) => [k === 0 ? Btn.heavy : 0, 0], 400);
+    expect(events.find((e) => e.type === "ko")).toMatchObject({ how: "perfect", loser: 1 });
+    expect(m.results).toEqual([{ winner: 0, how: "perfect" }]);
+    // 1 – 0 : la deuxième manche n'est pas encore décisive.
+    expect(events.find((e) => e.type === "round" && e.round === 2)).toMatchObject({ final: false });
+    m.f[0].rounds = 1;
+    m.f[1].rounds = 1;
+    m.phase = "ko";
+    m.phaseT = 1;
+    expect(run(m, () => [0, 0], 2).find((e) => e.type === "round")).toMatchObject({ final: true });
+  });
+
+  it("achevé par la furie, au K.-O. ordinaire, au temps et en double K.-O.", () => {
+    const sup = fight();
+    sup.f[0].hp = 500;
+    sup.f[1].hp = 1;
+    sup.f[0].meter = METER_MAX;
+    sup.f[1].x = sup.f[0].x + 1.2;
+    expect(run(sup, (k) => [k === 0 ? Btn.super : 0, 0], 300).find((e) => e.type === "ko")).toMatchObject({ how: "super" });
+    const ko = fight();
+    ko.f[0].hp = 500;
+    ko.f[1].hp = 1;
+    ko.f[1].x = ko.f[0].x + 1.2;
+    expect(run(ko, (k) => [k === 0 ? Btn.heavy : 0, 0], 300).find((e) => e.type === "ko")).toMatchObject({ how: "ko" });
+    const time = fight();
+    time.f[1].hp = 100;
+    time.f[0].hp = 200;
+    time.timer = 2;
+    expect(run(time, () => [0, 0], 5).find((e) => e.type === "ko")).toMatchObject({ how: "time", loser: 1 });
+    const draw = fight();
+    draw.f[0].hp = 0;
+    draw.f[1].hp = 0;
+    expect(run(draw, () => [0, 0], 2).find((e) => e.type === "ko")).toMatchObject({ how: "draw", loser: null });
+  });
+
+  it("chaque coup qui porte donne sa mise en route et son avantage : positif en touche, négatif paré pour un coup fort", () => {
+    const hit = fight();
+    hit.f[1].x = hit.f[0].x + 1.2;
+    const onHit = run(hit, (k) => [k === 0 ? Btn.light : 0, 0], 40).find((e) => e.type === "frames");
+    expect(onHit).toMatchObject({ who: 0, move: "light", startup: FIGHTERS.tetsu.moves.light.startup, blocked: false });
+    expect(onHit?.type === "frames" && onHit.advantage).toBeGreaterThan(0);
+    const block = fight();
+    block.f[1].x = block.f[0].x + 1.2;
+    const onBlock = run(block, (k) => [k === 0 ? Btn.heavy : 0, Btn.guard], 60).find((e) => e.type === "frames");
+    expect(onBlock).toMatchObject({ blocked: true });
+    expect(onBlock?.type === "frames" && onBlock.advantage).toBeLessThan(0);
+    const sweep = fight();
+    sweep.f[1].x = sweep.f[0].x + 1.2;
+    expect(run(sweep, (k) => [k === 0 ? Btn.down | Btn.heavy : Btn.down, 0], 60).find((e) => e.type === "frames")).toMatchObject({ note: "knockdown", advantage: null });
+  });
+
+  it("le partenaire d'entraînement tient une garde basse, ou change de garde au fil du temps", () => {
+    const m = fight();
+    expect(dummyInput(m, "low")).toBe(Btn.guard | Btn.down);
+    const seen = new Set<number>();
+    for (let k = 0; k < 900; k++) {
+      m.frame = k;
+      seen.add(dummyInput(m, "mixed"));
+    }
+    expect(seen).toEqual(new Set([Btn.guard, Btn.guard | Btn.down]));
   });
 });

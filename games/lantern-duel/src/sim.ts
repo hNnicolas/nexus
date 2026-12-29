@@ -121,6 +121,13 @@ export interface Projectile {
 
 export type MatchPhase = "intro" | "fight" | "ko" | "over";
 
+/** Issue d'une manche : K.-O., parfait (sans perdre de santé), achevé par la furie, au temps, ou égalité. */
+export type RoundHow = "ko" | "perfect" | "super" | "time" | "draw";
+export interface RoundResult {
+  winner: 0 | 1 | null;
+  how: RoundHow;
+}
+
 export interface Match {
   f: [Fighter, Fighter];
   projectiles: Projectile[];
@@ -138,10 +145,14 @@ export interface Match {
   training: boolean;
   /** Images passées au calme par chaque combattant (entraînement). */
   calm: [number, number];
+  /** Manches jouées, dans l'ordre. */
+  results: RoundResult[];
+  /** Dernier coup à avoir porté dans la manche. */
+  finisher: MoveId | null;
 }
 
 export type MatchEvent =
-  | { type: "round"; round: number }
+  | { type: "round"; round: number; final: boolean }
   | { type: "fight" }
   | { type: "attack"; who: 0 | 1; move: MoveId }
   | { type: "hit"; who: 0 | 1; damage: number; blocked: boolean; x: number; y: number; heavy: boolean; combo: number; counter: boolean }
@@ -152,7 +163,9 @@ export type MatchEvent =
   | { type: "dizzy"; who: 0 | 1 }
   | { type: "guardBreak"; who: 0 | 1; x: number; y: number }
   | { type: "jump"; who: 0 | 1 }
-  | { type: "ko"; loser: 0 | 1 | null; timeout: boolean }
+  | { type: "ko"; loser: 0 | 1 | null; timeout: boolean; how: RoundHow }
+  /** Données d'image d'un coup qui a porté : mise en route et avantage à la sortie (positif : l'attaquant rejoue le premier). */
+  | { type: "frames"; who: 0 | 1; move: MoveId; startup: number; blocked: boolean; advantage: number | null; note: "knockdown" | "dizzy" | "broken" | null }
   | { type: "roundWin"; winner: 0 | 1 | null }
   | { type: "match"; winner: 0 | 1 | null };
 
@@ -211,6 +224,8 @@ export function createMatch(p1: FighterId, p2: FighterId, training = false): Mat
     winner: null,
     training,
     calm: [0, 0],
+    results: [],
+    finisher: null,
   };
 }
 
@@ -235,6 +250,7 @@ function resetRound(m: Match) {
     Object.assign(f, makeFighter(f.id, i as 0 | 1), { rounds, meter });
   });
   m.projectiles = [];
+  m.finisher = null;
   m.timer = ROUND_SECONDS * FPS;
   m.phase = "intro";
   m.phaseT = INTRO_FRAMES;
@@ -439,7 +455,22 @@ function parries(v: Fighter, input: number, mv: Move, overhead: boolean) {
   return mv.level === "low" ? low : overhead ? !low : true;
 }
 
+/** Coup qui porte, puis ses données d'image une fois l'état des deux combattants fixé. */
 function applyHit(m: Match, att: 0 | 1, mv: Move, id: MoveId, x: number, y: number, inputs: [number, number], events: MatchEvent[], hitsLeft = 1, overhead = false) {
+  const before = events.length;
+  resolveHit(m, att, mv, id, x, y, inputs, events, hitsLeft, overhead);
+  const a = m.f[att];
+  const v = m.f[1 - att]!;
+  const blocked = events.slice(before).some((e) => e.type === "hit" && e.blocked);
+  if (!blocked) m.finisher = id;
+  const note = v.state === "knockdown" ? "knockdown" : v.state === "dizzy" ? "dizzy" : v.state === "broken" ? "broken" : null;
+  // Images restantes à l'attaquant (zéro si son projectile vole seul) contre l'étourdissement du défenseur.
+  const busy = a.state === "attack" && a.move === id ? totalFrames(a.def.moves[id]) - a.t : 0;
+  const advantage = note === "knockdown" || note === "dizzy" || v.state === "thrown" ? null : v.stun - busy;
+  events.push({ type: "frames", who: att, move: id, startup: mv.startup, blocked, advantage, note });
+}
+
+function resolveHit(m: Match, att: 0 | 1, mv: Move, id: MoveId, x: number, y: number, inputs: [number, number], events: MatchEvent[], hitsLeft = 1, overhead = false) {
   const a = m.f[att];
   const v = m.f[1 - att]!;
   const dir = Math.sign(v.x - x) || a.facing;
@@ -737,7 +768,10 @@ function endRound(m: Match, loser: 0 | 1 | null, timeout: boolean, events: Match
   m.phaseT = KO_FRAMES;
   m.projectiles = [];
   m.winner = loser === null ? null : ((1 - loser) as 0 | 1);
-  events.push({ type: "ko", loser, timeout });
+  const w = m.winner === null ? null : m.f[m.winner];
+  const how: RoundHow = loser === null ? "draw" : w && w.hp >= w.def.health ? "perfect" : timeout ? "time" : m.finisher === "super" ? "super" : "ko";
+  m.results.push({ winner: m.winner, how });
+  events.push({ type: "ko", loser, timeout, how });
   if (loser !== null) {
     const l = m.f[loser];
     if (l.state !== "knockdown") setState(l, "ko");
@@ -761,7 +795,7 @@ export function stepMatch(m: Match, inputs: [number, number]): MatchEvent[] {
   }
 
   if (m.phase === "intro") {
-    if (m.phaseT === INTRO_FRAMES) events.push({ type: "round", round: m.round });
+    if (m.phaseT === INTRO_FRAMES) events.push({ type: "round", round: m.round, final: m.f.every((f) => f.rounds === ROUNDS_TO_WIN - 1) });
     if (--m.phaseT <= 0) {
       m.phase = "fight";
       events.push({ type: "fight" });

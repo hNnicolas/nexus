@@ -93,11 +93,17 @@ export function cpuInput(m: Match, me: 0 | 1, c: Cpu): number {
   return (c.hold = rand(c) < 0.85 ? fwd : back);
 }
 
-/** Mannequin d'entraînement : immobile, en garde, qui saute à intervalles réguliers, ou l'ordinateur. */
-export type Dummy = "stand" | "guard" | "jump" | "cpu";
+/** Mannequin d'entraînement : immobile, en garde haute, basse ou changeante, qui saute à intervalles réguliers, ou l'ordinateur. */
+export type Dummy = "stand" | "guard" | "low" | "mixed" | "jump" | "cpu";
 
 export function dummyInput(m: Match, kind: Exclude<Dummy, "cpu">): number {
   if (m.phase !== "fight" || kind === "stand") return 0;
   if (kind === "guard") return Btn.guard;
+  if (kind === "low") return Btn.guard | Btn.down;
+  // Garde changeante : haute ou basse au hasard (mais reproductible), toutes les trois quarts de seconde.
+  if (kind === "mixed") {
+    const low = (Math.imul(Math.floor(m.frame / 45) + 1, 2654435761) >>> 0) % 2 === 0;
+    return low ? Btn.guard | Btn.down : Btn.guard;
+  }
   return m.frame % 80 < 4 ? Btn.up : 0;
 }

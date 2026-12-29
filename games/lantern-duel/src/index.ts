@@ -3,4 +3,4 @@ export { FIGHTERS, FIGHTER_IDS, MOVE_IDS, type FighterDef, type FighterId, type 
 export { hasWebGL2, mountDuel, type DuelFighterView, type DuelHandle, type DuelMode, type DuelOptions, type DuelState } from "./game";
 export { INPUT_DELAY, NetLink, type DuelLink } from "./netplay";
 export { STAGES, STAGE_IDS, type StageDef, type StageId } from "./stages";
-export { Btn, METER_MAX, ROUNDS_TO_WIN, ROUND_SECONDS } from "./sim";
+export { Btn, METER_MAX, ROUNDS_TO_WIN, ROUND_SECONDS, type RoundHow, type RoundResult } from "./sim";

@@ -11,7 +11,7 @@ import { applyGaze, createGaze, mixamoName, retargetToMixamo, type Gaze } from "
 import { FIGHTERS, type FighterId } from "./fighters";
 import { HASH_EVERY, Lockstep, stateHash, type DuelLink } from "./netplay";
 import { STAGES, type StageId } from "./stages";
-import { Btn, FPS, GUARD_MAX, METER_MAX, STAGE_HALF, STUN_MAX, createMatch, stepMatch, timerSeconds, type Fighter, type Match, type MatchEvent, type MatchPhase } from "./sim";
+import { Btn, FPS, GUARD_MAX, METER_MAX, ROUNDS_TO_WIN, STAGE_HALF, STUN_MAX, createMatch, stepMatch, timerSeconds, type Fighter, type Match, type MatchEvent, type MatchPhase, type RoundResult } from "./sim";
 
 export type DuelMode = "cpu" | "versus" | "training";
 
@@ -43,6 +43,14 @@ export interface DuelState {
   combo: { who: 0 | 1; hits: number; damage: number } | null;
   /** En ligne : le combat attend les entrées de l'adversaire depuis plus d'un instant. */
   waiting: boolean;
+  /** Manches jouées et leur issue. */
+  results: RoundResult[];
+  /** Entraînement : données du dernier coup porté par le joueur 1. */
+  frames: { move: string; startup: number; damage: number; blocked: boolean; advantage: number | null; note: "knockdown" | "dizzy" | "broken" | null } | null;
+  /** Entraînement : dernières entrées du joueur 1, de la plus récente à la plus ancienne (direction en notation du pavé, vue de face). */
+  inputs: { dir: number; buttons: string; frames: number }[];
+  /** Entraînement : enregistrement du partenaire et durée enregistrée, en secondes. */
+  recorder: { mode: "idle" | "recording" | "playing"; seconds: number };
 }
 
 export interface DuelOptions {
@@ -69,6 +77,10 @@ export interface DuelHandle {
   /** Boutons tactiles du joueur 1 (masque de `Btn`). */
   setTouch(mask: number): void;
   rematch(): void;
+  /** Entraînement : les commandes du joueur 1 pilotent le partenaire et sont enregistrées (dix secondes au plus), ou l'enregistrement s'arrête. */
+  toggleRecording(): void;
+  /** Entraînement : le partenaire rejoue l'enregistrement en boucle, ou s'arrête. */
+  togglePlayback(): void;
   dispose(): void;
 }
 
@@ -568,6 +580,56 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
     bannerUntil = clock + seconds;
     announce = text;
   };
+  const later = (seconds: number, run: () => void) => setTimeout(() => !disposed && run(), seconds * 1000);
+  /** Ralenti du coup décisif : la fin du match se savoure. */
+  let slowUntil = 0;
+
+  // Entraînement : données du dernier coup, historique des entrées, enregistrement du partenaire.
+  let frames: DuelState["frames"] = null;
+  let lastDamage = 0;
+  const inputs: DuelState["inputs"] = [];
+  let lastInput = -1;
+  const BUTTONS: [number, string][] = [[Btn.light, "J"], [Btn.heavy, "K"], [Btn.special, "L"], [Btn.tech, "U"], [Btn.rise, "I"], [Btn.guard, "O"], [Btn.super, "P"]];
+  const trackInput = (mask: number, facing: 1 | -1) => {
+    const fwd = mask & (facing === 1 ? Btn.right : Btn.left) ? 1 : 0;
+    const back = mask & (facing === 1 ? Btn.left : Btn.right) ? 1 : 0;
+    const dir = 5 + fwd - back + (mask & Btn.down ? -3 : mask & Btn.up ? 3 : 0);
+    const buttons = BUTTONS.filter(([b]) => mask & b).map(([, k]) => k).join("");
+    const key = dir * 1024 + (mask & ~(Btn.left | Btn.right | Btn.up | Btn.down));
+    if (key === lastInput && inputs[0]) inputs[0].frames = Math.min(99, inputs[0].frames + 1);
+    else {
+      inputs.unshift({ dir, buttons, frames: 1 });
+      inputs.length = Math.min(inputs.length, 12);
+      lastInput = key;
+    }
+  };
+  const RECORD_MAX = 10 * FPS;
+  const recorder = { mode: "idle" as "idle" | "recording" | "playing", buf: [] as number[], at: 0 };
+  const swapSides = (mask: number) => (mask & ~(Btn.left | Btn.right)) | (mask & Btn.left ? Btn.right : 0) | (mask & Btn.right ? Btn.left : 0);
+  /** Enregistré vu du partenaire (avant, arrière), rejoué selon son orientation du moment. */
+  const relative = (mask: number, facing: 1 | -1) => (facing === 1 ? mask : swapSides(mask));
+  const toggleRecording = () => {
+    if (opts.mode !== "training") return;
+    if (recorder.mode === "recording") {
+      recorder.mode = "idle";
+      say(`Séquence enregistrée : ${(recorder.buf.length / FPS).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} s`, 1.2);
+    } else {
+      recorder.mode = "recording";
+      recorder.buf = [];
+      say("Enregistrement du partenaire", 1.2);
+    }
+    emit(true);
+  };
+  const togglePlayback = () => {
+    if (opts.mode !== "training") return;
+    if (recorder.mode === "playing") recorder.mode = "idle";
+    else if (recorder.buf.length) {
+      recorder.mode = "playing";
+      recorder.at = 0;
+      say("Le partenaire rejoue la séquence", 1.2);
+    } else say("Aucune séquence enregistrée", 1.2);
+    emit(true);
+  };
 
   // Chargement : les deux combattants et le décor de Sakura World.
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -718,6 +780,10 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
   let touchMask = 0;
   const onKeyDown = (e: KeyboardEvent) => {
     const k = e.key.toLowerCase();
+    if (opts.mode === "training" && !e.repeat && (k === "r" || k === "t")) {
+      e.preventDefault();
+      return k === "r" ? toggleRecording() : togglePlayback();
+    }
     if (k in KEYS_P1 || k in KEYS_P2) e.preventDefault();
     keys.add(k);
     tapped.add(k);
@@ -756,7 +822,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
 
   const handleEvents = (events: MatchEvent[]) => {
     for (const e of events) {
-      if (e.type === "round") say(match.training ? "Entraînement" : `Manche ${e.round}`, 1.3);
+      if (e.type === "round") say(match.training ? "Entraînement" : e.final ? "Manche décisive" : `Manche ${e.round}`, 1.3);
       else if (e.type === "fight") {
         audio.bell();
         say("Combattez !", 0.9);
@@ -791,7 +857,13 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
         spark(e.x, e.y, "#ffffff", 16);
         say("Dégagement !", 0.8);
       }
-      else if (e.type === "hit") {
+      else if (e.type === "frames") {
+        if (opts.mode === "training" && e.who === 0) {
+          const name = match.f[0].def.moves[e.move].name;
+          frames = { move: name, startup: e.startup, damage: lastDamage, blocked: e.blocked, advantage: e.advantage, note: e.note };
+        }
+      } else if (e.type === "hit") {
+        lastDamage = e.damage;
         if (e.blocked) audio.block();
         else audio.hit(e.heavy);
         spark(e.x, e.y, e.blocked ? "#8fd3ff" : e.heavy ? "#ffb347" : "#fff1c2", e.blocked ? 10 : e.heavy ? 26 : 16);
@@ -808,7 +880,12 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
         }
       } else if (e.type === "ko") {
         audio.ko();
-        say(e.timeout ? "Temps écoulé !" : e.loser === null ? "Double K.-O. !" : "K.-O. !", 1.6);
+        say(e.timeout ? "Temps écoulé !" : e.loser === null ? "Double K.-O. !" : "K.-O. !", 1.2);
+        // Les manches sont déjà comptées quand l'événement arrive ici.
+        const decisive = match.f.some((f) => f.rounds >= ROUNDS_TO_WIN);
+        if (decisive && !e.timeout && !opts.reducedMotion && !lockstep) slowUntil = clock + 0.45;
+        const extra = e.how === "perfect" ? "Parfait !" : e.how === "super" ? "Achevé par la furie !" : e.how === "draw" ? "Égalité !" : null;
+        if (extra) later(1.1, () => say(extra, 1.2));
       } else if (e.type === "roundWin") {
         const text = e.winner === null ? "Égalité pour cette manche" : `${match.f[e.winner].def.name} remporte la manche`;
         setTimeout(() => !disposed && (announce = text), 1600);
@@ -956,6 +1033,10 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
       winner: match.winner,
       combo: clock < comboUntil ? combo : null,
       waiting: stalled > 0.4,
+      results: match.results,
+      frames,
+      inputs: opts.mode === "training" ? inputs : [],
+      recorder: { mode: recorder.mode, seconds: Math.round((recorder.buf.length / FPS) * 10) / 10 },
     };
     const key = JSON.stringify(state);
     if (key === lastKey) return;
@@ -983,7 +1064,8 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
   const camPos = new THREE.Vector3(0, 2, 9);
   const frame = (now: number) => {
     raf = requestAnimationFrame(frame);
-    const dt = Math.min(0.1, (now - last) / 1000);
+    // Ralenti : le temps du jeu passe à 35 % (0,45 s de jeu, un peu plus d'une seconde réelle).
+    const dt = Math.min(0.1, (now - last) / 1000) * (clock < slowUntil ? 0.35 : 1);
     const elapsed = (now - last) / 1000;
     last = now;
     if (paused) return;
@@ -1017,10 +1099,24 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
       acc += dt;
       while (acc >= 1 / FPS) {
         acc -= 1 / FPS;
-        const p1 = fromKeys(KEYS_P1) | (opts.mode !== "versus" ? fromKeys(KEYS_P2) : 0) | touchMask | fromPad(navigator.getGamepads?.()[0]);
+        let p1 = fromKeys(KEYS_P1) | (opts.mode !== "versus" ? fromKeys(KEYS_P2) : 0) | touchMask | fromPad(navigator.getGamepads?.()[0]);
         const dummy = opts.dummy ?? "stand";
-        const p2 =
+        let p2 =
           opts.mode === "versus" ? fromKeys(KEYS_P2) | fromPad(navigator.getGamepads?.()[1]) : opts.mode === "cpu" || dummy === "cpu" ? cpuInput(match, 1, cpu) : dummyInput(match, dummy);
+        if (opts.mode === "training" && match.phase === "fight") {
+          const partner = match.f[1].facing;
+          if (recorder.mode === "recording") {
+            // Le joueur pilote le partenaire ; son propre combattant attend.
+            recorder.buf.push(relative(p1, partner));
+            p2 = p1;
+            p1 = 0;
+            if (recorder.buf.length >= RECORD_MAX) toggleRecording();
+          } else if (recorder.mode === "playing") {
+            p2 = relative(recorder.buf[recorder.at]!, partner);
+            recorder.at = (recorder.at + 1) % recorder.buf.length;
+          }
+          trackInput(recorder.mode === "recording" ? p2 : p1, recorder.mode === "recording" ? partner : match.f[0].facing);
+        }
         const hp = match.f[0].hp + match.f[1].hp;
         tapped.clear();
         snap();
@@ -1149,8 +1245,12 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
     setTouch(mask) {
       touchMask = mask;
     },
+    toggleRecording,
+    togglePlayback,
     rematch() {
       match = createMatch(opts.p1, opts.p2, opts.mode === "training");
+      frames = null;
+      slowUntil = 0;
       banner = null;
       announce = "Revanche !";
       combo = null;
