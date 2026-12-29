@@ -157,11 +157,40 @@ function adoptRigifyDef(doc) {
   const nodes = doc.getRoot().listNodes();
   const base = (n) => n.getName().replace(/_\d+$/, "");
   const org = new Map(nodes.filter((n) => base(n).startsWith("ORG-")).map((n) => [base(n).slice(4), n]));
-  const underOrg = (n) => n.listParents().some((p) => p.propertyType === "Node" && (base(p).startsWith("ORG-") || underOrg(p)));
+  const parentOf = (n) => n.listParents().find((p) => p.propertyType === "Node");
+  const orgAbove = (n) => {
+    for (let p = parentOf(n); p; p = parentOf(p)) if (base(p).startsWith("ORG-")) return p;
+    return null;
+  };
+  // Rattaché aussi quand l'ORG le plus proche n'est pas le bon : DEF-head sous ORG-neck ne suivrait pas la tête.
   for (const node of nodes) {
     const m = /^DEF-(.+?)(?:\.0\d)?(\.[LR])?$/.exec(base(node));
     const target = m && org.get(m[1] + (m[2] ?? ""));
-    if (target && !underOrg(node)) reparent(node, target);
+    if (target && orgAbove(node) !== target) reparent(node, target);
+  }
+}
+
+/**
+ * Os exportés tournés par rapport au maillage (tête penchée au repos) : chacun reprend, à pivot inchangé, l'orientation
+ * de liaison relative à son parent, comme dans le maillage d'origine.
+ */
+function straightenJoints(doc, names) {
+  const base = (n) => n.getName().replace(/_\d+$/, "");
+  for (const skin of doc.getRoot().listSkins()) {
+    const mesh = skin.listParents().find((p) => p.propertyType === "Node");
+    if (!mesh) continue;
+    const joints = skin.listJoints();
+    const ibm = (n) => skin.getInverseBindMatrices().getElement(joints.indexOf(n), []);
+    for (const name of names) {
+      const joint = joints.find((j) => base(j) === name);
+      const parent = joint?.listParents().find((p) => p.propertyType === "Node");
+      if (!joint || !parent || !joints.includes(parent)) continue;
+      const pivot = joint.getWorldMatrix().slice(12, 15);
+      const skinning = mul(invert(mesh.getWorldMatrix()), mul(parent.getWorldMatrix(), ibm(parent)));
+      const world = mul(mesh.getWorldMatrix(), mul(skinning, invert(ibm(joint))));
+      world.splice(12, 3, ...pivot);
+      joint.setMatrix(mul(invert(parent.getWorldMatrix()), world));
+    }
   }
 }
 
@@ -175,6 +204,7 @@ async function optimizeModel(asset, src, out) {
     if (asset.dropMeshes?.some((name) => node.getMesh()?.getName().includes(name) || node.getName().includes(name))) node.setMesh(null);
   if (asset.attach) attachMeshes(doc, asset.attach);
   if (asset.rigifyDef) adoptRigifyDef(doc);
+  if (asset.straighten) straightenJoints(doc, asset.straighten);
   if (asset.adoptJoints) adoptJoints(doc, asset.adoptJoints);
   if (asset.dropColors) dropColoredTriangles(doc, asset.dropColors);
   if (asset.dropJoints) dropJointTriangles(doc, asset.dropJoints);
@@ -412,7 +442,10 @@ async function optimizeHdri(asset, src, out) {
 }
 
 const report = {};
+// ONLY=id1,id2 : n'optimise que ces assets.
+const only = process.env.ONLY?.split(",");
 for (const asset of await loadSources()) {
+  if (only && !only.includes(asset.id)) continue;
   const src = join(CACHE, asset.source, asset.id);
   const out = outputDir(asset);
   await mkdir(out, { recursive: true });
