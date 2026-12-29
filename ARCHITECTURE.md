@@ -102,7 +102,8 @@ sim.ts        match à 60 images/s, sans rendu ni hasard : garde en reculant ou 
               premières images, impossible à la sortie d'une garde ; saisies de commande (technique ou furie) imparables et
               indégageables ; coups plongeants au sol (à parer debout) ; parades qui annulent un coup au corps
               à corps reçu pendant leurs images actives et ripostent (une saisie les prend) ; ruées qui traversent l'adversaire ;
-              salves de projectiles (seul le dernier met au sol), projectiles de furie qui traversent les autres ;
+              salves de projectiles (seul le dernier met au sol), projectiles de furie qui traversent les autres,
+              pièges posés au sol, projectiles qui reviennent vers le lanceur ; coups qui usent davantage la garde ;
               esquive (garde + direction ou double appui), sauts,
               projectiles qui s'annulent, manipulations (quart de cercle, dragon, double quart de cercle) lues dans
               l'historique des directions, enchaînements annulés sur un coup qui a porté (trois rapides, fort, technique,
@@ -118,7 +119,7 @@ ai.ts         ordinateur en trois niveaux (temps de réaction, garde, enchaînem
               ruée traversante à mi-distance ; l'arcade (côté interface) enchaîne tous les autres combattants,
               faciles, puis normaux, puis difficiles
 game.ts       rendu Three.js vu de côté : positions interpolées entre deux images du sim, demi-tours adoucis, gestes fondus
-              même quand un coup rejoue le même clip (seconde instance), chaînes alternant les gestes, étincelles, secousses,
+              même quand un coup rejoue le même clip (seconde instance), chaînes alternant les gestes, étincelles, flammes des attaques de zone, anneau de parade, secousses,
               ralenti du K.-O. décisif, annonces de fin de manche ; en entraînement, historique des entrées du joueur 1 et
               enregistrement du partenaire (R : le joueur le pilote dix secondes au plus, T : il rejoue en boucle, vu de son côté) ;
               sons Kenney (CC0, OGG d'environ 10 Ko : coups, gardes, chutes, cloche, froissements, fanfares) chargés seulement
