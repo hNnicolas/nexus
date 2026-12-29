@@ -1,4 +1,4 @@
-import { Btn, METER_MAX, type Match } from "./sim";
+import { Btn, KNOCKDOWN, METER_MAX, type Match } from "./sim";
 
 export type Difficulty = "easy" | "normal" | "hard";
 
@@ -32,6 +32,8 @@ export function cpuInput(m: Match, me: 0 | 1, c: Cpu): number {
   if (f.state === "thrown") return f.t === Math.min(8, lv.think) && rand(c) < lv.tech ? Btn.light | Btn.heavy : 0;
   // Étourdi : martèle les touches, plus vite aux niveaux élevés (au plus dix appuis par seconde, comme un joueur).
   if (f.state === "dizzy") return m.frame % Math.max(6, Math.floor(lv.think / 2)) === 0 ? (m.frame % 4 < 2 ? Btn.light : Btn.heavy) : 0;
+  // Au sol après une chute légère : relevé rapide, parfois en roulant en arrière.
+  if (f.state === "knockdown" && !f.hardDown && f.y <= 0 && f.stun === KNOCKDOWN - 4 - (lv.think >> 1) && rand(c) < lv.tech) return Btn.guard | (rand(c) < 0.35 ? (f.facing === 1 ? Btn.left : Btn.right) : 0);
   if (c.release) {
     c.release = false;
     return c.hold & (Btn.left | Btn.right);
