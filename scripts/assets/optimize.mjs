@@ -6,7 +6,7 @@ import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { dedup, mergeDocuments, meshopt, metalRough, prune, resample, simplify, textureCompress, unpartition, weld } from "@gltf-transform/functions";
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from "meshoptimizer";
 import sharp from "sharp";
-import { DRIVEN, parseBvh, retarget } from "./bvh.mjs";
+import { DRIVEN, concat, parseBvh, retarget } from "./bvh.mjs";
 import { ASSETS, CACHE, exists, loadSources, outputDir } from "./lib.mjs";
 
 /** Budget triangles par modèle de décor : au-delà, simplification meshopt. */
@@ -379,10 +379,14 @@ async function addMocap(doc, spec, sources) {
   }
   const buffer = doc.getRoot().listBuffers()[0];
   const cache = new Map();
-  for (const clip of spec.clips) {
-    const path = join(CACHE, from.source, from.id, "files", clip.file);
+  const take = async (part) => {
+    const path = join(CACHE, from.source, from.id, "files", part.file);
     if (!cache.has(path)) cache.set(path, parseBvh(await readFile(path, "utf8")));
-    const res = retarget(cache.get(path), nodes, { step: spec.step, ...clip });
+    return retarget(cache.get(path), nodes, { step: spec.step, ...part });
+  };
+  for (const clip of spec.clips) {
+    // `parts` : un enchaînement de plusieurs prises (combinaison de poings).
+    const res = clip.parts ? concat(await Promise.all(clip.parts.map(take))) : await take(clip);
     const input = doc.createAccessor().setType("SCALAR").setArray(new Float32Array(res.times)).setBuffer(buffer);
     const still = doc.createAccessor().setType("SCALAR").setArray(new Float32Array([0])).setBuffer(buffer);
     const anim = doc.createAnimation(clip.name);
@@ -396,7 +400,7 @@ async function addMocap(doc, spec, sources) {
       else if (hands.has(n.name)) add(n.node, "rotation", hands.get(n.name), "VEC4", still);
     }
     add(nodes.find((n) => n.name === "pelvis").node, "translation", res.pelvis.flat(), "VEC3");
-    console.log(`  ${clip.name} ← ${clip.file} (${res.times.length} images${res.effector ? `, impact ${res.effector}` : ""})`);
+    console.log(`  ${clip.name} ← ${clip.file ?? clip.parts.map((p) => p.file).join(" + ")} (${res.times.length} images${res.effector ? `, impact ${res.effector}` : ""})`);
   }
 }
 
@@ -471,8 +475,9 @@ async function optimizeAnimations(asset, src, out) {
     for (const node of part.getRoot().listNodes()) map.get(node).dispose();
   }
   for (const spec of asset.compose ?? []) composeAnimation(doc, spec);
-  keepAnimations(doc, asset.keepAnimations);
+  // Avant l'élagage : la pose des doigts peut venir d'un clip qui n'est pas gardé.
   if (asset.mocap) await addMocap(doc, asset.mocap, await loadSources());
+  keepAnimations(doc, [...asset.keepAnimations, ...(asset.mocap?.clips.map((c) => c.name) ?? [])]);
   // Seules les rotations voyagent d'un corps à l'autre : les translations des os imposeraient les proportions du mannequin.
   const moving = new Set(asset.translationBones ?? []);
   for (const anim of doc.getRoot().listAnimations())

@@ -282,3 +282,25 @@ export function retarget(bvh, nodes, spec) {
   const times = posed.map((_, k) => Math.min(k * step, last) * bvh.dt);
   return { times, local, pelvis, effector };
 }
+
+/** Enchaîne plusieurs prises transposées ; les premières images de chacune partent de la dernière pose de la précédente. */
+export function concat(parts, blend = 3) {
+  const out = { times: [], local: {}, pelvis: [], effector: parts[0].effector };
+  for (const name of Object.keys(parts[0].local)) out.local[name] = [];
+  let offset = 0;
+  parts.forEach((p, i) => {
+    const dt = p.times[1] - p.times[0];
+    p.times.forEach((t, k) => {
+      out.times.push(offset + t);
+      const w = i > 0 && k < blend ? (k + 1) / (blend + 1) : 1;
+      for (const name of Object.keys(p.local)) {
+        const prev = out.local[name].at(-1);
+        out.local[name].push(w < 1 ? q.slerp(prev, p.local[name][k], w) : p.local[name][k]);
+      }
+      const prev = out.pelvis.at(-1);
+      out.pelvis.push(w < 1 ? prev.map((x, c) => x + (p.pelvis[k][c] - x) * w) : p.pelvis[k]);
+    });
+    offset += p.times.at(-1) + dt;
+  });
+  return out;
+}
