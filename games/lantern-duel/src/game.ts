@@ -11,7 +11,7 @@ import { applyGaze, createGaze, mixamoName, retargetToMixamo, type Gaze } from "
 import { FIGHTERS, type FighterId } from "./fighters";
 import { HASH_EVERY, Lockstep, stateHash, type DuelLink } from "./netplay";
 import { STAGES, type StageId } from "./stages";
-import { Btn, FPS, METER_MAX, STAGE_HALF, createMatch, stepMatch, timerSeconds, type Fighter, type Match, type MatchEvent, type MatchPhase } from "./sim";
+import { Btn, FPS, GUARD_MAX, METER_MAX, STAGE_HALF, STUN_MAX, createMatch, stepMatch, timerSeconds, type Fighter, type Match, type MatchEvent, type MatchPhase } from "./sim";
 
 export type DuelMode = "cpu" | "versus" | "training";
 
@@ -22,6 +22,10 @@ export interface DuelFighterView {
   max: number;
   meter: number;
   rounds: number;
+  /** Jauges en pourcentage : étourdissement (pleine, il titube) et garde (vide, elle se brise). */
+  stun: number;
+  guard: number;
+  status: "dizzy" | "broken" | null;
 }
 
 export interface DuelState {
@@ -516,6 +520,32 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
   };
 
   const views: (View | null)[] = [null, null];
+  // Étoiles qui tournent au-dessus de la tête d'un combattant étourdi.
+  const dizzyStars = [0, 1].map(() =>
+    Array.from({ length: 4 }, () => {
+      const star = new THREE.Sprite(keep(new THREE.SpriteMaterial({ map: tiles[T.star[0]]!, color: "#ffe066", transparent: true, depthWrite: false })));
+      star.visible = false;
+      star.scale.setScalar(0.7);
+      scene.add(star);
+      return star;
+    }),
+  );
+  const _head = new THREE.Vector3();
+  const updateDizzy = (i: 0 | 1) => {
+    const f = match.f[i];
+    const v = views[i];
+    const on = !!v && f.state === "dizzy";
+    for (const [k, star] of dizzyStars[i]!.entries()) {
+      star.visible = on;
+      if (!on) continue;
+      const head = v.gaze.at(-1)?.bone;
+      if (head) head.getWorldPosition(_head);
+      else _head.set(f.x, f.y + 1.7, 0);
+      const a = (opts.reducedMotion ? 0 : clock * 5) + (k * Math.PI * 2) / 4;
+      star.position.set(_head.x + Math.cos(a) * 0.38, _head.y + 0.38 + Math.sin(a * 2) * 0.04, _head.z + Math.sin(a) * 0.38);
+      star.material.rotation = a;
+    }
+  };
   let match: Match = createMatch(opts.p1, opts.p2, opts.mode === "training");
   const cpu = createCpu(opts.difficulty, 1 + Math.floor(Math.random() * 1e6));
   let loaded = 0;
@@ -741,7 +771,22 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
         burst(e.x, e.y, "#ffffff", true);
       }
       else if (e.type === "grab") audio.swing();
-      else if (e.type === "tech") {
+      else if (e.type === "dizzy") {
+        audio.ko();
+        say("Étourdi !", 1);
+        announce = `${match.f[e.who].def.name} est étourdi : martelez les touches pour reprendre ses esprits`;
+      } else if (e.type === "guardBreak") {
+        audio.hit(true);
+        spark(e.x, e.y, "#8fd3ff", 40);
+        puff(T.circle, "#8fd3ff", e.x, e.y, 0.6, 0.4, { grow: 5 });
+        for (let k = 0; k < 8; k++) {
+          const a = (k / 8) * Math.PI * 2;
+          puff(pick(T.spark), "#cfeaff", e.x, e.y, 0.45, 0.45, { vx: Math.cos(a) * 4, vy: Math.sin(a) * 4, grow: 0.4 });
+        }
+        if (!opts.reducedMotion) shake = 0.2;
+        say("Garde brisée !", 1);
+        announce = `Garde de ${match.f[e.who].def.name} brisée`;
+      } else if (e.type === "tech") {
         audio.block();
         spark(e.x, e.y, "#ffffff", 16);
         say("Dégagement !", 0.8);
@@ -798,6 +843,10 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
         return { name: f.crouching ? "Crouch:Sword_Block" : "Sword_Block", once: true, speed: 1.6 };
       case "thrown":
         return { name: "Hit_Chest", once: true, speed: 0.5 };
+      case "broken":
+        return { name: "Idle_Shield_Break", once: true, speed: 1.2 };
+      case "dizzy":
+        return { name: "Zombie_Idle_Loop", speed: 0.8 };
       case "dodge":
         return { name: "Roll", once: true, speed: 1.6 };
       case "knockdown":
@@ -885,7 +934,17 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
     const now = performance.now();
     if (!force && now - lastEmit < 100) return;
     lastEmit = now;
-    const view = (f: Fighter): DuelFighterView => ({ id: f.id, name: f.def.name, hp: Math.ceil(f.hp), max: f.def.health, meter: Math.floor(f.meter), rounds: f.rounds });
+    const view = (f: Fighter): DuelFighterView => ({
+      id: f.id,
+      name: f.def.name,
+      hp: Math.ceil(f.hp),
+      max: f.def.health,
+      meter: Math.floor(f.meter),
+      rounds: f.rounds,
+      stun: Math.round((f.dizzy / STUN_MAX) * 100),
+      guard: Math.round((f.guard / GUARD_MAX) * 100),
+      status: f.state === "dizzy" ? "dizzy" : f.state === "broken" ? "broken" : null,
+    });
     const state: DuelState = {
       phase: ready ? match.phase : "loading",
       loaded,
@@ -972,6 +1031,8 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
     const frozen = match.hitstop > 0;
     animate(0, dt, frozen);
     animate(1, dt, frozen);
+    updateDizzy(0);
+    updateDizzy(1);
 
     updateCharge(0, frozen ? 0 : dt);
     updateCharge(1, frozen ? 0 : dt);

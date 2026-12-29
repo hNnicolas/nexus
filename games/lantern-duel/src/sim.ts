@@ -34,6 +34,19 @@ const TECH_WINDOW = 10;
 const THROW_HOLD = 22;
 /** Images à l'abri des projections en sortant d'une garde ou d'un coup encaissé. */
 const THROW_PROTECT = 6;
+/** Jauge d'étourdissement : pleine, le combattant titube ; elle se vide après un temps sans être touché. */
+export const STUN_MAX = 1000;
+const STUN_DECAY_AFTER = 90;
+const STUN_DECAY = 5;
+/** Étourdi : images sans pouvoir agir, écourtées par chaque appui (marteler les touches). */
+const DIZZY = 160;
+const DIZZY_MIN = 50;
+const DIZZY_MASH = 4;
+/** Jauge de garde : chaque coup paré l'entame ; vide, la garde se brise et laisse le combattant ouvert. */
+export const GUARD_MAX = 1000;
+const GUARD_REGEN_AFTER = 60;
+const GUARD_REGEN = 4;
+const GUARD_BREAK = 42;
 /** Vitesse initiale qui, freinée par FRICTION à chaque image, parcourt un mètre. */
 const SLIDE = (1 - FRICTION) * FPS;
 
@@ -44,7 +57,7 @@ const SLIDE = (1 - FRICTION) * FPS;
 export const Btn = { left: 1, right: 2, up: 4, down: 8, light: 16, heavy: 32, special: 64, tech: 128, rise: 256, guard: 512, super: 1024 } as const;
 const ATTACK_BTNS = Btn.light | Btn.heavy | Btn.special | Btn.tech | Btn.rise | Btn.super;
 
-export type FighterState = "idle" | "walk" | "back" | "crouch" | "jump" | "attack" | "hit" | "block" | "knockdown" | "dodge" | "thrown" | "ko" | "win";
+export type FighterState = "idle" | "walk" | "back" | "crouch" | "jump" | "attack" | "hit" | "block" | "broken" | "dizzy" | "knockdown" | "dodge" | "thrown" | "ko" | "win";
 
 export interface Fighter {
   id: FighterId;
@@ -85,6 +98,16 @@ export interface Fighter {
   throwProtect: number;
   /** Projection en arrière : la victime retombe de l'autre côté. */
   throwBack: boolean;
+  /** Jauge d'étourdissement (0 à STUN_MAX) et images depuis le dernier coup encaissé. */
+  dizzy: number;
+  sinceHit: number;
+  /** Étourdi en tombant : titube au réveil. */
+  dizzyPending: boolean;
+  /** Pas de nouvel étourdissement avant d'avoir repris la main. */
+  dizzyLock: boolean;
+  /** Jauge de garde (GUARD_MAX à 0) et images depuis la dernière garde. */
+  guard: number;
+  sinceBlock: number;
 }
 
 export interface Projectile {
@@ -126,6 +149,8 @@ export type MatchEvent =
   | { type: "clash"; x: number; y: number }
   | { type: "grab"; who: 0 | 1 }
   | { type: "tech"; who: 0 | 1; x: number; y: number }
+  | { type: "dizzy"; who: 0 | 1 }
+  | { type: "guardBreak"; who: 0 | 1; x: number; y: number }
   | { type: "jump"; who: 0 | 1 }
   | { type: "ko"; loser: 0 | 1 | null; timeout: boolean }
   | { type: "roundWin"; winner: 0 | 1 | null }
@@ -164,6 +189,12 @@ function makeFighter(id: FighterId, side: 0 | 1): Fighter {
     crouching: false,
     throwProtect: 0,
     throwBack: false,
+    dizzy: 0,
+    sinceHit: 0,
+    dizzyPending: false,
+    dizzyLock: false,
+    guard: GUARD_MAX,
+    sinceBlock: 0,
   };
 }
 
@@ -189,7 +220,11 @@ function train(m: Match) {
     f.hp = Math.max(1, f.hp);
     const calm = (f.state === "idle" || f.state === "walk" || f.state === "back") && f.y <= 0;
     m.calm[i] = calm ? m.calm[i]! + 1 : 0;
-    if (m.calm[i]! >= REFILL) f.hp = f.def.health;
+    if (m.calm[i]! >= REFILL) {
+      f.hp = f.def.health;
+      f.dizzy = 0;
+      f.guard = GUARD_MAX;
+    }
   });
 }
 
@@ -272,7 +307,7 @@ function wantedMove(f: Fighter, input: number, frame: number): MoveId | null {
 }
 
 /** Saisissable : au sol, ni en l'air, ni étourdi, ni intouchable, ni tout juste sorti d'une garde. */
-const throwable = (o: Fighter) => grounded(o) && o.invuln <= 0 && o.throwProtect <= 0 && (actionable(o) || o.state === "attack");
+const throwable = (o: Fighter) => grounded(o) && o.invuln <= 0 && o.throwProtect <= 0 && (actionable(o) || o.state === "attack" || o.state === "dizzy");
 const inThrowRange = (f: Fighter, o: Fighter) => Math.abs(o.x - f.x) <= BODY * 2 + THROW_GAP;
 
 function startMove(m: Match, i: 0 | 1, id: MoveId, events: MatchEvent[], input = 0) {
@@ -328,6 +363,12 @@ function control(m: Match, i: 0 | 1, input: number, events: MatchEvent[]) {
   // Saisi : rapide + fort tout de suite dégage la projection.
   if (f.state === "thrown") {
     if (want === "throw" && f.t <= TECH_WINDOW) techThrow(m, i, events);
+    return;
+  }
+  // Étourdi : chaque nouvel appui (touche ou direction) raccourcit l'étourdissement.
+  if (f.state === "dizzy") {
+    if (input & ~f.prev) f.stun = Math.max(f.stun - DIZZY_MASH, DIZZY_MIN - f.t, 1);
+    f.buffer = { btn: 0, frames: 0 };
     return;
   }
   const fwd = f.facing === 1 ? Btn.right : Btn.left;
@@ -404,9 +445,13 @@ function applyHit(m: Match, att: 0 | 1, mv: Move, id: MoveId, x: number, y: numb
   const dir = Math.sign(v.x - x) || a.facing;
   const per = mv.damage / (mv.hits ?? 1);
   if (a.move === id) a.connected = true;
+  v.sinceHit = 0;
   if (parries(v, inputs[(1 - att) as 0 | 1], mv, overhead)) {
     const chip = Math.round(per * 0.12);
     v.hp = Math.max(1, v.hp - chip);
+    v.sinceBlock = 0;
+    v.guard = Math.max(0, v.guard - per * (id === "light" || id === "low" ? 2.2 : 3));
+    if (v.guard <= 0) return breakGuard(m, att, x, y, dir, events);
     setState(v, "block");
     v.crouching = (inputs[(1 - att) as 0 | 1] & Btn.down) !== 0;
     v.stun = mv.blockstun;
@@ -419,6 +464,12 @@ function applyHit(m: Match, att: 0 | 1, mv: Move, id: MoveId, x: number, y: numb
   }
   // Contre : touché pendant la mise en route de sa propre attaque.
   const counter = v.state === "attack" && v.move !== null && v.t < v.def.moves[v.move].startup;
+  // Toucher un adversaire étourdi le réveille : un enchaînement gratuit, pas deux.
+  const wasDizzy = v.state === "dizzy";
+  if (wasDizzy) {
+    v.dizzyLock = true;
+    v.dizzy = 0;
+  }
   const scale = Math.max(0.4, 0.88 ** v.combo) * (counter ? 1.2 : 1);
   const damage = Math.max(1, Math.round(per * scale));
   v.hp = Math.max(0, v.hp - damage);
@@ -434,6 +485,15 @@ function applyHit(m: Match, att: 0 | 1, mv: Move, id: MoveId, x: number, y: numb
   v.move = null;
   v.crouching = false;
   const last = hitsLeft <= 1;
+  // Étourdissement : les coups nets le remplissent, davantage en contre.
+  if (!v.dizzyLock && !wasDizzy && v.hp > 0) {
+    v.dizzy = Math.min(STUN_MAX, v.dizzy + per * (counter ? 3.2 : 2.2));
+    if (v.dizzy >= STUN_MAX) {
+      v.dizzyLock = true;
+      if ((mv.knockdown && last) || v.y > 0) v.dizzyPending = true;
+      else return startDizzy(v, dir, events, (1 - att) as 0 | 1);
+    }
+  }
   if (v.hp <= 0 || (mv.knockdown && last) || v.y > 0) {
     setState(v, "knockdown");
     v.stun = KNOCKDOWN;
@@ -444,6 +504,27 @@ function applyHit(m: Match, att: 0 | 1, mv: Move, id: MoveId, x: number, y: numb
     v.stun = mv.hitstun + (counter ? 6 : 0);
     v.vx = dir * mv.push * SLIDE;
   }
+}
+
+function startDizzy(v: Fighter, dir: number, events: MatchEvent[], who: 0 | 1) {
+  setState(v, "dizzy");
+  v.stun = DIZZY;
+  v.dizzy = STUN_MAX;
+  v.dizzyPending = false;
+  v.vx = dir * 0.6 * SLIDE;
+  events.push({ type: "dizzy", who });
+}
+
+/** Garde brisée : le défenseur reste ouvert un long moment, puis sa jauge revient pleine. */
+function breakGuard(m: Match, att: 0 | 1, x: number, y: number, dir: number, events: MatchEvent[]) {
+  const v = m.f[1 - att]!;
+  setState(v, "broken");
+  v.crouching = false;
+  v.stun = GUARD_BREAK;
+  v.guard = GUARD_MAX;
+  v.vx = dir * 0.8 * SLIDE;
+  m.hitstop = 14;
+  events.push({ type: "guardBreak", who: (1 - att) as 0 | 1, x, y });
 }
 
 /** À terre, on ne se fait plus toucher ; en l'air après un coup, quelques fois encore. */
@@ -544,7 +625,7 @@ function physics(f: Fighter) {
     }
   }
   f.x += f.vx * DT;
-  if (f.state === "hit" || f.state === "block" || f.state === "dodge" || f.state === "knockdown") f.vx *= FRICTION;
+  if (f.state === "hit" || f.state === "block" || f.state === "broken" || f.state === "dizzy" || f.state === "dodge" || f.state === "knockdown") f.vx *= FRICTION;
 }
 
 function separate(m: Match) {
@@ -562,7 +643,7 @@ function separate(m: Match) {
     if (out > 0) {
       const o = f === a ? b : a;
       f.x = Math.sign(f.x) * STAGE_HALF;
-      if (f.state === "hit" || f.state === "block") o.x -= Math.sign(f.x) * out;
+      if (f.state === "hit" || f.state === "block" || f.state === "broken") o.x -= Math.sign(f.x) * out;
     }
   }
   // Le mur a pu ramener l'un sur l'autre : celui qui n'est pas acculé recule de tout le chevauchement.
@@ -575,7 +656,7 @@ function separate(m: Match) {
   }
 }
 
-function updateStates(m: Match) {
+function updateStates(m: Match, events: MatchEvent[]) {
   for (const f of m.f) {
     f.t++;
     if (f.invuln > 0 && !f.move) f.invuln--;
@@ -587,18 +668,34 @@ function updateStates(m: Match) {
     if (f.state === "jump" && f.move && f.t >= totalFrames(f.def.moves[f.move])) f.move = null;
     if (f.state === "dodge" && f.t >= 18) setState(f, "idle");
     if (f.throwProtect > 0) f.throwProtect--;
-    if ((f.state === "hit" || f.state === "block") && --f.stun <= 0) {
+    if ((f.state === "hit" || f.state === "block" || f.state === "broken") && --f.stun <= 0) {
       setState(f, f.crouching ? "crouch" : "idle");
       f.throwProtect = THROW_PROTECT;
     }
+    if (f.state === "dizzy" && --f.stun <= 0) {
+      setState(f, "idle");
+      f.dizzy = 0;
+      f.throwProtect = THROW_PROTECT;
+    }
+    // Jauges : l'étourdissement retombe et la garde se reforme quand on laisse respirer.
+    f.sinceHit++;
+    f.sinceBlock++;
+    if (f.sinceHit > STUN_DECAY_AFTER && f.state !== "dizzy") f.dizzy = Math.max(0, f.dizzy - STUN_DECAY);
+    if (f.sinceBlock > GUARD_REGEN_AFTER && f.state !== "block") f.guard = Math.min(GUARD_MAX, f.guard + GUARD_REGEN);
     // Saisie orpheline (lanceur interrompu) : la victime se relève.
     if (f.state === "thrown" && f.t > THROW_HOLD + 20) setState(f, "idle");
     if (f.state === "knockdown" && f.hp > 0 && f.y <= 0 && --f.stun <= 0) {
-      setState(f, "idle");
       f.combo = 0;
-      f.invuln = WAKEUP_INVULN;
+      if (f.dizzyPending) startDizzy(f, 0, events, m.f.indexOf(f) as 0 | 1);
+      else {
+        setState(f, "idle");
+        f.invuln = WAKEUP_INVULN;
+      }
     }
-    if (actionable(f)) f.combo = 0;
+    if (actionable(f)) {
+      f.combo = 0;
+      f.dizzyLock = false;
+    }
     if (f.state !== "crouch" && f.state !== "block" && !(f.state === "attack" && f.move && f.def.moves[f.move].level === "low")) f.crouching = false;
     if (f.state !== "knockdown") f.juggle = 0;
   }
@@ -682,7 +779,7 @@ export function stepMatch(m: Match, inputs: [number, number]): MatchEvent[] {
   for (const f of m.f) physics(f);
   separate(m);
   if (m.phase === "fight") moveProjectiles(m, inputs, events);
-  updateStates(m);
+  updateStates(m, events);
   m.f.forEach((f, i) => (f.prev = inputs[i as 0 | 1]));
 
   if (m.phase === "fight" && m.training) train(m);

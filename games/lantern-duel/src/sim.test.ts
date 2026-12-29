@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cpuInput, createCpu } from "./ai";
 import { FIGHTER_IDS, FIGHTERS, type FighterId } from "./fighters";
-import { Btn, FPS, METER_MAX, ROUND_SECONDS, createMatch, stepMatch, type Match, type MatchEvent } from "./sim";
+import { Btn, FPS, GUARD_MAX, METER_MAX, ROUND_SECONDS, STUN_MAX, createMatch, stepMatch, type Match, type MatchEvent } from "./sim";
 
 const fight = (p1: FighterId = "tetsu", p2: FighterId = "brann") => {
   const m = createMatch(p1, p2);
@@ -381,5 +381,107 @@ describe("fondamentaux", () => {
     const p = close();
     p.f[1].throwProtect = 6;
     expect(run(p, (k) => [k === 0 ? Btn.light | Btn.heavy : 0, 0], 10).some((e) => e.type === "grab")).toBe(false);
+  });
+});
+
+describe("étourdissement et garde", () => {
+  const close = () => {
+    const m = fight();
+    m.f[1].x = m.f[0].x + 1.2;
+    return m;
+  };
+  /** Coup fort répété au contact, l'adversaire replacé à chaque fois. */
+  const pummel = (m: Match, frames: number, guard = 0) =>
+    run(
+      m,
+      (k) => {
+        m.f[1].x = m.f[0].x + 1.2;
+        m.f[1].hp = m.f[1].def.health;
+        return [k % 40 === 0 ? Btn.heavy : 0, guard];
+      },
+      frames,
+    );
+
+  it("les coups nets remplissent la jauge : pleine, l'adversaire titube puis se reprend, jauge vidée", () => {
+    const m = close();
+    const events = pummel(m, 1200);
+    const dizzy = events.findIndex((e) => e.type === "dizzy");
+    expect(dizzy).toBeGreaterThan(-1);
+    expect(events[dizzy]).toMatchObject({ who: 1 });
+    // Plus personne ne frappe : l'étourdissement passe et la jauge repart de zéro.
+    run(m, () => [0, 0], 200);
+    expect(m.f[1].state).not.toBe("dizzy");
+    expect(m.f[1].dizzy).toBeLessThan(STUN_MAX);
+  });
+
+  it("marteler les touches écourte l'étourdissement, sans descendre sous le minimum", () => {
+    const still = close();
+    still.f[1].dizzy = STUN_MAX - 1;
+    run(still, (k) => [k === 0 ? Btn.heavy : 0, 0], 30);
+    expect(still.f[1].state).toBe("dizzy");
+    let calm = 0;
+    while (still.f[1].state === "dizzy") calm += (stepMatch(still, [0, 0]), 1);
+    const mash = close();
+    mash.f[1].dizzy = STUN_MAX - 1;
+    run(mash, (k) => [k === 0 ? Btn.heavy : 0, 0], 30);
+    let mashed = 0;
+    while (mash.f[1].state === "dizzy") mashed += (stepMatch(mash, [0, mashed % 2 ? Btn.light : 0]), 1);
+    expect(mashed).toBeLessThan(calm);
+    expect(mashed).toBeGreaterThan(20);
+  });
+
+  it("toucher un adversaire étourdi le réveille et ne le réétourdit pas dans le même enchaînement", () => {
+    const m = close();
+    m.f[1].dizzy = STUN_MAX - 1;
+    run(m, (k) => [k === 0 ? Btn.heavy : 0, 0], 45);
+    expect(m.f[1].state).toBe("dizzy");
+    // L'étourdi a titubé en arrière : l'attaquant revient au contact.
+    m.f[1].x = m.f[0].x + 1.2;
+    const events = run(m, (k) => [k === 0 ? Btn.heavy : 0, 0], 30);
+    expect(events.some((e) => e.type === "hit" && !e.blocked)).toBe(true);
+    expect(m.f[1].state).toBe("hit");
+    expect(m.f[1].dizzy).toBe(0);
+  });
+
+  it("sans coup encaissé, la jauge d'étourdissement retombe", () => {
+    const m = close();
+    m.f[1].dizzy = 500;
+    run(m, () => [0, 0], 200);
+    expect(m.f[1].dizzy).toBeLessThan(500);
+  });
+
+  it("parer use la garde ; vide, elle se brise et l'adversaire reste ouvert, puis elle revient pleine", () => {
+    const m = close();
+    const events = pummel(m, 1600, Btn.guard);
+    const broke = events.find((e) => e.type === "guardBreak");
+    expect(broke).toMatchObject({ who: 1 });
+    expect(m.f[1].guard).toBeGreaterThan(0);
+    const g = close();
+    g.f[1].guard = 10;
+    // Laisse l'attaquant finir son coup fort.
+    run(g, (k) => [k === 0 ? Btn.heavy : 0, Btn.guard], 45);
+    expect(g.f[1].state).toBe("broken");
+    expect(g.f[1].guard).toBe(GUARD_MAX);
+    // Ouvert : le coup suivant porte malgré la garde tenue.
+    g.f[1].x = g.f[0].x + 1.2;
+    const after = run(g, (k) => [k === 0 ? Btn.light : 0, Btn.guard], 20);
+    expect(after.some((e) => e.type === "hit" && !e.blocked)).toBe(true);
+  });
+
+  it("sans parer, la garde se reforme", () => {
+    const m = close();
+    m.f[1].guard = 300;
+    run(m, () => [0, 0], 200);
+    expect(m.f[1].guard).toBeGreaterThan(300);
+  });
+
+  it("l'ordinateur étourdi martèle et finit par se reprendre", () => {
+    const m = close();
+    m.f[1].dizzy = STUN_MAX - 1;
+    run(m, (k) => [k === 0 ? Btn.heavy : 0, 0], 30);
+    expect(m.f[1].state).toBe("dizzy");
+    const cpu = createCpu("hard", 3);
+    run(m, () => [0, cpuInput(m, 1, cpu)], 200);
+    expect(m.f[1].state).not.toBe("dizzy");
   });
 });
