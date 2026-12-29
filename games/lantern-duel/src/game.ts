@@ -592,6 +592,21 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
     const f = match.f[i];
     const mv = f.move ? f.def.moves[f.move] : null;
     const pj = mv?.projectile;
+    // Parade tenue : anneau qui tourne devant le combattant tant qu'elle peut renvoyer un coup.
+    const parrying = !!mv?.counter && f.state === "attack" && f.t >= mv.startup && f.t < mv.startup + mv.active;
+    if (parrying) {
+      c.glow.visible = c.ring.visible = true;
+      const x = f.x + f.facing * 0.35;
+      c.glow.material.color.set(f.def.color);
+      c.glow.material.opacity = 0.35;
+      c.glow.position.set(x, f.y + 1.1, 0.4);
+      c.glow.scale.setScalar(1.4);
+      c.ring.material.color.set("#fff3c4");
+      c.ring.material.rotation -= dt * 10;
+      c.ring.position.set(x, f.y + 1.1, 0.45);
+      c.ring.scale.setScalar(1.6 + Math.sin(clock * 30) * 0.08);
+      return;
+    }
     const on = !!mv && !!pj && (pj.kind === "fire" || pj.kind === "orb") && f.t <= mv.startup;
     c.glow.visible = c.ring.visible = on;
     if (!on) return;
@@ -940,6 +955,12 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
         if (!opts.reducedMotion) shake = 0.2;
         say("Garde brisée !", 1);
         announce = `Garde ${ofName(match.f[e.who].def.name)} brisée`;
+      } else if (e.type === "parry") {
+        audio.block(e.x);
+        spark(e.x, e.y, "#ffe08a", 28);
+        puff(T.circle, "#ffe08a", e.x, e.y, 0.5, 0.3, { grow: 4 });
+        say("Parade !", 0.8);
+        announce = `Parade ${ofName(match.f[e.who].def.name)}`;
       } else if (e.type === "tech") {
         audio.block(e.x);
         spark(e.x, e.y, "#ffffff", 16);

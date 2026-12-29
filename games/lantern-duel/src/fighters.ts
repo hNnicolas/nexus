@@ -27,10 +27,14 @@ export interface Move {
   launch?: number;
   /** `y` : hauteur de vol, 1 m par défaut ; une onde rase le sol. `color` : teinte de l'effet, couleur du combattant par défaut. `model` : objet lancé. */
   projectile?: { speed: number; life: number; kind: "orb" | "bolt" | "star" | "fire" | "wave"; size: number; y?: number; color?: string; model?: PropModel };
-  /** Coup bas : à parer accroupi. Les attaques sautées sont plongeantes : à parer debout. */
-  level?: "low";
+  /** `low` : coup bas, à parer accroupi. `high` : coup plongeant, à parer debout, comme les attaques sautées. */
+  level?: "low" | "high";
   /** Saisie au contact, imparable ; se dégage dans les premières images. */
   grab?: boolean;
+  /** Parade : un coup au corps à corps reçu pendant les images actives est annulé et puni par ce coup. */
+  counter?: boolean;
+  /** Traverse l'adversaire pendant la mise en route et la frappe. */
+  through?: boolean;
 }
 
 /** `tech` : avant + spéciale, `rise` : bas + spéciale. */
@@ -459,7 +463,7 @@ const DATA: Record<FighterId, FighterData> = {
   taila: {
     name: "Taila",
     title: "La messagère de l'orage",
-    description: "Coursière des toits en veste de pluie : elle glisse sous les coups, frappe en rafales et lance l'éclair qu'elle porte en poche.",
+    description: "Coursière des toits en veste de pluie : elle file à travers son adversaire en court-circuit pour frapper dans son dos, lâche des éclairs par paires et finit en orage qui traverse tout.",
     quote: "Livraison express. Signe ici… ah, trop tard.",
     look: { model: "duel_taila", height: 1.62 },
     idle: "Sword_Idle",
@@ -474,16 +478,16 @@ const DATA: Record<FighterId, FighterData> = {
     moves: {
       light: { name: "Revers de manche", clip: "Punch_Jab", startup: 4, active: 3, recovery: 9, damage: 44, reach: [0.3, 1.2], hitstun: 15, blockstun: 9, push: 0.3 },
       heavy: { name: "Direct du coursier", clip: "Punch_Cross", startup: 9, active: 4, recovery: 16, damage: 98, reach: [0.3, 1.45], hitstun: 22, blockstun: 14, push: 0.6 },
-      special: { name: "Glissade sur flaque", clip: "Slide_Start", startup: 7, active: 12, recovery: 16, damage: 80, reach: [0, 1.2], hitstun: 22, blockstun: 12, push: 0.6, lunge: 3.4, invuln: [0, 10] },
-      tech: { name: "Éclair de poche", clip: "Spell_Simple_Shoot", startup: 12, active: 1, recovery: 22, damage: 86, reach: [0, 0], hitstun: 20, blockstun: 13, push: 0.5, projectile: { speed: 13, life: 90, kind: "bolt", size: 0.4, color: "#7fb8ff", y: 1.2 } },
+      special: { name: "Court-circuit", clip: "Sword_Dash", startup: 6, active: 12, recovery: 18, damage: 72, reach: [-0.6, 0.9], hitstun: 22, blockstun: 12, push: 0.5, lunge: 3.6, through: true, invuln: [0, 6] },
+      tech: { name: "Éclairs jumeaux", clip: "Spell_Simple_Shoot", startup: 11, active: 12, recovery: 20, damage: 96, reach: [0, 0], hitstun: 18, blockstun: 12, push: 0.4, hits: 2, projectile: { speed: 14, life: 80, kind: "bolt", size: 0.35, color: "#7fb8ff", y: 1.2 } },
       rise: { name: "Paratonnerre", clip: "NinjaJump_Start", startup: 3, active: 16, recovery: 22, damage: 116, reach: [-0.3, 1.1], hitstun: 28, blockstun: 14, push: 0.8, launch: 9.5, hits: 2, invuln: [0, 6], knockdown: true },
-      super: { name: "Orage d'été", clip: "Sword_Heavy_Combo", startup: 7, active: 28, recovery: 24, damage: 290, reach: [0.2, 1.6], hitstun: 40, blockstun: 20, push: 1.1, lunge: 2.4, hits: 5, invuln: [0, 8], knockdown: true },
+      super: { name: "Orage d'été", clip: "Sword_Dash", startup: 7, active: 30, recovery: 24, damage: 290, reach: [-0.8, 1.2], hitstun: 40, blockstun: 20, push: 1.1, lunge: 4.5, hits: 5, through: true, invuln: [0, 10], knockdown: true },
     },
   },
   kayn: {
     name: "Kayn",
     title: "La voix interdite",
-    description: "Chanteur aux pouvoirs imprévisibles : ses notes frappent à distance, sa révérence fend la garde et son aria finale ébranle l'arène.",
+    description: "Chanteur aux pouvoirs imprévisibles : ses notes frappent à distance, sa révérence plonge sur une garde accroupie, son contre-ut renvoie les coups au corps à corps et son aria finale traverse les projectiles adverses.",
     quote: "Le rappel ? Désolé, la salle n'existe plus.",
     look: { model: "duel_kayn", height: 1.8 },
     idle: "Sword_Idle",
@@ -497,11 +501,11 @@ const DATA: Record<FighterId, FighterData> = {
     stats: { power: 4, speed: 3, range: 4 },
     moves: {
       light: { name: "Battement de mesure", clip: "Punch_Jab", startup: 5, active: 3, recovery: 9, damage: 47, reach: [0.3, 1.25], hitstun: 15, blockstun: 9, push: 0.3 },
-      heavy: { name: "Révérence tranchante", clip: "Sword_Regular_B", startup: 11, active: 5, recovery: 17, damage: 104, reach: [0.2, 1.55], hitstun: 22, blockstun: 14, push: 0.7 },
+      heavy: { name: "Révérence tranchante", clip: "Sword_Regular_C", startup: 19, active: 4, recovery: 16, damage: 96, reach: [0.2, 1.55], hitstun: 22, blockstun: 12, push: 0.7, level: "high" },
       special: { name: "Note perçante", clip: "Spell_Simple_Shoot", startup: 13, active: 1, recovery: 22, damage: 85, reach: [0, 0], hitstun: 20, blockstun: 13, push: 0.5, projectile: { speed: 10, life: 110, kind: "orb", size: 0.38, color: "#ffe08a" } },
-      tech: { name: "Vibrato", clip: "Palms_Thrust", startup: 15, active: 1, recovery: 22, damage: 100, reach: [0, 0], hitstun: 22, blockstun: 14, push: 0.7, projectile: { speed: 6.5, life: 140, kind: "fire", size: 0.55, color: "#f2c94c", y: 1.3 } },
-      rise: { name: "Crescendo", clip: "NinjaJump_Start", startup: 3, active: 16, recovery: 22, damage: 118, reach: [-0.3, 1.15], hitstun: 28, blockstun: 14, push: 0.8, launch: 9.5, hits: 2, invuln: [0, 6], knockdown: true },
-      super: { name: "Aria finale", clip: "Sword_Heavy_Combo", startup: 8, active: 28, recovery: 24, damage: 295, reach: [0.2, 1.65], hitstun: 40, blockstun: 20, push: 1.2, lunge: 2.2, hits: 5, invuln: [0, 8], knockdown: true },
+      tech: { name: "Contre-ut", clip: "Shield_OneShot", startup: 3, active: 20, recovery: 22, damage: 130, reach: [0, 1.3], hitstun: 30, blockstun: 0, push: 1, counter: true, knockdown: true },
+      rise: { name: "Crescendo", clip: "Palms_Thrust", startup: 5, active: 12, recovery: 26, damage: 112, reach: [-0.5, 1.2], hitstun: 28, blockstun: 14, push: 0.6, hits: 3, invuln: [0, 9], knockdown: true },
+      super: { name: "Aria finale", clip: "Spell_Simple_Shoot", startup: 10, active: 24, recovery: 26, damage: 300, reach: [0, 0], hitstun: 40, blockstun: 18, push: 1.2, hits: 3, invuln: [0, 10], knockdown: true, projectile: { speed: 7, life: 140, kind: "wave", size: 1, y: 1, color: "#ffe08a" } },
     },
   },
   diane: {

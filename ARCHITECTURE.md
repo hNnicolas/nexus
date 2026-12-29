@@ -100,7 +100,10 @@ sim.ts        match à 60 images/s, sans rendu ni hasard : garde en reculant ou 
               et balayages à parer accroupi, attaques sautées plongeantes à parer debout, projectiles hauts qui passent au-dessus d'un
               adversaire baissé ; projection au contact (rapide + fort, en arrière de l'autre côté), imparable, dégagée dans ses dix
               premières images, impossible à la sortie d'une garde ; saisies de commande (technique ou furie) imparables et
-              indégageables ; esquive (garde + direction ou double appui), sauts,
+              indégageables ; coups plongeants au sol (à parer debout) ; parades qui annulent un coup au corps
+              à corps reçu pendant leurs images actives et ripostent (une saisie les prend) ; ruées qui traversent l'adversaire ;
+              salves de projectiles (seul le dernier met au sol), projectiles de furie qui traversent les autres ;
+              esquive (garde + direction ou double appui), sauts,
               projectiles qui s'annulent, manipulations (quart de cercle, dragon, double quart de cercle) lues dans
               l'historique des directions, enchaînements annulés sur un coup qui a porté (trois rapides, fort, technique,
               furie), contres, jongles limités, dégâts dégressifs, armure, mise au sol, arrêt sur image, jauge de furie,
@@ -111,7 +114,8 @@ sim.ts        match à 60 images/s, sans rendu ni hasard : garde en reculant ou 
               rendue après 45 images au calme), partenaire immobile, en garde haute, basse ou changeante, qui saute ou riposte
 props.ts      accessoires tenus en main et objets lancés, rattachés aux os des mains
 ai.ts         ordinateur en trois niveaux (temps de réaction, garde, enchaînements, anti-aérien), à graine ; partenaire d'entraînement
-              immobile, en garde, qui saute ou qui riposte ; saisie de commande contre une garde tenue ; l'arcade (côté interface) enchaîne tous les autres combattants,
+              immobile, en garde, qui saute ou qui riposte ; saisie de commande contre une garde tenue, parade sur un coup qui part de près,
+              ruée traversante à mi-distance ; l'arcade (côté interface) enchaîne tous les autres combattants,
               faciles, puis normaux, puis difficiles
 game.ts       rendu Three.js vu de côté : positions interpolées entre deux images du sim, demi-tours adoucis, gestes fondus
               même quand un coup rejoue le même clip (seconde instance), chaînes alternant les gestes, étincelles, secousses,
