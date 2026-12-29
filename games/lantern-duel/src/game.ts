@@ -95,7 +95,7 @@ const IMPACT = 0.4;
 // Un coup de pied accroupi n'a pas de sens : le coup bas enchaîné garde alors son propre geste.
 const KICK = /^(Kick_|Capoeira)/;
 /** Gestes communs à tous : déplacements, coups reçus, garde, chutes. */
-const SHARED_CLIPS = ["Walk_Loop", "Jump_Loop", "Hit_Head", "Hit_Chest", "Hit_Knockback", "Crouch_Idle_Loop", "Sword_Block", "Idle_Shield_Break", "Zombie_Idle_Loop", "Roll", "LayToIdle", "Death01"];
+const SHARED_CLIPS = ["Walk_Loop", "Jump_Loop", "Hit_Head", "Hit_Chest", "Hit_Knockback", "Crouch_Idle_Loop", "Sword_Block", "Idle_Shield_Break", "Zombie_Idle_Loop", "Dash_Fwd", "Dash_Back", "LayToIdle", "Death01"];
 
 export const hasWebGL2 = () => {
   try {
@@ -1041,7 +1041,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
       case "dizzy":
         return { name: "Zombie_Idle_Loop", speed: 0.8 };
       case "dodge":
-        return { name: "Roll", once: true, speed: 1.6 };
+        return { name: f.vx * f.facing >= 0 ? "Dash_Fwd" : "Dash_Back", once: true, speed: 2 };
       case "knockdown":
         return f.hp > 0 && f.stun < 24 ? { name: "LayToIdle", once: true, speed: 1.6 } : { name: "Hit_Knockback", once: true };
       case "ko":
