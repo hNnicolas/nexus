@@ -84,8 +84,8 @@ describe("duel room", () => {
   });
 
   it("parses only well-formed messages", () => {
-    expect(parseDuelMessage('{"type":"input","match":1,"from":0,"masks":[1,1023]}')).toEqual({ type: "input", match: 1, from: 0, masks: [1, 1023] });
-    expect(parseDuelMessage('{"type":"input","match":1,"from":0,"masks":[1024]}')).toBeNull();
+    expect(parseDuelMessage('{"type":"input","match":1,"from":0,"masks":[1,1024,4095]}')).toEqual({ type: "input", match: 1, from: 0, masks: [1, 1024, 4095] });
+    expect(parseDuelMessage('{"type":"input","match":1,"from":0,"masks":[4096]}')).toBeNull();
     expect(parseDuelMessage('{"type":"input","match":1,"from":-1,"masks":[1]}')).toBeNull();
     expect(parseDuelMessage('{"type":"input","match":1,"from":0,"masks":[]}')).toBeNull();
     expect(parseDuelMessage('{"type":"pick","fighter":"Tetsu!"}')).toBeNull();

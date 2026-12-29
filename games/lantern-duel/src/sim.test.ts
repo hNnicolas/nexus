@@ -1,3 +1,4 @@
+import { DUEL_MASK_MAX } from "@nexus/shared-types";
 import { describe, expect, it } from "vitest";
 import { cpuInput, createCpu, dummyInput } from "./ai";
 import { FIGHTER_IDS, FIGHTERS, type FighterId } from "./fighters";
@@ -19,6 +20,10 @@ function run(m: Match, inputs: (frame: number) => [number, number], frames: numb
 const tap = (btn: number) => (k: number) => (k === 0 ? btn : 0);
 
 describe("duel", () => {
+  it("fits every input in what the online relay accepts", () => {
+    expect(Object.values(Btn).reduce((a, b) => a | b, 0)).toBeLessThanOrEqual(DUEL_MASK_MAX);
+  });
+
   it("lands a light attack in range and whiffs out of range", () => {
     const m = fight();
     m.f[1].x = m.f[0].x + 1.2;
