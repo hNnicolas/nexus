@@ -56,6 +56,81 @@ function flagTexture(n: number): THREE.CanvasTexture {
 export interface CourseLook {
   borders: { tint: string; trim: string };
   neon?: readonly string[] | undefined;
+  /** Habillage des poteaux, selon le parcours ; la collision reste un cylindre de même rayon. */
+  posts?: "bamboo" | "stump" | "bollard" | undefined;
+}
+
+/** Cernes d'une souche, dessinés une fois. */
+function ringsTexture(): THREE.CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const ctx = c.getContext("2d")!;
+  ctx.fillStyle = "#c9a06a";
+  ctx.fillRect(0, 0, 128, 128);
+  for (let r = 60; r > 2; r -= 5 + (r % 3)) {
+    ctx.strokeStyle = r % 2 ? "#9a7042" : "#b48654";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(64 + (60 - r) * 0.05, 64, r, r * 0.96, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = "#6b4a2a";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(64, 64);
+  ctx.lineTo(118, 40);
+  ctx.stroke();
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/**
+ * Poteau habillé : bambou ligaturé (îles), souche à cernes (forêt), borne à bandeau néon (ville),
+ * ou cylindre uni. Tout tient dans le rayon de collision, à quelques millimètres près.
+ */
+function buildPost(style: CourseLook["posts"], radius: number, mats: { trim: THREE.Material; bark: THREE.Material; get(key: string, make: () => THREE.Material): THREE.Material }, neon: string | undefined, disposables: { dispose(): void }[]): THREE.Group {
+  const g = new THREE.Group();
+  const add = (geo: THREE.BufferGeometry, mat: THREE.Material, y: number, name = "") => {
+    disposables.push(geo);
+    const m = new THREE.Mesh(geo, mat);
+    m.position.y = y;
+    m.name = name;
+    m.castShadow = true;
+    m.receiveShadow = true;
+    g.add(m);
+    return m;
+  };
+  if (style === "bamboo") {
+    const cane = mats.get("bamboo", () => new THREE.MeshStandardMaterial({ color: "#b9a75a", roughness: 0.45 }));
+    const node = mats.get("bamboo-node", () => new THREE.MeshStandardMaterial({ color: "#8c7a3a", roughness: 0.5 }));
+    const rope = mats.get("rope", () => new THREE.MeshStandardMaterial({ color: "#6b4b2a", roughness: 0.9 }));
+    add(new THREE.CylinderGeometry(radius * 0.94, radius * 0.97, 0.34, 18), cane, 0.17);
+    for (const y of [0.12, 0.25]) add(new THREE.CylinderGeometry(radius, radius, 0.018, 18), node, y);
+    add(new THREE.TorusGeometry(radius * 0.97, 0.008, 6, 20).rotateX(Math.PI / 2), rope, 0.19);
+    add(new THREE.TorusGeometry(radius * 0.97, 0.008, 6, 20).rotateX(Math.PI / 2), rope, 0.205);
+    // Dessus plus sombre : le creux du bambou.
+    add(new THREE.CircleGeometry(radius * 0.8, 18).rotateX(-Math.PI / 2), node, 0.341);
+  } else if (style === "stump") {
+    const top = mats.get("rings", () => new THREE.MeshStandardMaterial({ map: ringsTexture(), roughness: 0.8 }));
+    add(new THREE.CylinderGeometry(radius * 0.92, radius, 0.26, 14), mats.bark, 0.13);
+    add(new THREE.CircleGeometry(radius * 0.9, 20).rotateX(-Math.PI / 2), top, 0.261);
+    // Deux racines qui plongent dans le gazon.
+    for (const a of [0.6, 2.9]) {
+      const root = add(new THREE.CylinderGeometry(0.018, 0.03, radius * 0.9, 6), mats.bark, 0.03);
+      root.rotation.set(0, a, Math.PI / 2.6);
+      root.position.set(Math.cos(a) * radius * 0.75, 0.035, -Math.sin(a) * radius * 0.75);
+    }
+  } else if (style === "bollard") {
+    const metal = mats.get("bollard", () => new THREE.MeshStandardMaterial({ color: "#2a2c3a", roughness: 0.35, metalness: 0.7 }));
+    const band = mats.get(`band-${neon}`, () => new THREE.MeshBasicMaterial({ color: neon ?? "#36f1ff", toneMapped: false }));
+    add(new THREE.CylinderGeometry(radius * 0.92, radius, 0.28, 20), metal, 0.14);
+    add(new THREE.SphereGeometry(radius * 0.92, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2), metal, 0.28);
+    add(new THREE.CylinderGeometry(radius * 0.95, radius * 0.95, 0.035, 20, 1, true), band, 0.21, "neon");
+  } else {
+    add(new THREE.CylinderGeometry(radius, radius * 1.08, 0.3, 24), mats.trim, 0.15);
+  }
+  return g;
 }
 
 export function buildCourseVisual(course: CourseDef, green: THREE.Material, wood: PbrSet, look: CourseLook): CourseVisual {
@@ -74,6 +149,22 @@ export function buildCourseVisual(course: CourseDef, green: THREE.Material, wood
   const spinners: CourseVisual["spinners"] = [];
 
   const surfaceMaterials = [woodMat, woodMat, green, woodMat, woodMat, woodMat];
+  const barkMat = new THREE.MeshStandardMaterial({ ...wood, color: "#6a4a33" });
+  disposables.push(barkMat);
+  const shared = new Map<string, THREE.Material>();
+  const postMats = {
+    trim: trimMat,
+    bark: barkMat,
+    get(key: string, make: () => THREE.Material) {
+      let m = shared.get(key);
+      if (!m) {
+        shared.set(key, (m = make()));
+        disposables.push(m);
+        if ("map" in m && m.map instanceof THREE.Texture) disposables.push(m.map);
+      }
+      return m;
+    },
+  };
 
   course.holes.forEach((hole, index) => {
     for (const piece of hole.pieces) {
@@ -102,11 +193,9 @@ export function buildCourseVisual(course: CourseDef, green: THREE.Material, wood
         }
       } else if (piece.kind === "post") {
         const [x, z] = toWorld(hole, piece.at);
-        const geo = new THREE.CylinderGeometry(piece.radius, piece.radius * 1.08, 0.3, 24);
-        disposables.push(geo);
-        const post = new THREE.Mesh(geo, trimMat);
-        post.position.set(x, piece.base + 0.15, z);
-        post.castShadow = true;
+        const post = buildPost(look.posts, piece.radius, postMats, look.neon?.[index % look.neon.length], disposables);
+        post.position.set(x, piece.base, z);
+        post.rotation.y = (index * 7 + piece.at[0] * 13) % (Math.PI * 2);
         group.add(post);
       } else if (piece.kind === "spinner") {
         const [x, z] = toWorld(hole, piece.at);

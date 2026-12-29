@@ -233,6 +233,37 @@ export async function mountMiniGolf(container: HTMLElement, opts: MountOptions):
   scene.add(arrow);
   disposables.push(ballGeo, ballMat, arrowGeo, arrowMat);
 
+  // Traînée de la balle : derniers points de passage, qui s'estompent ; seulement quand elle file.
+  const TRAIL = 24;
+  const trailPos = new Float32Array(TRAIL * 3);
+  const trailCol = new Float32Array(TRAIL * 4);
+  const trailGeo = new THREE.BufferGeometry();
+  trailGeo.setAttribute("position", new THREE.BufferAttribute(trailPos, 3));
+  trailGeo.setAttribute("color", new THREE.BufferAttribute(trailCol, 4));
+  const trailMat = new THREE.PointsMaterial({ size: BALL_RADIUS * 1.6, vertexColors: true, transparent: true, depthWrite: false });
+  const trail = new THREE.Points(trailGeo, trailMat);
+  trail.frustumCulled = false;
+  scene.add(trail);
+  disposables.push(trailGeo, trailMat);
+  let trailCount = 0;
+  const lastTrail = new THREE.Vector3(Infinity, 0, 0);
+  const updateTrail = () => {
+    const rolling = sim.phase === "rolling" && ballMesh.visible;
+    if (!rolling) trailCount = Math.max(0, trailCount - 1);
+    else if (ballMesh.position.distanceToSquared(lastTrail) > 0.0016) {
+      trailPos.copyWithin(3, 0, (TRAIL - 1) * 3);
+      ballMesh.position.toArray(trailPos, 0);
+      lastTrail.copy(ballMesh.position);
+      trailCount = Math.min(TRAIL, trailCount + 1);
+    } else trailCount = Math.max(0, trailCount - 0.25);
+    for (let i = 0; i < TRAIL; i++) {
+      const a = i < trailCount ? (1 - i / TRAIL) * 0.45 : 0;
+      trailCol.set([1, 1, 1, a], i * 4);
+    }
+    trailGeo.attributes.position!.needsUpdate = true;
+    trailGeo.attributes.color!.needsUpdate = true;
+  };
+
   const confettiCount = 90;
   const confettiGeo = new THREE.BufferGeometry();
   const confettiPos = new Float32Array(confettiCount * 3);
@@ -573,6 +604,7 @@ export async function mountMiniGolf(container: HTMLElement, opts: MountOptions):
     }
 
     updateConfetti(dt);
+    updateTrail();
     env.update(elapsed);
     extras?.update(elapsed);
     course.update(elapsed);

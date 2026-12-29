@@ -45,6 +45,8 @@ export interface Theme {
   borders: { tint: string; trim: string };
   /** Bandes lumineuses au sommet des bordures, une couleur par trou. */
   neon?: readonly string[];
+  /** Habillage des poteaux : bambou, souche ou borne lumineuse. */
+  posts?: "bamboo" | "stump" | "bollard";
   decor: readonly DecorSpec[];
   bench: boolean;
   exposure: number;
@@ -55,6 +57,7 @@ export interface Theme {
 export const THEMES: Record<ThemeId, Theme> = {
   tropical: {
     id: "tropical",
+    posts: "bamboo",
     hdri: "environment/kloofendal_43d_clear_puresky.hdr",
     backgroundIntensity: 0.9,
     environmentIntensity: 0.75,
@@ -94,6 +97,7 @@ export const THEMES: Record<ThemeId, Theme> = {
   },
   forest: {
     id: "forest",
+    posts: "stump",
     hdri: "environment/birchwood.hdr",
     backgroundIntensity: 0.4,
     environmentIntensity: 0.55,
@@ -132,6 +136,7 @@ export const THEMES: Record<ThemeId, Theme> = {
   },
   neon: {
     id: "neon",
+    posts: "bollard",
     sky: { top: "#05030f", horizon: "#3a1850", stars: 0.85 },
     backgroundIntensity: 1,
     environmentIntensity: 0,
