@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { CARD, FighterCard, FighterSummary, Versus } from "./fighter-card";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from "react";
@@ -71,6 +72,8 @@ function MoveList({ id }: { id: FighterId }) {
     ["Dégagement", "J + K dès la saisie"],
     ["Garde", "O, ou reculer ; basse avec bas"],
     ["Esquive", "O + direction, ou double appui"],
+    ["Étourdi ✶", "jauge pleine : marteler les touches"],
+    ["Garde brisée ◈", "jauge vide : ouvert un instant"],
   ];
   return (
     <details className="mt-4 text-sm">
@@ -87,13 +90,32 @@ function MoveList({ id }: { id: FighterId }) {
   );
 }
 
-function Bar({ label, value, max, valuetext, color, flip }: { label: string; value: number; max: number; valuetext: string; color: string; flip?: boolean }) {
+/**
+ * Jauge accessible. `trail` : sous la barre, une traînée claire qui rattrape la valeur avec un temps de retard,
+ * pour lire d'un coup d'œil les dégâts du dernier enchaînement (sans script : deux transitions décalées).
+ */
+function Bar({ label, value, max, valuetext, color, flip, trail, className = "h-2.5 roomy:h-4" }: { label: string; value: number; max: number; valuetext: string; color: string; flip?: boolean; trail?: boolean; className?: string }) {
+  const width = `${Math.max(0, Math.min(1, value / max)) * 100}%`;
   return (
-    <div role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={max} aria-valuenow={value} aria-valuetext={valuetext} className="h-2.5 flex-1 overflow-hidden rounded-full bg-ivory/15 roomy:h-4">
-      <div className={`h-full transition-[width] duration-150 ${flip ? "ml-auto" : ""}`} style={{ width: `${(value / max) * 100}%`, background: color }} />
+    <div role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={max} aria-valuenow={value} aria-valuetext={valuetext} className={`relative flex-1 overflow-hidden rounded-full bg-ivory/15 ring-1 ring-ivory/20 ${className}`}>
+      {trail && <div className={`absolute inset-y-0 bg-[#ff9d5c] transition-[width] delay-500 duration-500 ease-in motion-reduce:delay-0 motion-reduce:duration-0 ${flip ? "right-0" : "left-0"}`} style={{ width }} />}
+      <div className={`absolute inset-y-0 transition-[width] duration-100 motion-reduce:duration-0 ${flip ? "right-0" : "left-0"}`} style={{ width, background: color }} />
     </div>
   );
 }
+
+/** Manches gagnées : une lanterne pleine par manche, vide pour celles qui restent. */
+function RoundPips({ won, flip }: { won: number; flip?: boolean }) {
+  return (
+    <span aria-hidden="true" className={`flex gap-0.5 ${flip ? "flex-row-reverse" : ""}`}>
+      {Array.from({ length: ROUNDS_TO_WIN }, (_, k) => (
+        <span key={k} className={`size-2.5 rounded-full border border-[#ffb46b] roomy:size-3 ${k < won ? "bg-[#ffb46b]" : ""}`} />
+      ))}
+    </span>
+  );
+}
+
+const STATUS = { dizzy: "Étourdi", broken: "Garde brisée" } as const;
 
 const PAD: { label: string; mask: number; cls: string }[] = [
   { label: "Haut (sauter)", mask: Btn.up, cls: "col-start-2" },
@@ -421,30 +443,64 @@ export function DuelPlayer({ online }: { online?: OnlineFight } = {}) {
         <header className="pointer-events-none absolute inset-x-0 top-0 grid grid-cols-[1fr_auto_1fr] items-start gap-2 p-[max(0.5rem,env(safe-area-inset-top))] px-[max(0.5rem,env(safe-area-inset-left))] roomy:gap-3 roomy:p-5">
           {[a, b].map((f, i) => (
             <section key={i} aria-label={`Joueur ${i + 1} : ${f.name}`} className={`rounded-xl bg-void/60 px-2 py-1 backdrop-blur roomy:rounded-2xl roomy:bg-void/70 roomy:p-3 ${i ? "col-start-3 text-right" : ""}`}>
-              <p className="text-xs font-semibold roomy:text-sm">
-                {f.name}{" "}
-                {!training && (
-                  <span className="text-xs font-normal text-silver">
-                    · <span className="sr-only roomy:not-sr-only">manches </span>
-                    {f.rounds}/{ROUNDS_TO_WIN}
-                  </span>
-                )}
-              </p>
-              <Bar label={`Santé de ${f.name}`} value={f.hp} max={f.max} valuetext={`${f.hp} sur ${f.max}`} color={f.hp / f.max < 0.3 ? "#ff6b6b" : "#9ff0b0"} flip={!!i} />
-              <div className={`mt-1 flex w-2/3 items-center gap-1 roomy:w-1/2 ${i ? "ml-auto flex-row-reverse" : ""}`}>
-                <Bar
-                  label={`Furie de ${f.name}`}
-                  value={f.meter}
-                  max={METER_MAX}
-                  valuetext={f.meter >= METER_MAX ? "pleine : furie disponible" : `${Math.floor((f.meter / METER_MAX) * 100)} %`}
-                  color="#ffb46b"
-                  flip={!!i}
-                />
-                {f.meter >= METER_MAX && (
-                  <span aria-hidden="true" className="text-sm leading-none text-[#ffb46b] motion-safe:animate-pulse">
-                    ⚡
-                  </span>
-                )}
+              <div className={`flex items-center gap-2 ${i ? "flex-row-reverse" : ""}`}>
+                <span aria-hidden="true" className="hidden size-12 shrink-0 overflow-hidden rounded-lg ring-1 ring-ivory/25 roomy:block" style={{ background: `radial-gradient(circle at 50% 30%, ${FIGHTERS[f.id].color}88, #1b1534)` }}>
+                  <Image src={`/images/games/lantern-duel/${f.id}.webp`} alt="" width={240} height={320} unoptimized className={`size-full origin-[50%_8%] object-cover object-top ${i ? "scale-y-[2.3] -scale-x-[2.3]" : "scale-[2.3]"}`} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className={`flex items-center gap-1.5 text-xs font-semibold roomy:text-sm ${i ? "flex-row-reverse" : ""}`}>
+                    <span className="truncate">{f.name}</span>
+                    {!training && (
+                      <>
+                        <RoundPips won={f.rounds} flip={!!i} />
+                        <span className="sr-only">
+                          , manches gagnées : {f.rounds} sur {ROUNDS_TO_WIN}
+                        </span>
+                      </>
+                    )}
+                    {f.status && (
+                      <span className={`rounded px-1 text-[0.65rem] font-bold tracking-wide uppercase motion-safe:animate-pulse ${f.status === "dizzy" ? "bg-[#ffe27a] text-[#1b1534]" : "bg-[#8fd3ff] text-[#1b1534]"}`}>{STATUS[f.status]}</span>
+                    )}
+                  </p>
+                  <Bar label={`Santé de ${f.name}`} value={f.hp} max={f.max} valuetext={`${f.hp} sur ${f.max}`} color={f.hp / f.max < 0.3 ? "#ff6b6b" : f.hp / f.max < 0.6 ? "#f4e07a" : "#9ff0b0"} flip={!!i} trail className="mt-0.5 h-3 roomy:h-4" />
+                  <div className={`mt-1 grid grid-cols-2 gap-1.5 ${i ? "[direction:rtl]" : ""}`}>
+                    <span className="flex items-center gap-1">
+                      <span aria-hidden="true" title="Étourdissement" className="text-[0.6rem] leading-none text-[#c9a7ff]">
+                        ✶
+                      </span>
+                      <Bar
+                      label={`Étourdissement de ${f.name}`}
+                      value={f.stun}
+                      max={100}
+                      valuetext={f.status === "dizzy" ? "étourdi" : `${f.stun} %`}
+                      color="#c9a7ff"
+                      flip={!!i}
+                        className="h-1 roomy:h-1.5"
+                      />
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <span aria-hidden="true" title="Garde" className="text-[0.6rem] leading-none text-[#8fd3ff]">
+                        ◈
+                      </span>
+                      <Bar label={`Garde de ${f.name}`} value={f.guard} max={100} valuetext={f.status === "broken" ? "brisée" : `${f.guard} %`} color="#8fd3ff" flip={!!i} className="h-1 roomy:h-1.5" />
+                    </span>
+                  </div>
+                  <div className={`mt-1 flex w-2/3 items-center gap-1 roomy:w-1/2 ${i ? "ml-auto flex-row-reverse" : ""}`}>
+                    <Bar
+                      label={`Furie de ${f.name}`}
+                      value={f.meter}
+                      max={METER_MAX}
+                      valuetext={f.meter >= METER_MAX ? "pleine : furie disponible" : `${Math.floor((f.meter / METER_MAX) * 100)} %`}
+                      color="#ffb46b"
+                      flip={!!i}
+                    />
+                    {f.meter >= METER_MAX && (
+                      <span aria-hidden="true" className="text-sm leading-none text-[#ffb46b] motion-safe:animate-pulse">
+                        ⚡
+                      </span>
+                    )}
+                  </div>
+                </div>
               </div>
             </section>
           ))}

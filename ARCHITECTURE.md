@@ -102,6 +102,8 @@ sim.ts        match à 60 images/s, sans rendu ni hasard : garde en reculant ou 
               projectiles qui s'annulent, manipulations (quart de cercle, dragon, double quart de cercle) lues dans
               l'historique des directions, enchaînements annulés sur un coup qui a porté (trois rapides, fort, technique,
               furie), contres, jongles limités, dégâts dégressifs, armure, mise au sol, arrêt sur image, jauge de furie,
+              jauge d'étourdissement (coups nets, davantage en contre ; pleine, le combattant titube, écourté en martelant les touches,
+              réveillé au premier coup reçu), jauge de garde (entamée par chaque coup paré ; vide, garde brisée et combattant ouvert),
               manches de 99 s, deux manches gagnantes ; entraînement sans chrono ni K.-O. (furie pleine, santé rendue après 45 images au calme)
 props.ts      accessoires tenus en main et objets lancés, rattachés aux os des mains
 ai.ts         ordinateur en trois niveaux (temps de réaction, garde, enchaînements, anti-aérien), à graine ; partenaire d'entraînement

@@ -30,6 +30,8 @@ export function cpuInput(m: Match, me: 0 | 1, c: Cpu): number {
   if (m.phase !== "fight") return 0;
   // Saisi : dégage, ou pas, au moment de réagir.
   if (f.state === "thrown") return f.t === Math.min(8, lv.think) && rand(c) < lv.tech ? Btn.light | Btn.heavy : 0;
+  // Étourdi : martèle les touches, plus vite aux niveaux élevés (au plus dix appuis par seconde, comme un joueur).
+  if (f.state === "dizzy") return m.frame % Math.max(6, Math.floor(lv.think / 2)) === 0 ? (m.frame % 4 < 2 ? Btn.light : Btn.heavy) : 0;
   if (c.release) {
     c.release = false;
     return c.hold & (Btn.left | Btn.right);
@@ -59,6 +61,12 @@ export function cpuInput(m: Match, me: 0 | 1, c: Cpu): number {
   const ranged = !!moves.special.projectile;
   const techRanged = !!moves.tech.projectile;
 
+  // Adversaire étourdi ou garde brisée : s'approcher et placer le plus gros enchaînement.
+  if ((o.state === "dizzy" || o.state === "broken") && rand(c) < lv.combo + 0.1) {
+    c.wait = 2;
+    if (dist > moves.heavy.reach[1]) return (c.hold = fwd);
+    return press(f.meter >= METER_MAX && rand(c) < 0.6 ? Btn.super : Btn.heavy);
+  }
   if (threat && rand(c) < lv.block) return (c.hold = o.y > 0.3 ? back : rand(c) < lv.read ? guard : back);
   if (o.state === "jump" && dist < 2.2 && rand(c) < lv.anti) return press(rand(c) < 0.6 ? Btn.down | Btn.special : Btn.heavy);
   // Enchaînement : coup suivant dès que le précédent a porté (rapide, fort, puis technique ou furie).
