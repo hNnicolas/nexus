@@ -9,6 +9,12 @@ export const METER_MAX = 1000;
 const GRAVITY = 30;
 const BODY = 0.45;
 const INTRO_FRAMES = 90;
+/** Première manche : le temps des entrées. */
+export const INTRO_FIRST = 150;
+/** Provocation : sans défense tout du long ; si elle va jusqu'au geste, la jauge adverse fond. */
+export const TAUNT_FRAMES = 80;
+const TAUNT_AT = 50;
+const TAUNT_DRAIN = 250;
 const KO_FRAMES = 180;
 const BUFFER = 6;
 const KNOCKDOWN = 50;
@@ -54,10 +60,10 @@ const SLIDE = (1 - FRICTION) * FPS;
  * `tech`, `rise` et `super` : touches directes des techniques et de la furie, sans combinaison (tactile, accessibilité).
  * `guard` : garde sur place, esquive avec une direction. Rapide + fort : projection au contact, furie sinon (jauge pleine).
  */
-export const Btn = { left: 1, right: 2, up: 4, down: 8, light: 16, heavy: 32, special: 64, tech: 128, rise: 256, guard: 512, super: 1024 } as const;
+export const Btn = { left: 1, right: 2, up: 4, down: 8, light: 16, heavy: 32, special: 64, tech: 128, rise: 256, guard: 512, super: 1024, taunt: 2048 } as const;
 const ATTACK_BTNS = Btn.light | Btn.heavy | Btn.special | Btn.tech | Btn.rise | Btn.super;
 
-export type FighterState = "idle" | "walk" | "back" | "crouch" | "jump" | "attack" | "hit" | "block" | "broken" | "dizzy" | "knockdown" | "dodge" | "thrown" | "ko" | "win";
+export type FighterState = "idle" | "walk" | "back" | "crouch" | "jump" | "attack" | "hit" | "block" | "broken" | "dizzy" | "knockdown" | "dodge" | "taunt" | "thrown" | "ko" | "win";
 
 export interface Fighter {
   id: FighterId;
@@ -167,6 +173,8 @@ export type MatchEvent =
   | { type: "dizzy"; who: 0 | 1 }
   | { type: "guardBreak"; who: 0 | 1; x: number; y: number }
   | { type: "jump"; who: 0 | 1 }
+  /** Provocation menée à son terme : la jauge de l'adversaire baisse. */
+  | { type: "taunt"; who: 0 | 1 }
   | { type: "ko"; loser: 0 | 1 | null; timeout: boolean; how: RoundHow }
   /** Données d'image d'un coup qui a porté : mise en route et avantage à la sortie (positif : l'attaquant rejoue le premier). */
   | { type: "frames"; who: 0 | 1; move: MoveId; startup: number; blocked: boolean; advantage: number | null; note: "knockdown" | "dizzy" | "broken" | null }
@@ -220,7 +228,7 @@ export function createMatch(p1: FighterId, p2: FighterId, training = false): Mat
     f: [makeFighter(p1, 0), makeFighter(p2, 1)],
     projectiles: [],
     phase: "intro",
-    phaseT: INTRO_FRAMES,
+    phaseT: INTRO_FIRST,
     round: 1,
     timer: ROUND_SECONDS * FPS,
     hitstop: 0,
@@ -404,6 +412,11 @@ function control(m: Match, i: 0 | 1, input: number, events: MatchEvent[]) {
   if (!actionable(f)) return;
   const pressed = input & ~f.prev;
   f.crouching = false;
+  if (pressed & Btn.taunt && f.y <= 0) {
+    setState(f, "taunt");
+    f.vx = 0;
+    return;
+  }
   // Touche de garde : avec une direction, esquive de ce côté ; seule, garde sur place.
   if (input & Btn.guard) {
     const dir = input & (fwd | backBtn);
@@ -713,7 +726,7 @@ function separate(m: Match) {
 }
 
 function updateStates(m: Match, events: MatchEvent[]) {
-  for (const f of m.f) {
+  for (const [i, f] of m.f.entries()) {
     f.t++;
     if (f.invuln > 0 && !f.move) f.invuln--;
     if (f.state === "attack" && f.move && f.t >= totalFrames(f.def.moves[f.move])) {
@@ -723,6 +736,12 @@ function updateStates(m: Match, events: MatchEvent[]) {
     }
     if (f.state === "jump" && f.move && f.t >= totalFrames(f.def.moves[f.move])) f.move = null;
     if (f.state === "dodge" && f.t >= 18) setState(f, "idle");
+    if (f.state === "taunt" && f.t === TAUNT_AT) {
+      const o = m.f[1 - i]!;
+      o.meter = Math.max(0, o.meter - TAUNT_DRAIN);
+      events.push({ type: "taunt", who: i as 0 | 1 });
+    }
+    if (f.state === "taunt" && f.t >= TAUNT_FRAMES) setState(f, "idle");
     if (f.throwProtect > 0) f.throwProtect--;
     if ((f.state === "hit" || f.state === "block" || f.state === "broken") && --f.stun <= 0) {
       setState(f, f.crouching ? "crouch" : "idle");
@@ -826,7 +845,7 @@ export function stepMatch(m: Match, inputs: [number, number]): MatchEvent[] {
   }
 
   if (m.phase === "intro") {
-    if (m.phaseT === INTRO_FRAMES) events.push({ type: "round", round: m.round, final: m.f.every((f) => f.rounds === ROUNDS_TO_WIN - 1) });
+    if (m.phaseT === (m.round === 1 ? INTRO_FIRST : INTRO_FRAMES)) events.push({ type: "round", round: m.round, final: m.f.every((f) => f.rounds === ROUNDS_TO_WIN - 1) });
     if (--m.phaseT <= 0) {
       m.phase = "fight";
       events.push({ type: "fight" });

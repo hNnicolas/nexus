@@ -67,6 +67,8 @@ export function cpuInput(m: Match, me: 0 | 1, c: Cpu): number {
     if (dist > moves.heavy.reach[1]) return (c.hold = fwd);
     return press(f.meter >= METER_MAX && rand(c) < 0.6 ? Btn.super : Btn.heavy);
   }
+  // Adversaire au sol et loin : le temps d'une provocation.
+  if (o.state === "knockdown" && dist > 3.5 && o.meter > 0 && rand(c) < 0.2) return press(Btn.taunt);
   if (threat && rand(c) < lv.block) return (c.hold = o.y > 0.3 ? back : rand(c) < lv.read ? guard : back);
   if (o.state === "jump" && dist < 2.2 && rand(c) < lv.anti) return press(rand(c) < 0.6 ? Btn.down | Btn.special : Btn.heavy);
   // Enchaînement : coup suivant dès que le précédent a porté (rapide, fort, puis technique ou furie).

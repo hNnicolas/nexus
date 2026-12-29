@@ -11,7 +11,7 @@ import { applyGaze, createGaze, mixamoName, retargetToMixamo, type Gaze } from "
 import { FIGHTERS, ofName, type FighterId } from "./fighters";
 import { HASH_EVERY, Lockstep, stateHash, type DuelLink } from "./netplay";
 import { STAGES, type StageId } from "./stages";
-import { Btn, FPS, GUARD_MAX, METER_MAX, ROUNDS_TO_WIN, STAGE_HALF, STUN_MAX, createMatch, stepMatch, timerSeconds, type Fighter, type Match, type MatchEvent, type MatchPhase, type RoundResult } from "./sim";
+import { Btn, FPS, GUARD_MAX, INTRO_FIRST, METER_MAX, ROUNDS_TO_WIN, STAGE_HALF, STUN_MAX, TAUNT_FRAMES, createMatch, stepMatch, timerSeconds, type Fighter, type Match, type MatchEvent, type MatchPhase, type RoundResult } from "./sim";
 
 export type DuelMode = "cpu" | "versus" | "training";
 
@@ -84,8 +84,8 @@ export interface DuelHandle {
   dispose(): void;
 }
 
-const KEYS_P1: Record<string, number> = { z: Btn.up, w: Btn.up, q: Btn.left, a: Btn.left, s: Btn.down, d: Btn.right, j: Btn.light, k: Btn.heavy, l: Btn.special, u: Btn.tech, i: Btn.rise, o: Btn.guard, p: Btn.super, " ": Btn.up };
-const KEYS_P2: Record<string, number> = { arrowup: Btn.up, arrowleft: Btn.left, arrowdown: Btn.down, arrowright: Btn.right, "1": Btn.light, "2": Btn.heavy, "3": Btn.special, "4": Btn.tech, "5": Btn.rise, "6": Btn.super, "0": Btn.guard };
+const KEYS_P1: Record<string, number> = { z: Btn.up, w: Btn.up, q: Btn.left, a: Btn.left, s: Btn.down, d: Btn.right, j: Btn.light, k: Btn.heavy, l: Btn.special, u: Btn.tech, i: Btn.rise, o: Btn.guard, p: Btn.super, y: Btn.taunt, " ": Btn.up };
+const KEYS_P2: Record<string, number> = { arrowup: Btn.up, arrowleft: Btn.left, arrowdown: Btn.down, arrowright: Btn.right, "1": Btn.light, "2": Btn.heavy, "3": Btn.special, "4": Btn.tech, "5": Btn.rise, "6": Btn.super, "0": Btn.guard, "7": Btn.taunt };
 /** Demi-largeur du décor : bien plus large que l'arène pour ne jamais voir ses bords. */
 const DECOR_HALF = 30;
 /** Sol de l'arène, du fond (z = -3,5) jusque sous la caméra. */
@@ -211,6 +211,7 @@ function createAudio(base: string) {
     },
     shoot: () => sfx("shoot", () => tone(700, 0, 0.25, 0.05, "sine", 2), { gain: 0.8 }),
     bell: () => sfx("bell", () => [523, 784].forEach((f, i) => tone(f, i * 0.12, 0.6, 0.07, "sine")), { gain: 0.6 }),
+    taunt: (x = 0) => sfx("chime", () => tone(520, 0, 0.45, 0.05, "triangle", 0.6), { x, gain: 0.5, rate: 0.75 }),
     dizzy: () => sfx("chime", () => tone(880, 0, 0.5, 0.05, "sine", 1.5), { gain: 0.5, rate: 1.4 }),
     /** K.-O. : coup appuyé, fanfare, puis la chute ; au temps écoulé, la cloche seule. */
     ko: (x: number | null) => {
@@ -695,7 +696,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
   let lastDamage = 0;
   const inputs: DuelState["inputs"] = [];
   let lastInput = -1;
-  const BUTTONS: [number, string][] = [[Btn.light, "J"], [Btn.heavy, "K"], [Btn.special, "L"], [Btn.tech, "U"], [Btn.rise, "I"], [Btn.guard, "O"], [Btn.super, "P"]];
+  const BUTTONS: [number, string][] = [[Btn.light, "J"], [Btn.heavy, "K"], [Btn.special, "L"], [Btn.tech, "U"], [Btn.rise, "I"], [Btn.guard, "O"], [Btn.super, "P"], [Btn.taunt, "Y"]];
   const trackInput = (mask: number, facing: 1 | -1) => {
     const fwd = mask & (facing === 1 ? Btn.right : Btn.left) ? 1 : 0;
     const back = mask & (facing === 1 ? Btn.left : Btn.right) ? 1 : 0;
@@ -802,7 +803,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
     let root: THREE.Object3D;
     let clips: THREE.AnimationClip[];
     // Seuls les gestes du combattant sont transposés sur son squelette.
-    const wanted = new Set([...SHARED_CLIPS, def.idle, def.walkClip, def.winClip, def.blockClip, ...Object.values(def.moves).map((m) => m.clip.replace(/^Crouch:/, ""))]);
+    const wanted = new Set([...SHARED_CLIPS, def.idle, def.walkClip, def.winClip, def.blockClip, def.introClip ?? "Intro_Ready", def.tauntClip ?? "Taunt", ...Object.values(def.moves).map((m) => m.clip.replace(/^Crouch:/, ""))]);
     const used = moves.animations.filter((c) => wanted.has(c.name));
     if ("model" in look) {
       root = cloneSkinned(body.scene);
@@ -927,6 +928,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
     if (b(4)) mask |= Btn.tech;
     if (b(6)) mask |= Btn.rise;
     if (b(7)) mask |= Btn.guard;
+    if (b(8)) mask |= Btn.taunt;
     return mask;
   };
 
@@ -968,6 +970,11 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
         puff(T.circle, "#ffe08a", e.x, e.y, 0.5, 0.3, { grow: 4 });
         say("Parade !", 0.8);
         announce = `Parade ${ofName(match.f[e.who].def.name)}`;
+      } else if (e.type === "taunt") {
+        const who = match.f[e.who];
+        audio.taunt(who.x);
+        say("Provocation !", 0.8);
+        announce = `Provocation ${ofName(who.def.name)} : jauge de furie adverse entamée`;
       } else if (e.type === "tech") {
         audio.block(e.x);
         spark(e.x, e.y, "#ffffff", 16);
@@ -1012,8 +1019,11 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
     }
   };
 
-  const clipFor = (f: Fighter, v: View): { name: string; once?: boolean; speed?: number; restart?: string } => {
+  /** `fit` : durée voulue en secondes, la vitesse du clip s'y ajuste. */
+  const clipFor = (f: Fighter, v: View): { name: string; once?: boolean; speed?: number; fit?: number; restart?: string } => {
     const def = f.def;
+    // Entrée en scène avant la première manche ; la dernière pose, en garde, tient jusqu'au signal.
+    if (match.phase === "intro" && match.round === 1 && !match.training) return { name: def.introClip ?? "Intro_Ready", once: true, fit: INTRO_FIRST / FPS - 0.4 };
     if (f.move) {
       const mv = def.moves[f.move];
       // Chaîne de coups rapides : un geste sur deux emprunte celui du coup fort (direct, puis cross…).
@@ -1040,6 +1050,8 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
         return { name: "Idle_Shield_Break", once: true, speed: 1.2 };
       case "dizzy":
         return { name: "Zombie_Idle_Loop", speed: 0.8 };
+      case "taunt":
+        return { name: def.tauntClip ?? "Taunt", once: true, fit: TAUNT_FRAMES / FPS };
       case "dodge":
         return { name: f.vx * f.facing >= 0 ? "Dash_Fwd" : "Dash_Back", once: true, speed: 2 };
       case "knockdown":
@@ -1081,7 +1093,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
       action.reset();
       action.setLoop(want.once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity);
       action.clampWhenFinished = !!want.once;
-      action.timeScale = want.speed ?? 1;
+      action.timeScale = want.fit ? action.getClip().duration / want.fit : (want.speed ?? 1);
       action.play();
       const fade = f.move ? (f.chain > 0 ? 0.06 : 0.09) : f.state === "hit" ? 0.06 : 0.18;
       if (prev && prev !== action) prev.crossFadeTo(action, fade, false);
