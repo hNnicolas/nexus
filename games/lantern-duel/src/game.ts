@@ -8,7 +8,7 @@ import { buildHall } from "./hall";
 import { createSky } from "./sky";
 import { attachProps, makeThrown, settleProps, type Hanging, type PropModel } from "./props";
 import { applyGaze, createGaze, mixamoName, retargetToMixamo, type Gaze } from "./rig";
-import { FIGHTERS, type FighterId } from "./fighters";
+import { FIGHTERS, ofName, type FighterId } from "./fighters";
 import { HASH_EVERY, Lockstep, stateHash, type DuelLink } from "./netplay";
 import { STAGES, type StageId } from "./stages";
 import { Btn, FPS, GUARD_MAX, METER_MAX, ROUNDS_TO_WIN, STAGE_HALF, STUN_MAX, createMatch, stepMatch, timerSeconds, type Fighter, type Match, type MatchEvent, type MatchPhase, type RoundResult } from "./sim";
@@ -939,7 +939,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
         }
         if (!opts.reducedMotion) shake = 0.2;
         say("Garde brisée !", 1);
-        announce = `Garde de ${match.f[e.who].def.name} brisée`;
+        announce = `Garde ${ofName(match.f[e.who].def.name)} brisée`;
       } else if (e.type === "tech") {
         audio.block(e.x);
         spark(e.x, e.y, "#ffffff", 16);
@@ -959,7 +959,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
         if (!e.blocked && !opts.reducedMotion) shake = e.counter ? 0.22 : e.heavy ? 0.16 : 0.07;
         if (e.counter) {
           burst(e.x, e.y, "#ff5a4f", true);
-          announce = `Contre de ${match.f[e.who].def.name}`;
+          announce = `Contre ${ofName(match.f[e.who].def.name)}`;
         }
         if (!e.blocked) comboDamage = e.combo > 1 ? comboDamage + e.damage : e.damage;
         if (!e.blocked && (e.combo >= 2 || opts.mode === "training")) {

@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { CARD, FighterCard, FighterSummary, Versus } from "./fighter-card";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from "react";
-import { Btn, FIGHTERS, FIGHTER_IDS, METER_MAX, ROUNDS_TO_WIN, STAGES, STAGE_IDS, type Difficulty, type DuelHandle, type Dummy, type DuelLink, type DuelMode, type DuelState, type FighterId, type MoveId, type RoundHow, type StageId } from "@nexus/lantern-duel";
+import { Btn, FIGHTERS, FIGHTER_IDS, METER_MAX, ofName, ROUNDS_TO_WIN, STAGES, STAGE_IDS, type Difficulty, type DuelHandle, type Dummy, type DuelLink, type DuelMode, type DuelState, type FighterId, type MoveId, type RoundHow, type StageId } from "@nexus/lantern-duel";
 
 const coarse = (cb: () => void) => {
   const mq = matchMedia("(pointer: coarse)");
@@ -527,14 +527,14 @@ export function DuelPlayer({ online }: { online?: OnlineFight } = {}) {
                       <span className={`rounded px-1 text-[0.65rem] font-bold tracking-wide uppercase motion-safe:animate-pulse ${f.status === "dizzy" ? "bg-[#ffe27a] text-[#1b1534]" : "bg-[#8fd3ff] text-[#1b1534]"}`}>{STATUS[f.status]}</span>
                     )}
                   </p>
-                  <Bar label={`Santé de ${f.name}`} value={f.hp} max={f.max} valuetext={`${f.hp} sur ${f.max}`} color={f.hp / f.max < 0.3 ? "#ff6b6b" : f.hp / f.max < 0.6 ? "#f4e07a" : "#9ff0b0"} flip={!!i} trail className="mt-0.5 h-3 roomy:h-4" />
+                  <Bar label={`Santé ${ofName(f.name)}`} value={f.hp} max={f.max} valuetext={`${f.hp} sur ${f.max}`} color={f.hp / f.max < 0.3 ? "#ff6b6b" : f.hp / f.max < 0.6 ? "#f4e07a" : "#9ff0b0"} flip={!!i} trail className="mt-0.5 h-3 roomy:h-4" />
                   <div className={`mt-1 grid grid-cols-2 gap-1.5 ${i ? "[direction:rtl]" : ""}`}>
                     <span className="flex items-center gap-1">
                       <span aria-hidden="true" title="Étourdissement" className="text-[0.6rem] leading-none text-[#c9a7ff]">
                         ✶
                       </span>
                       <Bar
-                      label={`Étourdissement de ${f.name}`}
+                      label={`Étourdissement ${ofName(f.name)}`}
                       value={f.stun}
                       max={100}
                       valuetext={f.status === "dizzy" ? "étourdi" : `${f.stun} %`}
@@ -547,12 +547,12 @@ export function DuelPlayer({ online }: { online?: OnlineFight } = {}) {
                       <span aria-hidden="true" title="Garde" className="text-[0.6rem] leading-none text-[#8fd3ff]">
                         ◈
                       </span>
-                      <Bar label={`Garde de ${f.name}`} value={f.guard} max={100} valuetext={f.status === "broken" ? "brisée" : `${f.guard} %`} color="#8fd3ff" flip={!!i} className="h-1 roomy:h-1.5" />
+                      <Bar label={`Garde ${ofName(f.name)}`} value={f.guard} max={100} valuetext={f.status === "broken" ? "brisée" : `${f.guard} %`} color="#8fd3ff" flip={!!i} className="h-1 roomy:h-1.5" />
                     </span>
                   </div>
                   <div className={`mt-1 flex w-2/3 items-center gap-1 roomy:w-1/2 ${i ? "ml-auto flex-row-reverse" : ""}`}>
                     <Bar
-                      label={`Furie de ${f.name}`}
+                      label={`Furie ${ofName(f.name)}`}
                       value={f.meter}
                       max={METER_MAX}
                       valuetext={f.meter >= METER_MAX ? "pleine : furie disponible" : `${Math.floor((f.meter / METER_MAX) * 100)} %`}

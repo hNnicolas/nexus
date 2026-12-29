@@ -52,18 +52,18 @@ describe("duel", () => {
   });
 
   it("fires projectiles that cross the arena, can be jumped and cancel each other", () => {
-    const m = fight("lumi", "brann");
+    const m = fight("telimia", "brann");
     m.f[1].x = 5;
     const before = m.f[1].hp;
     run(m, (k) => [tap(Btn.special)(k), 0], 120);
     expect(m.f[1].hp).toBeLessThan(before);
 
-    const duel = fight("lumi", "sora");
+    const duel = fight("telimia", "sora");
     duel.f[0].x = -5;
     duel.f[1].x = 5;
     const ev = run(duel, (k) => [k === 0 ? Btn.special : 0, k === 6 ? Btn.special : 0], 120);
     expect(ev.some((e) => e.type === "clash")).toBe(true);
-    expect(duel.f[0].hp).toBe(FIGHTERS.lumi.health);
+    expect(duel.f[0].hp).toBe(FIGHTERS.telimia.health);
     expect(duel.f[1].hp).toBe(FIGHTERS.sora.health);
   });
 

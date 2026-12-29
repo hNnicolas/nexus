@@ -57,14 +57,14 @@ export const GAMES: readonly GameManifest[] = [
     title: "Lantern Duel",
     tagline: "Duels en deux manches gagnantes, du dojo aux lanternes au grand cerisier.",
     description:
-      "Un jeu de combat en 3D vu de côté. Onze combattants, chacun avec son style : Tetsu le moine et sa vague de ki, Brann le boxeur, Lumi et ses flammes d'aube, Kaede la kunoichi, Sora et ses shuriken, Yuna la frappeuse néon, Runa la guerrière des steppes, Mika et ses disques tranchants, Hana et son soleil levant, Akane la samouraï au sabre rengainé, Shura l'oni en armure. Coups rapides et coups forts, attaque spéciale, deux techniques par combattant (boules de feu, ondes de choc, uppercuts aériens), garde en reculant, esquive roulée, manipulations en quart de cercle, enchaînements de coups annulés, contres, jongles et jauge de furie pour une attaque ultime. Quatre arènes : dojo des lanternes, sanctuaire du crépuscule, temple des nuages et grand cerisier. Affrontez l'ordinateur en trois niveaux de difficulté, ou un ami sur le même clavier.",
+      "Un jeu de combat en 3D vu de côté. Dix-huit combattants originaux, chacun avec son style : Tetsu le moine et sa vague de ki, Brann le boxeur, Telimia la dame aux roses, Kaede la kunoichi, Sora et ses shuriken, Shin l'agent cybernétique, Runa la guerrière des steppes, Mika et ses disques tranchants, Elle l'éclaireuse tactique, Akane la samouraï au sabre rengainé, Shura l'oni en armure, Ayame et ses kunaïs, Gorō le rōnin, Rin la griffe du singe, Vesna la chasseresse ailée, Diane la chevalière, Taila la messagère de l'orage et Kayn, la voix interdite. Coups rapides et coups forts, attaque spéciale, deux techniques par combattant (boules de feu, ondes de choc, uppercuts aériens), garde haute et basse, projections, esquive, manipulations en quart de cercle, enchaînements de coups annulés, contres, jongles, étourdissement, bris de garde et jauge de furie pour une attaque ultime. Quatre arènes : dojo des lanternes, sanctuaire du crépuscule, temple des nuages et grand cerisier. Affrontez l'ordinateur en trois niveaux de difficulté, enchaînez le mode arcade, entraînez-vous ou défiez un ami.",
     genre: "fighting",
     availability: "playable",
     modes: ["solo", "multiplayer"],
     players: { min: 1, max: 2 },
     controls: ["keyboard", "touch", "gamepad"],
     palette: { from: "#1b1534", via: "#5a2a4a", to: "#ffb46b", accent: "#ffb46b" },
-    features: ["17 combattants originaux", "4 arènes", "Gardes haute et basse, projections, enchaînements et jongles", "Étourdissement et bris de garde", "Jauge de furie et attaques ultimes", "Contre l'ordinateur ou à deux", "Modes arcade et entraînement (données d'image, entrées, partenaire enregistrable)"],
+    features: ["18 combattants originaux", "4 arènes", "Gardes haute et basse, projections, enchaînements et jongles", "Étourdissement et bris de garde", "Jauge de furie et attaques ultimes", "Contre l'ordinateur ou à deux", "Modes arcade et entraînement (données d'image, entrées, partenaire enregistrable)"],
     sdkVersion: "0.1.0",
   },
   {

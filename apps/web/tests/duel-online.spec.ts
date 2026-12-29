@@ -21,15 +21,15 @@ test("online duel: two players fight the same match on their own screens @gpu", 
   await guest.goto(`/games/lantern-duel/en-ligne?salle=${code}`);
   await guest.getByLabel("Votre nom").fill("Tom");
   await guest.getByRole("button", { name: "Rejoindre" }).click();
-  await pick(guest, "Hana");
+  await pick(guest, "Elle");
   await expect(guest.getByText("En attente du lancement par l'hôte…")).toBeVisible();
-  await expect(host.getByRole("listitem").filter({ hasText: "Tom" })).toContainText("Hana");
+  await expect(host.getByRole("listitem").filter({ hasText: "Tom" })).toContainText("Elle");
 
   await host.getByLabel("Arène").selectOption({ label: "Temple des nuages" });
   await host.getByRole("button", { name: "Lancer le duel" }).click();
 
-  const hana = (page: Page) => page.getByRole("meter", { name: "Santé de Hana" });
-  for (const page of [host, guest]) await expect(hana(page)).toBeVisible({ timeout: 90_000 });
+  const elle = (page: Page) => page.getByRole("meter", { name: "Santé d'Elle" });
+  for (const page of [host, guest]) await expect(elle(page)).toBeVisible({ timeout: 90_000 });
   await expect(host.getByRole("button", { name: "Pause" })).toHaveCount(0);
 
   await expect(host.getByText("Combattez !").first()).toBeAttached({ timeout: 20_000 });
@@ -45,10 +45,10 @@ test("online duel: two players fight the same match on their own screens @gpu", 
     await host.keyboard.down("d");
     await host.waitForTimeout(150);
     await host.keyboard.up("d");
-    expect(Number(await hana(guest).getAttribute("aria-valuenow"))).toBeLessThan(Number(await hana(guest).getAttribute("aria-valuemax")));
+    expect(Number(await elle(guest).getAttribute("aria-valuenow"))).toBeLessThan(Number(await elle(guest).getAttribute("aria-valuemax")));
   }).toPass({ timeout: 30_000 });
   await expect(async () => {
-    expect(await hana(host).getAttribute("aria-valuenow")).toBe(await hana(guest).getAttribute("aria-valuenow"));
+    expect(await elle(host).getAttribute("aria-valuenow")).toBe(await elle(guest).getAttribute("aria-valuenow"));
   }).toPass({ timeout: 5_000 });
   expect(errors).toEqual([]);
 });

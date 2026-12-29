@@ -183,9 +183,9 @@ function emissiveToBase(doc) {
 
 /** Rigify exporté à plat (os DEF- pendus à la racine) : chacun retrouve son parent selon les conventions Rigify. */
 const RIGIFY_FLAT = [
-  [/^DEF-(eye|mouth|nose|cheek|hair|face|jaw|lip|tongue|teeth|brow|lid|ear|chin|forehead|temple)/, () => "DEF-spine.006"],
+  [/^DEF-(eye|mouth|mono|mount|nose|cheek|hair|face|jaw|lip|tongue|teeth|brow|lid|ear|chin|forehead|temple)/, () => "DEF-spine.006"],
   [/^DEF-(pelvis|thigh\.[LR]$|skirt)/, () => "DEF-spine"],
-  [/^DEF-shoulder\.[LR]$/, () => "DEF-spine.003"],
+  [/^DEF-(shoulder\.[LR]$|breast)/, () => "DEF-spine.003"],
   [/^DEF-upper_arm\.([LR])$/, (m) => `DEF-shoulder.${m[1]}`],
 ];
 
