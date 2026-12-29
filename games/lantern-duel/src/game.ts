@@ -498,7 +498,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
     }
   };
 
-  // Cœur des boules d'énergie : pelote de rubans en couleurs de sommet, teintée à la couleur du combattant.
+  // Cœur des boules d'énergie : pelote de rubans lumineux, à la seule couleur du coup.
   let knot: THREE.Object3D | null = null;
   new GLTFLoader()
     .setMeshoptDecoder(MeshoptDecoder)
@@ -516,7 +516,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
   const knotMats = new Map<string, THREE.MeshBasicMaterial>();
   const knotMat = (color: string) => {
     let m = knotMats.get(color);
-    if (!m) knotMats.set(color, (m = keep(new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(color).lerp(new THREE.Color("#ffffff"), 0.35) }))));
+    if (!m) knotMats.set(color, (m = keep(new THREE.MeshBasicMaterial({ color: new THREE.Color(color).lerp(new THREE.Color("#ffffff"), 0.25), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }))));
     return m;
   };
   const glowMats = new Map<string, THREE.SpriteMaterial>();
