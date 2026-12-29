@@ -2,11 +2,11 @@ import { DUEL_MASK_MAX } from "@nexus/shared-types";
 import { describe, expect, it } from "vitest";
 import { cpuInput, createCpu, dummyInput } from "./ai";
 import { FIGHTER_IDS, FIGHTERS, type FighterId } from "./fighters";
-import { Btn, FPS, GUARD_MAX, METER_MAX, ROUND_SECONDS, STUN_MAX, createMatch, stepMatch, type Match, type MatchEvent } from "./sim";
+import { Btn, FPS, GUARD_MAX, INTRO_FIRST, METER_MAX, TAUNT_FRAMES, ROUND_SECONDS, STUN_MAX, createMatch, stepMatch, type Match, type MatchEvent } from "./sim";
 
 const fight = (p1: FighterId = "tetsu", p2: FighterId = "brann") => {
   const m = createMatch(p1, p2);
-  run(m, () => [0, 0], 120);
+  run(m, () => [0, 0], INTRO_FIRST + 30);
   expect(m.phase).toBe("fight");
   return m;
 };
@@ -705,5 +705,27 @@ describe("coups propres", () => {
     const m = facing("taila", "brann", 5);
     const ev = run(m, (k) => [k === 0 ? Btn.tech : 0, 0], 60);
     expect(ev.filter((e) => e.type === "projectile" && e.who === 0).length).toBe(2);
+  });
+});
+
+describe("provocation", () => {
+  it("drains the opponent's meter when it runs to the gesture, then gives control back", () => {
+    const m = fight();
+    m.f[1].x = m.f[0].x + 4;
+    m.f[1].meter = 600;
+    const ev = run(m, (k) => [tap(Btn.taunt)(k), 0], TAUNT_FRAMES + 2);
+    expect(ev).toContainEqual({ type: "taunt", who: 0 });
+    expect(m.f[1].meter).toBe(350);
+    expect(m.f[0].state).toBe("idle");
+  });
+
+  it("leaves the taunter open: a hit cancels it and the meter stays", () => {
+    const m = fight();
+    m.f[1].x = m.f[0].x + 1.2;
+    m.f[1].meter = 600;
+    const ev = run(m, (k) => [k === 0 ? Btn.taunt : 0, k === 4 ? Btn.light : 0], TAUNT_FRAMES);
+    expect(ev.some((e) => e.type === "hit" && e.who === 1 && !e.blocked)).toBe(true);
+    expect(ev.some((e) => e.type === "taunt")).toBe(false);
+    expect(m.f[1].meter).toBeGreaterThanOrEqual(600);
   });
 });
