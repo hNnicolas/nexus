@@ -2,8 +2,8 @@
 
 /** Entrées regroupées par paquet : moins de messages, au prix d'une image de latence au plus. */
 export const DUEL_INPUT_BATCH = 2;
-/** Plus grand masque d'entrées accepté (9 boutons). */
-export const DUEL_MASK_MAX = 1023;
+/** Plus grand masque d'entrées accepté (12 bits : directions, boutons et provocation). */
+export const DUEL_MASK_MAX = 4095;
 export const DUEL_ID_MAX = 16;
 
 export interface DuelPlayer {
