@@ -5,6 +5,7 @@ import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
 import { cpuInput, createCpu, dummyInput, type Difficulty, type Dummy } from "./ai";
 import { buildAvatar } from "./avatar";
 import { buildHall } from "./hall";
+import { createSky } from "./sky";
 import { attachProps, makeThrown, settleProps, type Hanging, type PropModel } from "./props";
 import { applyGaze, createGaze, mixamoName, retargetToMixamo, type Gaze } from "./rig";
 import { FIGHTERS, type FighterId } from "./fighters";
@@ -71,6 +72,8 @@ const KEYS_P1: Record<string, number> = { z: Btn.up, w: Btn.up, q: Btn.left, a: 
 const KEYS_P2: Record<string, number> = { arrowup: Btn.up, arrowleft: Btn.left, arrowdown: Btn.down, arrowright: Btn.right, "1": Btn.light, "2": Btn.heavy, "3": Btn.special, "4": Btn.tech, "5": Btn.rise, "6": Btn.super, "0": Btn.guard };
 /** Demi-largeur du décor : bien plus large que l'arène pour ne jamais voir ses bords. */
 const DECOR_HALF = 30;
+/** Sol de l'arène, du fond (z = -3,5) jusque sous la caméra. */
+const FLOOR_DEPTH = 18;
 /** Part du clip d'attaque où le coup porte. */
 const IMPACT = 0.4;
 
@@ -188,7 +191,29 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
   }
   const lowPower = matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 820;
   const renderer = new THREE.WebGLRenderer({ antialias: !lowPower, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, lowPower ? 1.25 : 2));
+  // Résolution adaptative : sous 40 images/s, moins de pixels ; elle remonte quand la machine suit.
+  const maxRatio = Math.min(devicePixelRatio, lowPower ? 1.25 : 2);
+  let ratio = maxRatio;
+  renderer.setPixelRatio(ratio);
+  const pace = { frames: 0, time: 0, good: 0 };
+  const adaptResolution = (elapsed: number) => {
+    // Onglet masqué ou pause du navigateur : la mesure ne vaut rien.
+    if (elapsed > 2) return;
+    pace.frames++;
+    pace.time += elapsed;
+    if (pace.time < 1) return;
+    const fps = pace.frames / pace.time;
+    pace.frames = pace.time = 0;
+    pace.good = fps > 57 ? pace.good + 1 : 0;
+    // Au plancher de résolution, les ombres de la lune partent : leur carte ne dépend pas de la taille de l'écran.
+    if (ratio === 0.4 && fps < 25 && moon.castShadow) moon.castShadow = false;
+    const next = fps < 40 ? Math.max(0.4, ratio * 0.75) : pace.good >= 3 ? Math.min(maxRatio, ratio * 1.2) : ratio;
+    if (next === ratio) return;
+    ratio = next;
+    pace.good = 0;
+    renderer.setPixelRatio(ratio);
+    resize();
+  };
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.shadowMap.enabled = !lowPower;
@@ -201,11 +226,17 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
   const stage = STAGES[opts.stage ?? "dojo"];
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(stage.sky);
-  scene.fog = new THREE.Fog(stage.sky, 14, 40);
+  scene.fog = new THREE.Fog(stage.dome?.horizon ?? stage.sky, 14, 40);
   const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 80);
   const audio = createAudio();
   const disposables: { dispose(): void }[] = [];
   const keep = <T extends { dispose(): void }>(d: T) => (disposables.push(d), d);
+  if (stage.dome) {
+    const sky = createSky(stage.dome);
+    keep(sky.geometry);
+    keep(sky.material as THREE.Material);
+    scene.add(sky);
+  }
 
   // Lumières : lune ou couchant, lanternes chaudes.
   scene.add(new THREE.HemisphereLight(stage.light.sky, stage.light.ground, 1.1));
@@ -235,10 +266,10 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
     if (lowPower || flat) return keep(new THREE.MeshStandardMaterial({ map: load("diff", true), roughness: 0.8 }));
     return keep(new THREE.MeshStandardMaterial({ map: load("diff", true), normalMap: load("nor"), roughnessMap: load("rough") }));
   };
-  // Le décor déborde largement de l'arène : la caméra ne voit jamais le vide, même contre un mur.
+  // Le décor déborde largement de l'arène et le sol file sous la caméra : jamais de vide, même contre un mur.
   if (!stage.hall) {
-    const floor = new THREE.Mesh(keep(new THREE.BoxGeometry(DECOR_HALF * 2, 0.4, 7)), pbr(stage.floor, DECOR_HALF * 2, 7, stage.floor === stage.ground ? 2.5 : 3));
-    floor.position.y = -0.2;
+    const floor = new THREE.Mesh(keep(new THREE.BoxGeometry(DECOR_HALF * 2, 0.4, FLOOR_DEPTH)), pbr(stage.floor, DECOR_HALF * 2, FLOOR_DEPTH, stage.floor === stage.ground ? 2.5 : 3));
+    floor.position.set(0, -0.2, FLOOR_DEPTH / 2 - 3.5);
     floor.receiveShadow = true;
     scene.add(floor);
   }
@@ -249,10 +280,6 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
     wall.castShadow = wall.receiveShadow = !lowPower;
     scene.add(wall);
   }
-  const stepMat = keep(new THREE.MeshStandardMaterial({ color: "#3b2a2a", roughness: 0.9 }));
-  const step = new THREE.Mesh(keep(new THREE.BoxGeometry(DECOR_HALF * 2, 0.3, 1.2)), stepMat);
-  step.position.set(0, -0.35, 4);
-  if (!stage.hall) scene.add(step);
   const groundMat = pbr(stage.ground, DECOR_HALF * 2, 40, 4);
   groundMat.color.set("#8a8090");
   const gravel = new THREE.Mesh(keep(new THREE.PlaneGeometry(DECOR_HALF * 2, 40).rotateX(-Math.PI / 2)), groundMat);
@@ -898,8 +925,10 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
   const frame = (now: number) => {
     raf = requestAnimationFrame(frame);
     const dt = Math.min(0.1, (now - last) / 1000);
+    const elapsed = (now - last) / 1000;
     last = now;
     if (paused) return;
+    adaptResolution(elapsed);
     clock += dt;
     if (ready && match.phase !== "over" && lockstep) {
       acc += dt;
