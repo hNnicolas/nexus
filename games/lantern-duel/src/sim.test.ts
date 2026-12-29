@@ -729,3 +729,29 @@ describe("provocation", () => {
     expect(m.f[1].meter).toBeGreaterThanOrEqual(600);
   });
 });
+
+describe("premier coup et riposte", () => {
+  it("marks only the first clean hit of the round", () => {
+    const m = fight();
+    m.f[1].x = m.f[0].x + 1.2;
+    const ev = run(m, (k) => [k === 0 || k === 40 ? Btn.light : 0, 0], 80);
+    const hits = ev.filter((e) => e.type === "hit" && !e.blocked);
+    expect(hits.length).toBeGreaterThanOrEqual(2);
+    expect(hits.map((e) => e.type === "hit" && e.first)).toEqual([true, ...hits.slice(1).map(() => false)]);
+    expect(hits.some((e) => e.type === "hit" && e.reversal)).toBe(false);
+  });
+
+  it("calls a reversal when an attack leaves the guard on the first free frame", () => {
+    const m = fight();
+    m.f[1].x = m.f[0].x + 1;
+    const back = Btn.left;
+    // Le joueur 1 pare le coup rapide, puis martèle le coup rapide : il part dès la fin de la garde.
+    let blocked = false;
+    const ev = run(m, (k) => {
+      blocked ||= m.f[0].state === "block";
+      return [back | (blocked && k % 2 ? Btn.light : 0), k === 0 ? Btn.light : 0];
+    }, 90);
+    expect(ev.find((e) => e.type === "hit" && e.who === 1)).toMatchObject({ blocked: true });
+    expect(ev.find((e) => e.type === "hit" && e.who === 0 && !e.blocked)).toMatchObject({ reversal: true });
+  });
+});

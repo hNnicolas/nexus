@@ -26,6 +26,8 @@ const CANCEL_WINDOW = 12;
 const LIGHT_CHAIN = 3;
 /** Délai maximal entre deux appuis d'une même direction pour une esquive. */
 const DOUBLE_TAP = 12;
+/** Images après avoir repris la main (coup encaissé, garde, chute) pendant lesquelles un coup lancé est une riposte. */
+const REVERSAL_WINDOW = 3;
 /** Un adversaire projeté en l'air peut encore être touché ce nombre de fois. */
 const JUGGLES = 2;
 /** Entraînement : images au calme avant que la santé revienne au plein. */
@@ -102,6 +104,9 @@ export interface Fighter {
   /** Accroupi (au repos, en garde ou pendant un coup bas) : plus bas à toucher, pare les coups bas. */
   crouching: boolean;
   throwProtect: number;
+  /** Images depuis la reprise de la main après un coup encaissé, une garde ou une chute ; riposte : coup lancé aussitôt. */
+  freed: number;
+  reversal: boolean;
   /** Projection en arrière : la victime retombe de l'autre côté. */
   throwBack: boolean;
   /** Jauge d'étourdissement (0 à STUN_MAX) et images depuis le dernier coup encaissé. */
@@ -157,13 +162,16 @@ export interface Match {
   results: RoundResult[];
   /** Dernier coup à avoir porté dans la manche. */
   finisher: MoveId | null;
+  /** Un coup a déjà porté (hors garde) dans la manche. */
+  opened: boolean;
 }
 
 export type MatchEvent =
   | { type: "round"; round: number; final: boolean }
   | { type: "fight" }
   | { type: "attack"; who: 0 | 1; move: MoveId }
-  | { type: "hit"; who: 0 | 1; damage: number; blocked: boolean; x: number; y: number; heavy: boolean; combo: number; counter: boolean }
+  /** `first` : premier coup de la manche ; `reversal` : riposte lancée dès la reprise de la main. */
+  | { type: "hit"; who: 0 | 1; damage: number; blocked: boolean; x: number; y: number; heavy: boolean; combo: number; counter: boolean; first: boolean; reversal: boolean }
   | { type: "projectile"; who: 0 | 1; move: MoveId }
   | { type: "clash"; x: number; y: number }
   | { type: "grab"; who: 0 | 1 }
@@ -213,6 +221,8 @@ function makeFighter(id: FighterId, side: 0 | 1): Fighter {
     juggle: 0,
     crouching: false,
     throwProtect: 0,
+    freed: 999,
+    reversal: false,
     throwBack: false,
     dizzy: 0,
     sinceHit: 0,
@@ -238,6 +248,7 @@ export function createMatch(p1: FighterId, p2: FighterId, training = false): Mat
     calm: [0, 0],
     results: [],
     finisher: null,
+    opened: false,
   };
 }
 
@@ -263,6 +274,7 @@ function resetRound(m: Match) {
   });
   m.projectiles = [];
   m.finisher = null;
+  m.opened = false;
   m.timer = ROUND_SECONDS * FPS;
   m.phase = "intro";
   m.phaseT = INTRO_FRAMES;
@@ -343,6 +355,7 @@ function startMove(m: Match, i: 0 | 1, id: MoveId, events: MatchEvent[], input =
   if (id === "super") f.meter = 0;
   if (id === "throw") f.throwBack = (input & (f.facing === 1 ? Btn.left : Btn.right)) !== 0;
   f.chain = f.state === "attack" && f.connected ? f.chain + 1 : 0;
+  f.reversal = f.state !== "jump" && f.freed <= REVERSAL_WINDOW;
   f.buffer = { btn: 0, frames: 0 };
   f.move = id;
   f.hitsDone = 0;
@@ -508,7 +521,7 @@ function resolveHit(m: Match, att: 0 | 1, mv: Move, id: MoveId, x: number, y: nu
     a.meter = Math.min(METER_MAX, a.meter + per * 0.6);
     v.meter = Math.min(METER_MAX, v.meter + per * 0.5);
     m.hitstop = 4;
-    events.push({ type: "hit", who: att, damage: chip, blocked: true, x, y, heavy: id !== "light", combo: 0, counter: false });
+    events.push({ type: "hit", who: att, damage: chip, blocked: true, x, y, heavy: id !== "light", combo: 0, counter: false, first: false, reversal: false });
     return;
   }
   // Contre : touché pendant la mise en route de sa propre attaque.
@@ -527,7 +540,9 @@ function resolveHit(m: Match, att: 0 | 1, mv: Move, id: MoveId, x: number, y: nu
   a.meter = Math.min(METER_MAX, a.meter + per * 1.2);
   v.meter = Math.min(METER_MAX, v.meter + per * 0.8);
   m.hitstop = (id === "light" ? 5 : 8) + (counter ? 3 : 0);
-  events.push({ type: "hit", who: att, damage, blocked: false, x, y, heavy: id !== "light", combo: v.combo, counter });
+  const first = !m.opened;
+  m.opened = true;
+  events.push({ type: "hit", who: att, damage, blocked: false, x, y, heavy: id !== "light", combo: v.combo, counter, first, reversal: a.reversal && a.move === id && v.combo === 1 });
   // Une armure encaisse les coups sans lâcher son attaque.
   const vm = v.move && v.state === "attack" ? v.def.moves[v.move] : null;
   if (vm?.armor && v.t < vm.startup + vm.active && v.hp > 0) return;
@@ -743,14 +758,17 @@ function updateStates(m: Match, events: MatchEvent[]) {
     }
     if (f.state === "taunt" && f.t >= TAUNT_FRAMES) setState(f, "idle");
     if (f.throwProtect > 0) f.throwProtect--;
+    f.freed++;
     if ((f.state === "hit" || f.state === "block" || f.state === "broken") && --f.stun <= 0) {
       setState(f, f.crouching ? "crouch" : "idle");
       f.throwProtect = THROW_PROTECT;
+      f.freed = 0;
     }
     if (f.state === "dizzy" && --f.stun <= 0) {
       setState(f, "idle");
       f.dizzy = 0;
       f.throwProtect = THROW_PROTECT;
+      f.freed = 0;
     }
     // Jauges : l'étourdissement retombe et la garde se reforme quand on laisse respirer.
     f.sinceHit++;
@@ -765,6 +783,7 @@ function updateStates(m: Match, events: MatchEvent[]) {
       else {
         setState(f, "idle");
         f.invuln = WAKEUP_INVULN;
+        f.freed = 0;
       }
     }
     if (actionable(f)) {
