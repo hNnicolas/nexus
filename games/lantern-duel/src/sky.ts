@@ -43,7 +43,9 @@ void main() {
   float m = dot(d, uMoonDir);
   col += uMoon * (pow(max(m, 0.0), 220.0) * 0.5 + pow(max(m, 0.0), 24.0) * 0.12);
   float disc = smoothstep(0.9993, 0.9995, m);
-  float craters = smoothstep(0.45, 0.8, noise2(d.xz * 140.0)) * 0.16;
+  vec3 mt = normalize(cross(uMoonDir, vec3(0.0, 1.0, 0.0)));
+  vec2 muv = vec2(dot(d, mt), dot(d, cross(mt, uMoonDir))) * 90.0;
+  float craters = smoothstep(0.5, 0.8, noise2(muv) * 0.7 + noise2(muv * 2.3) * 0.3) * 0.2;
   col = mix(col, uMoon * (1.0 - craters), disc);
 
   // Bancs de nuages étirés à l'horizontale.

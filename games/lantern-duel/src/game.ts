@@ -191,7 +191,29 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
   }
   const lowPower = matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 820;
   const renderer = new THREE.WebGLRenderer({ antialias: !lowPower, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, lowPower ? 1.25 : 2));
+  // Résolution adaptative : sous 40 images/s, moins de pixels ; elle remonte quand la machine suit.
+  const maxRatio = Math.min(devicePixelRatio, lowPower ? 1.25 : 2);
+  let ratio = maxRatio;
+  renderer.setPixelRatio(ratio);
+  const pace = { frames: 0, time: 0, good: 0 };
+  const adaptResolution = (elapsed: number) => {
+    // Onglet masqué ou pause du navigateur : la mesure ne vaut rien.
+    if (elapsed > 2) return;
+    pace.frames++;
+    pace.time += elapsed;
+    if (pace.time < 1) return;
+    const fps = pace.frames / pace.time;
+    pace.frames = pace.time = 0;
+    pace.good = fps > 57 ? pace.good + 1 : 0;
+    // Au plancher de résolution, les ombres de la lune partent : leur carte ne dépend pas de la taille de l'écran.
+    if (ratio === 0.4 && fps < 25 && moon.castShadow) moon.castShadow = false;
+    const next = fps < 40 ? Math.max(0.4, ratio * 0.75) : pace.good >= 3 ? Math.min(maxRatio, ratio * 1.2) : ratio;
+    if (next === ratio) return;
+    ratio = next;
+    pace.good = 0;
+    renderer.setPixelRatio(ratio);
+    resize();
+  };
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.shadowMap.enabled = !lowPower;
@@ -903,8 +925,10 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
   const frame = (now: number) => {
     raf = requestAnimationFrame(frame);
     const dt = Math.min(0.1, (now - last) / 1000);
+    const elapsed = (now - last) / 1000;
     last = now;
     if (paused) return;
+    adaptResolution(elapsed);
     clock += dt;
     if (ready && match.phase !== "over" && lockstep) {
       acc += dt;
