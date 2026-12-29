@@ -104,13 +104,17 @@ sim.ts        match à 60 images/s, sans rendu ni hasard : garde en reculant ou 
               furie), contres, jongles limités, dégâts dégressifs, armure, mise au sol, arrêt sur image, jauge de furie,
               jauge d'étourdissement (coups nets, davantage en contre ; pleine, le combattant titube, écourté en martelant les touches,
               réveillé au premier coup reçu), jauge de garde (entamée par chaque coup paré ; vide, garde brisée et combattant ouvert),
-              manches de 99 s, deux manches gagnantes ; entraînement sans chrono ni K.-O. (furie pleine, santé rendue après 45 images au calme)
+              manches de 99 s, deux manches gagnantes, issue de chaque manche (K.-O., parfait, furie, temps, égalité) et manche décisive ;
+              données d'image de chaque coup porté (mise en route, avantage) ; entraînement sans chrono ni K.-O. (furie pleine, santé
+              rendue après 45 images au calme), partenaire immobile, en garde haute, basse ou changeante, qui saute ou riposte
 props.ts      accessoires tenus en main et objets lancés, rattachés aux os des mains
 ai.ts         ordinateur en trois niveaux (temps de réaction, garde, enchaînements, anti-aérien), à graine ; partenaire d'entraînement
               immobile, en garde, qui saute ou qui riposte ; l'arcade (côté interface) enchaîne tous les autres combattants,
               faciles, puis normaux, puis difficiles
 game.ts       rendu Three.js vu de côté : positions interpolées entre deux images du sim, demi-tours adoucis, gestes fondus
-              même quand un coup rejoue le même clip (seconde instance), chaînes alternant les gestes, étincelles, secousses
+              même quand un coup rejoue le même clip (seconde instance), chaînes alternant les gestes, étincelles, secousses,
+              ralenti du K.-O. décisif, annonces de fin de manche ; en entraînement, historique des entrées du joueur 1 et
+              enregistrement du partenaire (R : le joueur le pilote dix secondes au plus, T : il rejoue en boucle, vu de son côté)
 ```
 
 - **Personnages** : Universal Base Characters de Quaternius (CC0), deux corps humains (≈ 420 Ko chacun) et un lot de coiffures rattachées au squelette du corps par nom d'os. Les tenues (gi, débardeur, pantalon, ceinture, bandes de mains) n'ajoutent aucun fichier : `avatar.ts` les peint dans le shader d'après l'os dominant de chaque sommet et les gonfle le long de la normale.

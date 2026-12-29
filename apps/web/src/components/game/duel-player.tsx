@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { CARD, FighterCard, FighterSummary, Versus } from "./fighter-card";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from "react";
-import { Btn, FIGHTERS, FIGHTER_IDS, METER_MAX, ROUNDS_TO_WIN, STAGES, STAGE_IDS, type Difficulty, type DuelHandle, type Dummy, type DuelLink, type DuelMode, type DuelState, type FighterId, type MoveId, type StageId } from "@nexus/lantern-duel";
+import { Btn, FIGHTERS, FIGHTER_IDS, METER_MAX, ROUNDS_TO_WIN, STAGES, STAGE_IDS, type Difficulty, type DuelHandle, type Dummy, type DuelLink, type DuelMode, type DuelState, type FighterId, type MoveId, type RoundHow, type StageId } from "@nexus/lantern-duel";
 
 const coarse = (cb: () => void) => {
   const mq = matchMedia("(pointer: coarse)");
@@ -19,7 +19,9 @@ const arcadeLevel = (at: number, total: number): Difficulty => (at < total * 0.3
 const pick = <T,>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)]!;
 const DUMMIES: { id: Dummy; label: string }[] = [
   { id: "stand", label: "Immobile" },
-  { id: "guard", label: "En garde" },
+  { id: "guard", label: "Garde haute" },
+  { id: "low", label: "Garde basse" },
+  { id: "mixed", label: "Garde changeante" },
   { id: "jump", label: "Saute" },
   { id: "cpu", label: "Riposte" },
 ];
@@ -104,14 +106,74 @@ function Bar({ label, value, max, valuetext, color, flip, trail, className = "h-
   );
 }
 
-/** Manches gagnées : une lanterne pleine par manche, vide pour celles qui restent. */
-function RoundPips({ won, flip }: { won: number; flip?: boolean }) {
+const HOW: Record<RoundHow, { mark: string; label: string }> = {
+  ko: { mark: "K", label: "K.-O." },
+  perfect: { mark: "P", label: "parfait" },
+  super: { mark: "F", label: "achevé par la furie" },
+  time: { mark: "T", label: "au temps" },
+  draw: { mark: "É", label: "égalité" },
+};
+
+/** Manches gagnées : une lanterne pleine marquée de son issue (K.-O., parfait, furie, temps), vide pour celles qui restent. */
+function RoundPips({ won, flip }: { won: RoundHow[]; flip?: boolean }) {
   return (
     <span aria-hidden="true" className={`flex gap-0.5 ${flip ? "flex-row-reverse" : ""}`}>
       {Array.from({ length: ROUNDS_TO_WIN }, (_, k) => (
-        <span key={k} className={`size-2.5 rounded-full border border-[#ffb46b] roomy:size-3 ${k < won ? "bg-[#ffb46b]" : ""}`} />
+        <span key={k} className={`grid size-3.5 place-items-center rounded-full border border-[#ffb46b] text-[0.55rem] leading-none font-bold roomy:size-4 ${won[k] ? "bg-[#ffb46b] text-[#1b1534]" : ""}`}>
+          {won[k] ? HOW[won[k]].mark : ""}
+        </span>
       ))}
     </span>
+  );
+}
+
+const seconds = (n: number) => n.toLocaleString("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+const ARROWS: Record<number, string> = { 1: "↙", 2: "↓", 3: "↘", 4: "←", 5: "·", 6: "→", 7: "↖", 8: "↑", 9: "↗" };
+
+/** Entraînement : données du dernier coup et historique des entrées du joueur 1. */
+function TrainingPanel({ state }: { state: DuelState }) {
+  const f = state.frames;
+  const adv = f?.advantage;
+  return (
+    <aside aria-label="Données d'entraînement" className="pointer-events-none absolute top-60 left-[max(0.5rem,env(safe-area-inset-left))] hidden w-44 flex-col gap-2 text-xs roomy:flex">
+      <section aria-labelledby="duel-frames" className="rounded-xl bg-void/65 p-2 backdrop-blur">
+        <h2 id="duel-frames" className="font-semibold text-silver">
+          Dernier coup
+        </h2>
+        {f ? (
+          <dl className="mt-1 grid grid-cols-[1fr_auto] gap-x-2 tabular-nums">
+            <dt className="col-span-2 truncate font-semibold text-ivory">
+              {f.move} {f.blocked ? "(paré)" : ""}
+            </dt>
+            <dt>Mise en route</dt>
+            <dd>{f.startup} im.</dd>
+            <dt>Dégâts</dt>
+            <dd>{f.damage}</dd>
+            <dt>Avantage</dt>
+            <dd className={adv == null ? "" : adv >= 0 ? "text-[#9ff0b0]" : "text-[#ff8b8b]"}>
+              {f.note === "knockdown" ? "à terre" : f.note === "dizzy" ? "étourdi" : adv == null ? "—" : `${adv > 0 ? "+" : adv < 0 ? "−" : "±"}${Math.abs(adv)}`}
+            </dd>
+          </dl>
+        ) : (
+          <p className="mt-1 text-silver">Portez un coup pour voir ses images.</p>
+        )}
+      </section>
+      <section aria-labelledby="duel-inputs" className="rounded-xl bg-void/65 p-2 backdrop-blur">
+        <h2 id="duel-inputs" className="font-semibold text-silver">
+          Entrées
+        </h2>
+        <ol aria-hidden="true" className="mt-1 flex flex-col gap-0.5 font-mono tabular-nums">
+          {state.inputs.slice(0, 8).map((it, k) => (
+            <li key={state.inputs.length - k} className={`flex gap-2 ${k ? "text-ivory/70" : "text-ivory"}`}>
+              <span className="w-5 text-right text-silver">{it.frames}</span>
+              <span className="w-4 text-center">{ARROWS[it.dir]}</span>
+              <span className="text-[#ffd166]">{it.buttons}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+    </aside>
   );
 }
 
@@ -409,6 +471,8 @@ export function DuelPlayer({ online }: { online?: OnlineFight } = {}) {
   const phase = state?.phase ?? "loading";
   const [a, b] = state?.fighters ?? [];
   const over = phase === "over";
+  /** Issues des manches gagnées par un joueur (une égalité compte pour les deux). */
+  const wonBy = (i: number) => (state?.results ?? []).filter((r) => r.winner === i || r.winner === null).map((r) => r.how);
   const training = !online && setup.mode === "training";
   const arcade = !online && setup.mode === "arcade" ? ladder : null;
   const arcadeWon = !!arcade && over && state?.winner === 0;
@@ -436,7 +500,7 @@ export function DuelPlayer({ online }: { online?: OnlineFight } = {}) {
       <p id={helpId} className="sr-only">
         {online
           ? "ZQSD ou les flèches pour bouger, S pour s’accroupir, J, K et L pour attaquer, U et I pour les techniques, P pour la furie, J + K au contact pour projeter. O ou reculer pour se mettre en garde, avec bas pour la garde basse, O + direction pour esquiver. Duel en ligne : pas de pause."
-          : "Joueur 1 : ZQSD pour bouger, S pour s’accroupir, J, K et L pour attaquer, U et I pour les techniques, P pour la furie, J + K au contact pour projeter. O ou reculer pour se mettre en garde, avec bas pour la garde basse, O + direction pour esquiver. Les coups qui portent s’enchaînent : rapide, fort, puis technique. Échap pour la pause."}
+          : "Joueur 1 : ZQSD pour bouger, S pour s’accroupir, J, K et L pour attaquer, U et I pour les techniques, P pour la furie, J + K au contact pour projeter. O ou reculer pour se mettre en garde, avec bas pour la garde basse, O + direction pour esquiver. Les coups qui portent s’enchaînent : rapide, fort, puis technique. En entraînement, R enregistre une séquence du partenaire et T la fait rejouer. Échap pour la pause."}
       </p>
 
       {a && b && phase !== "loading" && (
@@ -452,9 +516,10 @@ export function DuelPlayer({ online }: { online?: OnlineFight } = {}) {
                     <span className="truncate">{f.name}</span>
                     {!training && (
                       <>
-                        <RoundPips won={f.rounds} flip={!!i} />
+                        <RoundPips won={wonBy(i)} flip={!!i} />
                         <span className="sr-only">
                           , manches gagnées : {f.rounds} sur {ROUNDS_TO_WIN}
+                          {wonBy(i).length ? ` (${wonBy(i).map((h) => HOW[h].label).join(", ")})` : ""}
                         </span>
                       </>
                     )}
@@ -546,6 +611,23 @@ export function DuelPlayer({ online }: { online?: OnlineFight } = {}) {
       <p className="sr-only" role="status" aria-live="polite">
         {state?.announce ?? ""}
       </p>
+      {training && state && phase === "fight" && <TrainingPanel state={state} />}
+      {training && state && state.recorder.mode !== "idle" && (
+        <p role="status" className="pointer-events-none absolute inset-x-0 top-28 mx-auto w-fit rounded-full bg-void/80 px-3 py-1 text-sm font-semibold backdrop-blur roomy:top-36">
+          {state.recorder.mode === "recording" ? (
+            <>
+              <span aria-hidden="true" className="text-[#ff6b6b] motion-safe:animate-pulse">
+                ●{" "}
+              </span>
+              Enregistrement : vous pilotez le partenaire · {seconds(state.recorder.seconds)} s (R pour arrêter)
+            </>
+          ) : (
+            <>
+              <span aria-hidden="true">▶ </span>Le partenaire rejoue {seconds(state.recorder.seconds)} s en boucle (T pour arrêter)
+            </>
+          )}
+        </p>
+      )}
 
       {touchDevice && phase === "fight" && (
         <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between px-[max(0.75rem,env(safe-area-inset-left))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
@@ -607,6 +689,21 @@ export function DuelPlayer({ online }: { online?: OnlineFight } = {}) {
           <h2 id="duel-result" className="font-display text-3xl">
             {arcadeDone ? "Arcade terminée !" : state?.winner === null ? "Match nul" : `${state?.winner === 0 ? a.name : b.name} gagne le duel`}
           </h2>
+          {state?.winner != null && !arcadeDone && (
+            <figure className="mt-2">
+              <blockquote className="font-display text-lg text-[#ffe0b0]">« {FIGHTERS[(state.winner === 0 ? a : b).id].quote} »</blockquote>
+              <figcaption className="text-xs text-silver">{state.winner === 0 ? a.name : b.name}</figcaption>
+            </figure>
+          )}
+          {!!state?.results.length && (
+            <ol className="mt-2 text-xs text-silver">
+              {state.results.map((r, k) => (
+                <li key={k}>
+                  Manche {k + 1} : {r.winner === null ? "égalité" : `${r.winner === 0 ? a.name : b.name}, ${HOW[r.how].label}`}
+                </li>
+              ))}
+            </ol>
+          )}
           <p className="mt-1 text-sm text-silver">
             {arcadeDone
               ? `${a.name} a vaincu les ${arcade.order.length} combattants.`
@@ -670,6 +767,33 @@ export function DuelPlayer({ online }: { online?: OnlineFight } = {}) {
           <button type="button" className="btn-ghost" onClick={rematch}>
             {training ? "Replacer les combattants" : "Recommencer le duel"}
           </button>
+          {training && (
+            <>
+              <button
+                type="button"
+                className="btn-ghost"
+                aria-keyshortcuts="R"
+                onClick={() => {
+                  handleRef.current?.toggleRecording();
+                  pauseRef.current?.close();
+                }}
+              >
+                {state?.recorder.mode === "recording" ? "Arrêter l’enregistrement" : "Enregistrer le partenaire (R)"}
+              </button>
+              <button
+                type="button"
+                className="btn-ghost"
+                aria-keyshortcuts="T"
+                disabled={!state?.recorder.seconds}
+                onClick={() => {
+                  handleRef.current?.togglePlayback();
+                  pauseRef.current?.close();
+                }}
+              >
+                {state?.recorder.mode === "playing" ? "Arrêter la lecture" : `Rejouer la séquence (T)${state?.recorder.seconds ? ` · ${seconds(state.recorder.seconds)} s` : ""}`}
+              </button>
+            </>
+          )}
           <button type="button" className="btn-ghost" onClick={backToSelect}>
             Changer de combattants
           </button>
