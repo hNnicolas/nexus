@@ -996,6 +996,12 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
           burst(e.x, e.y, "#ff5a4f", true);
           announce = `Contre ${ofName(match.f[e.who].def.name)}`;
         }
+        // Riposte dès la reprise de la main, premier coup de la manche : annoncés comme dans les salles d'arcade.
+        const mark = match.training ? null : e.reversal ? "Riposte" : e.first ? "Premier coup" : null;
+        if (mark) {
+          say(`${mark} !`, 0.8);
+          announce = `${e.counter ? "Contre et " : ""}${e.counter ? mark.toLowerCase() : mark} ${ofName(match.f[e.who].def.name)}`;
+        }
         if (!e.blocked) comboDamage = e.combo > 1 ? comboDamage + e.damage : e.damage;
         if (!e.blocked && (e.combo >= 2 || opts.mode === "training")) {
           combo = { who: e.who, hits: e.combo, damage: Math.round(comboDamage) };
