@@ -93,6 +93,7 @@ function MoveList({ id }: { id: FighterId }) {
     ["Garde", "O, ou reculer ; basse avec bas"],
     ["Esquive", "O + direction, ou double appui"],
     ["Provocation", "Y : sans défense, entame la jauge de furie adverse"],
+    ["Relevé rapide", "au sol, une touche ; avec arrière, en roulant (pas après une furie ou une projection)"],
     ["Étourdi ✶", "jauge pleine : marteler les touches"],
     ["Garde brisée ◈", "jauge vide : ouvert un instant"],
   ];

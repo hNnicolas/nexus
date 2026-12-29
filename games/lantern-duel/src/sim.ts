@@ -17,7 +17,10 @@ const TAUNT_AT = 50;
 const TAUNT_DRAIN = 250;
 const KO_FRAMES = 180;
 const BUFFER = 6;
-const KNOCKDOWN = 50;
+export const KNOCKDOWN = 50;
+/** Relevé rapide : images au sol qui restent après l'appui ; recul de la roulade arrière. */
+const QUICK_RISE = 18;
+const BACK_RISE = 6;
 const WAKEUP_INVULN = 20;
 const FRICTION = 0.86;
 /** Images pendant lesquelles un coup qui a porté peut s'annuler dans le suivant. */
@@ -107,6 +110,8 @@ export interface Fighter {
   /** Images depuis la reprise de la main après un coup encaissé, une garde ou une chute ; riposte : coup lancé aussitôt. */
   freed: number;
   reversal: boolean;
+  /** Chute lourde (furie, projection, saisie) : pas de relevé rapide. */
+  hardDown: boolean;
   /** Projection en arrière : la victime retombe de l'autre côté. */
   throwBack: boolean;
   /** Jauge d'étourdissement (0 à STUN_MAX) et images depuis le dernier coup encaissé. */
@@ -181,6 +186,8 @@ export type MatchEvent =
   | { type: "dizzy"; who: 0 | 1 }
   | { type: "guardBreak"; who: 0 | 1; x: number; y: number }
   | { type: "jump"; who: 0 | 1 }
+  /** Relevé rapide, sur place ou en roulant en arrière. */
+  | { type: "rise"; who: 0 | 1; back: boolean; x: number }
   /** Provocation menée à son terme : la jauge de l'adversaire baisse. */
   | { type: "taunt"; who: 0 | 1 }
   | { type: "ko"; loser: 0 | 1 | null; timeout: boolean; how: RoundHow }
@@ -223,6 +230,7 @@ function makeFighter(id: FighterId, side: 0 | 1): Fighter {
     throwProtect: 0,
     freed: 999,
     reversal: false,
+    hardDown: false,
     throwBack: false,
     dizzy: 0,
     sinceHit: 0,
@@ -408,6 +416,17 @@ function control(m: Match, i: 0 | 1, input: number, events: MatchEvent[]) {
     return;
   }
   // Étourdi : chaque nouvel appui (touche ou direction) raccourcit l'étourdissement.
+  // Au sol après une chute légère : une touche relève plus tôt, avec arrière en roulant pour reprendre de la distance.
+  if (f.state === "knockdown") {
+    const tapped = input & ~f.prev & (ATTACK_BTNS | Btn.guard);
+    if (tapped && !f.hardDown && f.hp > 0 && f.y <= 0 && f.stun > QUICK_RISE) {
+      const back = (input & (f.facing === 1 ? Btn.left : Btn.right)) !== 0;
+      f.stun = QUICK_RISE;
+      if (back) f.vx = -f.facing * BACK_RISE;
+      events.push({ type: "rise", who: i, back, x: f.x });
+    }
+    return;
+  }
   if (f.state === "dizzy") {
     if (input & ~f.prev) f.stun = Math.max(f.stun - DIZZY_MASH, DIZZY_MIN - f.t, 1);
     f.buffer = { btn: 0, frames: 0 };
@@ -561,6 +580,7 @@ function resolveHit(m: Match, att: 0 | 1, mv: Move, id: MoveId, x: number, y: nu
   if (v.hp <= 0 || (mv.knockdown && last) || v.y > 0) {
     setState(v, "knockdown");
     v.stun = KNOCKDOWN;
+    v.hardDown = id === "super" || id === "throw" || !!mv.grab;
     v.vx = dir * Math.max(mv.push, 1) * SLIDE;
     v.vy = v.y > 0 || mv.knockdown ? 4 : 0;
   } else {

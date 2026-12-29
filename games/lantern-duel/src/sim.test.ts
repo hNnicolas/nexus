@@ -755,3 +755,39 @@ describe("premier coup et riposte", () => {
     expect(ev.find((e) => e.type === "hit" && e.who === 0 && !e.blocked)).toMatchObject({ reversal: true });
   });
 });
+
+describe("relevé rapide", () => {
+  const lyingFor = (m: Match) => {
+    let k = 0;
+    while (m.f[1].state === "knockdown" && k++ < 120) stepMatch(m, [0, 0]);
+    return k;
+  };
+
+  it("gets up sooner with a tap, and rolls back with back held", () => {
+    const slow = fight();
+    slow.f[1].x = slow.f[0].x + 1.2;
+    run(slow, (k) => [k === 0 ? Btn.down | Btn.heavy : 0, 0], 20);
+    expect(slow.f[1].state).toBe("knockdown");
+    const lying = lyingFor(slow);
+
+    const quick = fight();
+    quick.f[1].x = quick.f[0].x + 1.2;
+    run(quick, (k) => [k === 0 ? Btn.down | Btn.heavy : 0, 0], 20);
+    const x = quick.f[1].x;
+    const ev: MatchEvent[] = [];
+    let k = 0;
+    while (quick.f[1].state === "knockdown" && k < 120) ev.push(...stepMatch(quick, [0, k++ % 2 ? Btn.guard | Btn.right : Btn.right]));
+    expect(k).toBeLessThan(lying - 10);
+    expect(ev).toContainEqual(expect.objectContaining({ type: "rise", who: 1, back: true }));
+    expect(quick.f[1].x).toBeGreaterThan(x);
+  });
+
+  it("is not allowed after a super", () => {
+    const m = fight();
+    m.f[0].meter = METER_MAX;
+    m.f[1].x = m.f[0].x + 1.2;
+    const ev = run(m, (k) => [k === 0 ? Btn.super : 0, k > 30 && k % 2 ? Btn.guard : 0], 160);
+    expect(ev.some((e) => e.type === "hit" && e.who === 0 && !e.blocked)).toBe(true);
+    expect(ev.some((e) => e.type === "rise")).toBe(false);
+  });
+});

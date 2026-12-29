@@ -970,6 +970,10 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
         puff(T.circle, "#ffe08a", e.x, e.y, 0.5, 0.3, { grow: 4 });
         say("Parade !", 0.8);
         announce = `Parade ${ofName(match.f[e.who].def.name)}`;
+      } else if (e.type === "rise") {
+        audio.swing();
+        puff(T.smoke, "#d9cbb0", e.x, 0.2, 0.9, 0.45, { vx: e.back ? -match.f[e.who].facing * 1.5 : 0, vy: 0.3, grow: 1.4, alpha: 0.5 });
+        announce = `${match.f[e.who].def.name} se relève ${e.back ? "en roulant en arrière" : "aussitôt"}`;
       } else if (e.type === "taunt") {
         const who = match.f[e.who];
         audio.taunt(who.x);
