@@ -170,6 +170,44 @@ function adoptRigifyDef(doc) {
   }
 }
 
+/** Matériaux sans éclairage dont la couleur est dans la texture émissive : la texture devient la couleur, éclairée par la scène. */
+function emissiveToBase(doc) {
+  for (const m of doc.getRoot().listMaterials()) {
+    const tex = m.getEmissiveTexture();
+    if (tex) {
+      m.setBaseColorTexture(tex).setBaseColorFactor([1, 1, 1, 1]).setEmissiveTexture(null).setEmissiveFactor([0, 0, 0]);
+    }
+    m.setExtension("KHR_materials_unlit", null);
+  }
+}
+
+/** Rigify exporté à plat (os DEF- pendus à la racine) : chacun retrouve son parent selon les conventions Rigify. */
+const RIGIFY_FLAT = [
+  [/^DEF-(eye|mouth|nose|cheek|hair|face|jaw|lip|tongue|teeth|brow|lid|ear|chin|forehead|temple)/, () => "DEF-spine.006"],
+  [/^DEF-(pelvis|thigh\.[LR]$|skirt)/, () => "DEF-spine"],
+  [/^DEF-shoulder\.[LR]$/, () => "DEF-spine.003"],
+  [/^DEF-upper_arm\.([LR])$/, (m) => `DEF-shoulder.${m[1]}`],
+];
+
+function adoptRigifyFlat(doc) {
+  const base = (n) => n.getName().replace(/_\d+$/, "");
+  const nodes = doc.getRoot().listNodes();
+  const byName = new Map(nodes.map((n) => [base(n), n]));
+  for (const skin of doc.getRoot().listSkins()) {
+    const root = skin.listJoints().find((j) => !base(j).startsWith("DEF-"));
+    for (const node of root?.listChildren() ?? []) {
+      for (const [re, parent] of RIGIFY_FLAT) {
+        const m = re.exec(base(node));
+        const target = m && byName.get(parent(m));
+        if (target && target !== node) {
+          reparent(node, target);
+          break;
+        }
+      }
+    }
+  }
+}
+
 /**
  * Os exportés tournés par rapport au maillage (tête penchée au repos) : chacun reprend, à pivot inchangé, l'orientation
  * de liaison relative à son parent, comme dans le maillage d'origine.
@@ -204,6 +242,8 @@ async function optimizeModel(asset, src, out) {
     if (asset.dropMeshes?.some((name) => node.getMesh()?.getName().includes(name) || node.getName().includes(name))) node.setMesh(null);
   if (asset.attach) attachMeshes(doc, asset.attach);
   if (asset.rigifyDef) adoptRigifyDef(doc);
+  if (asset.rigifyFlat) adoptRigifyFlat(doc);
+  if (asset.emissiveBase) emissiveToBase(doc);
   if (asset.straighten) straightenJoints(doc, asset.straighten);
   if (asset.adoptJoints) adoptJoints(doc, asset.adoptJoints);
   if (asset.dropColors) dropColoredTriangles(doc, asset.dropColors);
