@@ -829,7 +829,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
     const gaze = createGaze(holder);
     const mixer = new THREE.AnimationMixer(root);
     const actions: Record<string, THREE.AnimationAction> = {};
-    clips = withCrouch(clips, [def.moves.light.clip, def.moves.heavy.clip, "Sword_Block"]);
+    clips = withCrouch(clips, [def.moves.low.clip.replace(/^Crouch:/, ""), def.moves.heavy.clip, "Sword_Block"]);
     for (const c of clips) actions[c.name] = mixer.clipAction(c);
     actions[def.idle]?.play();
     const f = match.f[side];
