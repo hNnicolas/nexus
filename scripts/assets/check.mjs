@@ -6,6 +6,7 @@ import { exists, loadSources, outputDir } from "./lib.mjs";
 const BUDGET_KB = { model: 500, texture: 1200, hdri: 1500, bundle: 900, animations: 900, sprites: 300, sounds: 250 };
 let failed = false;
 for (const a of await loadSources()) {
+  if (a.kind === "mocap") continue;
   const dir = outputDir(a);
   // Fichier exact pour un modèle ; préfixe « id_ » pour les cartes d'une texture (diff, nor, rough).
   const own = (f) => f === `${a.id}.glb` || f === `${a.id}.hdr` || f === `${a.id}.webp` || ((a.kind === "texture" || a.kind === "sounds") && f.startsWith(`${a.id}_`));

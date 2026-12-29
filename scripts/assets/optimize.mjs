@@ -6,6 +6,7 @@ import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { dedup, mergeDocuments, meshopt, metalRough, prune, resample, simplify, textureCompress, unpartition, weld } from "@gltf-transform/functions";
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from "meshoptimizer";
 import sharp from "sharp";
+import { DRIVEN, parseBvh, retarget } from "./bvh.mjs";
 import { ASSETS, CACHE, exists, loadSources, outputDir } from "./lib.mjs";
 
 /** Budget triangles par modèle de décor : au-delà, simplification meshopt. */
@@ -353,6 +354,52 @@ function composeAnimation(doc, spec) {
   }
 }
 
+const FINGER = /^(index|middle|pinky|ring|thumb)_0[1-3]_/;
+
+/**
+ * Clips de mocap BVH (cache d'un autre asset) transposés sur le squelette de la bibliothèque ; les doigts prennent, figée,
+ * la pose `hands` ([clip, fraction]) : un poing fermé.
+ */
+async function addMocap(doc, spec, sources) {
+  const from = sources.find((a) => a.id === spec.from);
+  if (!from) throw new Error(`mocap : asset ${spec.from} introuvable`);
+  const nodes = [];
+  const walk = (n, parent) => {
+    nodes.push({ name: n.getName(), parent, translation: n.getTranslation(), rotation: n.getRotation(), node: n });
+    for (const c of n.listChildren()) walk(c, n.getName());
+  };
+  for (const scene of doc.getRoot().listScenes()) for (const n of scene.listChildren()) walk(n, null);
+  const anims = new Map(doc.getRoot().listAnimations().map((a) => [a.getName(), a]));
+  const hands = new Map();
+  if (spec.hands) {
+    const anim = anims.get(spec.hands[0]);
+    const end = Math.max(...anim.listSamplers().map((sp) => sp.getInput().getMax([])[0]));
+    for (const ch of anim.listChannels())
+      if (ch.getTargetPath() === "rotation" && FINGER.test(ch.getTargetNode().getName())) hands.set(ch.getTargetNode().getName(), sampleChannel(ch.getSampler(), spec.hands[1] * end));
+  }
+  const buffer = doc.getRoot().listBuffers()[0];
+  const cache = new Map();
+  for (const clip of spec.clips) {
+    const path = join(CACHE, from.source, from.id, "files", clip.file);
+    if (!cache.has(path)) cache.set(path, parseBvh(await readFile(path, "utf8")));
+    const res = retarget(cache.get(path), nodes, { step: spec.step, ...clip });
+    const input = doc.createAccessor().setType("SCALAR").setArray(new Float32Array(res.times)).setBuffer(buffer);
+    const still = doc.createAccessor().setType("SCALAR").setArray(new Float32Array([0])).setBuffer(buffer);
+    const anim = doc.createAnimation(clip.name);
+    const add = (node, path, values, type, times = input) => {
+      const output = doc.createAccessor().setType(type).setArray(new Float32Array(values)).setBuffer(buffer);
+      const sampler = doc.createAnimationSampler().setInput(times).setOutput(output).setInterpolation("LINEAR");
+      anim.addSampler(sampler).addChannel(doc.createAnimationChannel().setTargetNode(node).setTargetPath(path).setSampler(sampler));
+    };
+    for (const n of nodes) {
+      if (DRIVEN.has(n.name)) add(n.node, "rotation", res.local[n.name].flat(), "VEC4");
+      else if (hands.has(n.name)) add(n.node, "rotation", hands.get(n.name), "VEC4", still);
+    }
+    add(nodes.find((n) => n.name === "pelvis").node, "translation", res.pelvis.flat(), "VEC3");
+    console.log(`  ${clip.name} ← ${clip.file} (${res.times.length} images${res.effector ? `, impact ${res.effector}` : ""})`);
+  }
+}
+
 function keepAnimations(doc, keep) {
   if (!keep) return;
   for (const anim of doc.getRoot().listAnimations()) {
@@ -425,6 +472,7 @@ async function optimizeAnimations(asset, src, out) {
   }
   for (const spec of asset.compose ?? []) composeAnimation(doc, spec);
   keepAnimations(doc, asset.keepAnimations);
+  if (asset.mocap) await addMocap(doc, asset.mocap, await loadSources());
   // Seules les rotations voyagent d'un corps à l'autre : les translations des os imposeraient les proportions du mannequin.
   const moving = new Set(asset.translationBones ?? []);
   for (const anim of doc.getRoot().listAnimations())
@@ -496,7 +544,8 @@ const report = {};
 // ONLY=id1,id2 : n'optimise que ces assets.
 const only = process.env.ONLY?.split(",");
 for (const asset of await loadSources()) {
-  if (only && !only.includes(asset.id)) continue;
+  // Une mocap n'a pas de fichier propre : ses clips rejoignent la bibliothèque d'animations qui la cite.
+  if ((only && !only.includes(asset.id)) || asset.kind === "mocap") continue;
   const src = join(CACHE, asset.source, asset.id);
   const out = outputDir(asset);
   await mkdir(out, { recursive: true });

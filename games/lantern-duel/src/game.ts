@@ -92,6 +92,10 @@ const DECOR_HALF = 30;
 const FLOOR_DEPTH = 18;
 /** Part du clip d'attaque où le coup porte. */
 const IMPACT = 0.4;
+// Un coup de pied accroupi n'a pas de sens : le coup bas enchaîné garde alors son propre geste.
+const KICK = /^(Kick_|Capoeira)/;
+/** Gestes communs à tous : déplacements, coups reçus, garde, chutes, victoire par défaut. */
+const SHARED_CLIPS = ["Walk_Loop", "Jump_Loop", "Hit_Head", "Hit_Chest", "Hit_Knockback", "Crouch_Idle_Loop", "Sword_Block", "Idle_Shield_Break", "Zombie_Idle_Loop", "Roll", "LayToIdle", "Death01", "Yes"];
 
 export const hasWebGL2 = () => {
   try {
@@ -797,6 +801,9 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
     const look = def.look;
     let root: THREE.Object3D;
     let clips: THREE.AnimationClip[];
+    // Seuls les gestes du combattant sont transposés sur son squelette.
+    const wanted = new Set([...SHARED_CLIPS, def.idle, def.walkClip, def.winClip, ...Object.values(def.moves).map((m) => m.clip.replace(/^Crouch:/, ""))]);
+    const used = moves.animations.filter((c) => wanted.has(c.name));
     if ("model" in look) {
       root = cloneSkinned(body.scene);
       root.traverse((o) => {
@@ -804,11 +811,11 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
         o.castShadow = !lowPower;
         o.frustumCulled = false;
       });
-      clips = retargetToMixamo(moves.animations, cloneSkinned(moves.scene), root);
+      clips = retargetToMixamo(used, cloneSkinned(moves.scene), root);
     } else {
       root = buildAvatar(body.scene, hair.scene, look, !lowPower);
       const pelvis = (o: THREE.Object3D) => o.getObjectByName("pelvis")?.position ?? new THREE.Vector3();
-      clips = retarget(moves.animations, pelvis(moves.scene), pelvis(body.scene));
+      clips = retarget(used, pelvis(moves.scene), pelvis(body.scene));
     }
     const box = new THREE.Box3().setFromObject(root);
     const k = look.height / (box.max.y - box.min.y || 1);
@@ -1011,14 +1018,14 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
       const mv = def.moves[f.move];
       // Chaîne de coups rapides : un geste sur deux emprunte celui du coup fort (direct, puis cross…).
       const name =
-        f.move === "light" && f.chain % 2 === 1 && v.actions[def.moves.heavy.clip] ? def.moves.heavy.clip : f.move === "low" && f.chain % 2 === 1 && v.actions[`Crouch:${def.moves.heavy.clip}`] ? `Crouch:${def.moves.heavy.clip}` : mv.clip;
+        f.move === "light" && f.chain % 2 === 1 && v.actions[def.moves.heavy.clip] ? def.moves.heavy.clip : f.move === "low" && f.chain % 2 === 1 && !KICK.test(def.moves.heavy.clip) && v.actions[`Crouch:${def.moves.heavy.clip}`] ? `Crouch:${def.moves.heavy.clip}` : mv.clip;
       return { name, once: true, restart: `${f.move}${f.chain}` };
     }
     switch (f.state) {
       case "walk":
-        return { name: "Walk_Loop", speed: 1.2 };
+        return { name: def.walkClip ?? "Walk_Loop", speed: 1.2 };
       case "back":
-        return { name: "Walk_Loop", speed: -1 };
+        return { name: def.walkClip ?? "Walk_Loop", speed: -1 };
       case "jump":
         return { name: "Jump_Loop" };
       case "hit":
@@ -1040,7 +1047,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
       case "ko":
         return { name: "Death01", once: true };
       case "win":
-        return { name: "Yes" };
+        return def.winClip ? { name: def.winClip, once: true } : { name: "Yes" };
       default:
         return { name: def.idle };
     }

@@ -1069,6 +1069,17 @@
     "use": "Animations de combat de Lantern Duel"
   },
   {
+    "name": "Open Motion Project — Male 2 (arts martiaux)",
+    "authors": [
+      "ACCAD / The Ohio State University"
+    ],
+    "license": "CC BY 3.0",
+    "url": "https://accad.osu.edu/research/motion-lab/mocap-system-and-data",
+    "source": "ACCAD Motion Lab (Ohio State University)",
+    "game": "lantern-duel",
+    "use": "Coups de pied, coups de poing, postures et victoires des combattants (mocap transposée dans duel_moves)"
+  },
+  {
     "name": "Kunoichi",
     "authors": [
       "Otherspectre"

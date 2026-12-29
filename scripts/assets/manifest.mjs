@@ -36,7 +36,7 @@ for (const a of await loadSources()) {
   const integrated = code.includes(a.id);
   const tested = files.some((f) => e2e.includes(`${a.category}/${f}`));
   const status = tested ? "TESTED" : integrated ? "INTEGRATED" : files.length ? "OPTIMIZED" : meta.id ? "DOWNLOADED" : "LICENSE_VERIFIED";
-  const optim = { model: `GLB meshopt, textures WebP ${a.textureSize ?? 512} px`, texture: "WebP 1024 px", hdri: "aucune (HDR 1k d'origine)", bundle: `GLB unique meshopt (${a.files?.length} modèles), texture WebP 512 px`, animations: `GLB meshopt, ${a.keepAnimations?.length} animations rééchantillonnées, sans maillage`, sounds: `OGG Vorbis d'origine (${a.files?.length} sons)`, sprites: `atlas WebP ${a.columns ?? 4} colonnes, ${a.files?.length} sprites de ${a.tile ?? 128} px` }[a.kind];
+  const optim = { model: `GLB meshopt, textures WebP ${a.textureSize ?? 512} px`, texture: "WebP 1024 px", hdri: "aucune (HDR 1k d'origine)", bundle: `GLB unique meshopt (${a.files?.length} modèles), texture WebP 512 px`, animations: `GLB meshopt, ${a.keepAnimations?.length} animations rééchantillonnées, sans maillage`, sounds: `OGG Vorbis d'origine (${a.files?.length} sons)`, mocap: `${a.files?.length} prises BVH, transposées dans la bibliothèque d'animations`, sprites: `atlas WebP ${a.columns ?? 4} colonnes, ${a.files?.length} sprites de ${a.tile ?? 128} px` }[a.kind];
   credits.push({
     name: meta.name ?? a.id,
     authors: meta.authors ?? [],
@@ -57,7 +57,7 @@ Fichier généré par \`pnpm assets:manifest\`, ne pas éditer à la main.
 
 Statuts : DISCOVERED → LICENSE_VERIFIED → DOWNLOADED → OPTIMIZED → INTEGRATED (référencé par le code d'un jeu) → TESTED (chargement vérifié par un test E2E).
 
-Licences acceptées : CC0 1.0 (domaine public) et CC BY 4.0 (attribution obligatoire, faite sur la page /credits). Les licences NC et ND sont refusées dès le téléchargement : le site est commercial.
+Licences acceptées : CC0 1.0 (domaine public) et CC BY 3.0 ou 4.0 (attribution obligatoire, faite sur la page /credits). Les licences NC et ND sont refusées dès le téléchargement : le site est commercial.
 
 | Nom | Jeu | Catégorie | Source | URL | Licence | Auteurs | Format | Taille | Statut | Optimisation | Usage |
 |---|---|---|---|---|---|---|---|---|---|---|---|

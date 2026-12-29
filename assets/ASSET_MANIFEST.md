@@ -4,7 +4,7 @@ Fichier généré par `pnpm assets:manifest`, ne pas éditer à la main.
 
 Statuts : DISCOVERED → LICENSE_VERIFIED → DOWNLOADED → OPTIMIZED → INTEGRATED (référencé par le code d'un jeu) → TESTED (chargement vérifié par un test E2E).
 
-Licences acceptées : CC0 1.0 (domaine public) et CC BY 4.0 (attribution obligatoire, faite sur la page /credits). Les licences NC et ND sont refusées dès le téléchargement : le site est commercial.
+Licences acceptées : CC0 1.0 (domaine public) et CC BY 3.0 ou 4.0 (attribution obligatoire, faite sur la page /credits). Les licences NC et ND sont refusées dès le téléchargement : le site est commercial.
 
 | Nom | Jeu | Catégorie | Source | URL | Licence | Auteurs | Format | Taille | Statut | Optimisation | Usage |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -104,7 +104,8 @@ Licences acceptées : CC0 1.0 (domaine public) et CC BY 4.0 (attribution obligat
 | Universal Base Characters — Superhero Male | lantern-duel | characters | Quaternius (miroir GitHub clintcan/3d-fighter) | https://quaternius.itch.io/universal-base-characters | CC0 1.0 | Quaternius | glb | 404 Ko | OPTIMIZED | GLB meshopt, textures WebP 1024 px | Corps des combattants de Lantern Duel |
 | Universal Base Characters — Superhero Female | lantern-duel | characters | Quaternius (miroir GitHub clintcan/3d-fighter) | https://quaternius.itch.io/universal-base-characters | CC0 1.0 | Quaternius | glb | 434 Ko | OPTIMIZED | GLB meshopt, textures WebP 1024 px | Corps des combattantes de Lantern Duel |
 | Universal Base Characters — coiffures | lantern-duel | characters | Quaternius (miroir GitHub clintcan/3d-fighter) | https://quaternius.itch.io/universal-base-characters | CC0 1.0 | Quaternius | glb | 313 Ko | INTEGRATED | GLB unique meshopt (5 modèles), texture WebP 512 px | Coiffures des combattants de Lantern Duel |
-| Universal Animation Library 1 & 2 | lantern-duel | characters | Quaternius (miroir GitHub clintcan/3d-fighter) | https://quaternius.itch.io/universal-animation-library | CC0 1.0 | Quaternius | glb | 699 Ko | INTEGRATED | GLB meshopt, 33 animations rééchantillonnées, sans maillage | Animations de combat de Lantern Duel |
+| Universal Animation Library 1 & 2 | lantern-duel | characters | Quaternius (miroir GitHub clintcan/3d-fighter) | https://quaternius.itch.io/universal-animation-library | CC0 1.0 | Quaternius | glb | 955 Ko | INTEGRATED | GLB meshopt, 36 animations rééchantillonnées, sans maillage | Animations de combat de Lantern Duel |
+| Open Motion Project — Male 2 (arts martiaux) | lantern-duel | characters | ACCAD Motion Lab (Ohio State University) | https://accad.osu.edu/research/motion-lab/mocap-system-and-data | CC BY 3.0 | ACCAD / The Ohio State University |  | 0 Ko | DOWNLOADED | 18 prises BVH, transposées dans la bibliothèque d'animations | Coups de pied, coups de poing, postures et victoires des combattants (mocap transposée dans duel_moves) |
 | Kunoichi | lantern-duel | characters | Sketchfab | https://sketchfab.com/3d-models/kunoichi-1668768ad0aa4f88ac3bc234d0bfc582 | CC BY 4.0 | Otherspectre | glb | 795 Ko | INTEGRATED | GLB meshopt, textures WebP 768 px | Kaede, la ninja |
 | Boxing Character – Handpainted | lantern-duel | characters | Sketchfab | https://sketchfab.com/3d-models/boxing-character-handpainted-4fddd9021cd246f6a459efb112f5bb8b | CC BY 4.0 | Tishkok | glb | 222 Ko | INTEGRATED | GLB meshopt, textures WebP 1024 px | Brann, le boxeur |
 | Saboteur Ninja Animated | lantern-duel | characters | Sketchfab | https://sketchfab.com/3d-models/saboteur-ninja-animated-3cbc15c178f943a1b4511b973f27a033 | CC BY 4.0 | klava88 | glb | 234 Ko | INTEGRATED | GLB meshopt, textures WebP 1024 px | Sora, le lanceur de shuriken |

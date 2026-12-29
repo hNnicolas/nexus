@@ -11,6 +11,7 @@ export const metadata: Metadata = {
 
 const LICENSE_URL: Record<string, string> = {
   "CC0 1.0": "https://creativecommons.org/publicdomain/zero/1.0/deed.fr",
+  "CC BY 3.0": "https://creativecommons.org/licenses/by/3.0/deed.fr",
   "CC BY 4.0": "https://creativecommons.org/licenses/by/4.0/deed.fr",
 };
 
