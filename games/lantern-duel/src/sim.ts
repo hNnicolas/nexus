@@ -117,6 +117,8 @@ export interface Projectile {
   y: number;
   vx: number;
   life: number;
+  /** Tirs restants de la salve, celui-ci compris : seul le dernier met au sol. */
+  left: number;
 }
 
 export type MatchPhase = "intro" | "fight" | "ko" | "over";
@@ -160,6 +162,8 @@ export type MatchEvent =
   | { type: "clash"; x: number; y: number }
   | { type: "grab"; who: 0 | 1 }
   | { type: "tech"; who: 0 | 1; x: number; y: number }
+  /** Parade réussie : `who` a paré et riposte. */
+  | { type: "parry"; who: 0 | 1; x: number; y: number }
   | { type: "dizzy"; who: 0 | 1 }
   | { type: "guardBreak"; who: 0 | 1; x: number; y: number }
   | { type: "jump"; who: 0 | 1 }
@@ -453,7 +457,7 @@ const guarding = (f: Fighter, input: number) => {
 function parries(v: Fighter, input: number, mv: Move, overhead: boolean) {
   if (mv.grab || !guarding(v, input)) return false;
   const low = (input & Btn.down) !== 0;
-  return mv.level === "low" ? low : overhead ? !low : true;
+  return mv.level === "low" ? low : overhead || mv.level === "high" ? !low : true;
 }
 
 /** Coup qui porte, puis ses données d'image une fois l'état des deux combattants fixé. */
@@ -560,6 +564,7 @@ function breakGuard(m: Match, att: 0 | 1, x: number, y: number, dir: number, eve
 }
 
 /** À terre, on ne se fait plus toucher ; en l'air après un coup, quelques fois encore. */
+const passing = (f: Fighter) => f.state === "attack" && !!f.move && !!f.def.moves[f.move].through && f.t < f.def.moves[f.move].startup + f.def.moves[f.move].active;
 const hittable = (o: Fighter) => o.invuln <= 0 && o.state !== "ko" && o.state !== "thrown" && (o.state !== "knockdown" || (o.y > 0.2 && o.juggle < JUGGLES));
 const height = (o: Fighter) => (o.crouching ? CROUCH_HEIGHT : STAND_HEIGHT);
 
@@ -587,11 +592,13 @@ function attackFrame(m: Match, i: 0 | 1, inputs: [number, number], events: Match
   const k = f.t - mv.startup;
   if (mv.projectile && k >= 0 && k < mv.active && Math.floor(k / step) === f.hitsDone && f.hitsDone < hits) {
     f.hitsDone++;
-    m.projectiles.push({ owner: i, move: f.move, x: f.x + f.facing * 0.7, y: f.y + (mv.projectile.y ?? 1), vx: f.facing * mv.projectile.speed, life: mv.projectile.life });
+    m.projectiles.push({ owner: i, move: f.move, x: f.x + f.facing * 0.7, y: f.y + (mv.projectile.y ?? 1), vx: f.facing * mv.projectile.speed, life: mv.projectile.life, left: hits - f.hitsDone + 1 });
     events.push({ type: "projectile", who: i, move: f.move });
     return;
   }
   if (mv.grab) return grabFrame(m, i, mv, inputs, events);
+  // Une parade ne frappe qu'en riposte.
+  if (mv.counter) return;
   const box = activeBox(f);
   if (!box || !hittable(o)) return;
   // Plusieurs coups : un par tranche des images actives.
@@ -600,7 +607,23 @@ function attackFrame(m: Match, i: 0 | 1, inputs: [number, number], events: Match
   if (o.x + BODY < box.from || o.x - BODY > box.to || o.y > top || o.y + height(o) < f.y) return;
   f.hitsDone++;
   const y = mv.level === "low" ? f.y + 0.4 : f.y + 1.2;
+  const om = o.state === "attack" && o.move ? o.def.moves[o.move] : null;
+  if (om?.counter && o.t >= om.startup && o.t < om.startup + om.active) return parry(m, (1 - i) as 0 | 1, inputs, events, y);
   applyHit(m, i, mv, f.move, (Math.max(box.from, o.x - BODY) + Math.min(box.to, o.x + BODY)) / 2, y, inputs, events, hits - f.hitsDone + 1, f.y > 0.3);
+}
+
+/** Parade : le coup reçu est annulé, l'attaquant reste figé dans son coup et le combattant riposte aussitôt. */
+function parry(m: Match, i: 0 | 1, inputs: [number, number], events: MatchEvent[], y: number) {
+  const f = m.f[i];
+  const a = m.f[1 - i]!;
+  const mv = f.def.moves[f.move!];
+  a.hitsDone = a.def.moves[a.move!].hits ?? 1;
+  f.t = mv.startup + mv.active;
+  f.hitsDone = 1;
+  f.facing = a.x >= f.x ? 1 : -1;
+  m.hitstop = 10;
+  events.push({ type: "parry", who: i, x: (f.x + a.x) / 2, y });
+  applyHit(m, i, mv, f.move!, (f.x + a.x) / 2, y, inputs, events);
 }
 
 /** Projection : saisit à la première image active, tient la victime, puis la jette (de l'autre côté si en arrière). */
@@ -664,7 +687,8 @@ function separate(m: Match) {
   const [a, b] = m.f;
   const dx = b.x - a.x;
   const overlap = BODY * 2 - Math.abs(dx);
-  if (overlap > 0 && Math.abs(a.y - b.y) < 1.6) {
+  const through = passing(a) || passing(b);
+  if (overlap > 0 && Math.abs(a.y - b.y) < 1.6 && !through) {
     const s = Math.sign(dx) || 1;
     a.x -= (s * overlap) / 2;
     b.x += (s * overlap) / 2;
@@ -681,7 +705,7 @@ function separate(m: Match) {
   // Le mur a pu ramener l'un sur l'autre : celui qui n'est pas acculé recule de tout le chevauchement.
   const d = b.x - a.x;
   const left = BODY * 2 - Math.abs(d);
-  if (left > 0 && Math.abs(a.y - b.y) < 1.6) {
+  if (left > 0 && Math.abs(a.y - b.y) < 1.6 && !through) {
     const s = Math.sign(d) || 1;
     if (Math.abs(a.x) >= STAGE_HALF) b.x += s * left;
     else a.x -= s * left;
@@ -744,11 +768,12 @@ function moveProjectiles(m: Match, inputs: [number, number], events: MatchEvent[
     p.x += p.vx * DT;
     p.life--;
   }
-  // Deux projectiles qui se croisent s'annulent.
+  // Deux projectiles qui se croisent s'annulent ; celui d'une furie passe à travers les autres.
   for (const p of list)
     for (const q of list)
       if (p !== q && p.owner !== q.owner && p.life > 0 && q.life > 0 && Math.abs(p.x - q.x) < 0.5) {
-        p.life = q.life = 0;
+        if (p.move !== "super" || q.move === "super") p.life = 0;
+        if (q.move !== "super" || p.move === "super") q.life = 0;
         events.push({ type: "clash", x: (p.x + q.x) / 2, y: p.y });
       }
   for (const p of list) {
@@ -758,7 +783,7 @@ function moveProjectiles(m: Match, inputs: [number, number], events: MatchEvent[
     if (Math.abs(p.x) > STAGE_HALF + 2) p.life = 0;
     else if (hittable(o) && Math.abs(o.x - p.x) < BODY + mv.projectile!.size / 2 && p.y > o.y + 0.2 && p.y < o.y + height(o) + 0.05) {
       p.life = 0;
-      applyHit(m, p.owner, mv, p.move, p.x, p.y, inputs, events, mv.hits ?? 1);
+      applyHit(m, p.owner, mv, p.move, p.x, p.y, inputs, events, p.left);
     }
   }
   m.projectiles = list.filter((p) => p.life > 0);

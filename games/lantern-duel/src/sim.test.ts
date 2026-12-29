@@ -597,4 +597,56 @@ describe("coups propres", () => {
     run(m, (k) => [k === 0 ? Btn.special : 0, Btn.guard], 40);
     expect(m.f[1].state).toBe("knockdown");
   });
+
+  it("le contre-ut de Kayn pare un coup au corps à corps et riposte", () => {
+    const m = facing("kayn", "brann", 1.2);
+    const kayn = m.f[0].hp;
+    const brann = m.f[1].hp;
+    const ev = run(m, (k) => [k === 0 ? Btn.tech : 0, k === 0 ? Btn.heavy : 0], 60);
+    expect(ev).toContainEqual(expect.objectContaining({ type: "parry", who: 0 }));
+    expect(m.f[0].hp).toBe(kayn);
+    expect(m.f[1].hp).toBeLessThan(brann);
+  });
+
+  it("le contre-ut de Kayn ne pare pas une projection", () => {
+    const m = facing("kayn", "brann", 1.1);
+    const ev = run(m, (k) => [k === 0 ? Btn.tech : 0, k === 4 ? Btn.light | Btn.heavy : 0], 60);
+    expect(ev).toContainEqual({ type: "grab", who: 1 });
+    expect(ev.some((e) => e.type === "parry")).toBe(false);
+  });
+
+  it("la révérence de Kayn plonge sur une garde accroupie", () => {
+    const crouch = facing("kayn", "brann", 1.2);
+    const hit = run(crouch, (k) => [k === 0 ? Btn.heavy : 0, Btn.guard | Btn.down], 50);
+    expect(hit.some((e) => e.type === "hit" && !e.blocked)).toBe(true);
+
+    const stand = facing("kayn", "brann", 1.2);
+    const ev = run(stand, (k) => [k === 0 ? Btn.heavy : 0, Btn.guard], 50);
+    expect(ev.some((e) => e.type === "hit" && e.blocked)).toBe(true);
+  });
+
+  it("l'aria finale de Kayn traverse un projectile et met au sol à la dernière note", () => {
+    const m = facing("kayn", "shin", 6);
+    m.f[0].meter = METER_MAX;
+    const kayn = m.f[0].hp;
+    const ev = run(m, (k) => [k === 0 ? Btn.super : 0, k === 0 ? Btn.special : 0], 150);
+    expect(ev.some((e) => e.type === "clash")).toBe(true);
+    expect(m.f[0].hp).toBe(kayn);
+    expect(ev.filter((e) => e.type === "hit" && e.who === 0 && !e.blocked).length).toBe(3);
+    expect(ev.filter((e) => e.type === "frames" && e.who === 0).at(-1)).toMatchObject({ note: "knockdown" });
+  });
+
+  it("le court-circuit de Taila traverse l'adversaire et frappe au passage", () => {
+    const m = facing("taila", "brann", 1.6);
+    const hp = m.f[1].hp;
+    run(m, (k) => [k === 0 ? Btn.special : 0, 0], 60);
+    expect(m.f[0].x).toBeGreaterThan(m.f[1].x);
+    expect(m.f[1].hp).toBeLessThan(hp);
+  });
+
+  it("les éclairs jumeaux de Taila partent par paire", () => {
+    const m = facing("taila", "brann", 5);
+    const ev = run(m, (k) => [k === 0 ? Btn.tech : 0, 0], 60);
+    expect(ev.filter((e) => e.type === "projectile" && e.who === 0).length).toBe(2);
+  });
 });

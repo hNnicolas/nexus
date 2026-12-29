@@ -76,6 +76,10 @@ export function cpuInput(m: Match, me: 0 | 1, c: Cpu): number {
     if (f.move === "light" || f.move === "low") return press(f.chain < 1 && rand(c) < 0.6 ? Btn.light : Btn.heavy);
     if (f.move === "heavy") return press(rand(c) < 0.5 ? fwd | Btn.special : Btn.special);
   }
+  // Parade : un coup au corps à corps qui part de près se renvoie.
+  if (moves.tech.counter && o.state === "attack" && omv && !omv.projectile && !omv.grab && o.t < omv.startup - 2 && dist < omv.reach[1] + 0.5 && rand(c) < lv.read * 0.5) return press(fwd | Btn.special);
+  // Ruée qui traverse : passe dans le dos d'un adversaire à mi-distance.
+  if (moves.special.through && dist > 1.4 && dist < 3 && rand(c) < lv.attack * 0.3) return press(Btn.special);
   // Garde tenue : une saisie de commande la traverse.
   if (o.state === "block" && dist < 2.4 && rand(c) < lv.read * 0.4) {
     if (moves.super.grab && f.meter >= METER_MAX) return press(Btn.super);
