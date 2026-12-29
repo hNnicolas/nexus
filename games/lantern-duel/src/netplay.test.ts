@@ -20,7 +20,7 @@ function pair(seed: number, maxLag: number) {
   const wires: [Packet[], Packet[]] = [[], []];
   const lastAt = [0, 0];
   const clients = ([0, 1] as const).map((seat) => {
-    const match = createMatch("tetsu", "hana");
+    const match = createMatch("tetsu", "elle");
     const hashes: number[] = [];
     const link: NetLink = new NetLink(seat, {
       inputs: (from, masks) => {
@@ -74,7 +74,7 @@ describe("netplay", () => {
     const [a, b] = clients;
     const fresh = new NetLink(0, { inputs: () => {}, hash: () => {}, desync: () => {} }, [a!.link.inputs[0].slice(), b!.link.inputs[1].slice()]);
     const lockstep = new Lockstep(fresh);
-    const match = createMatch("tetsu", "hana");
+    const match = createMatch("tetsu", "elle");
     let steps = 0;
     while (lockstep.behind()) {
       stepMatch(match, lockstep.next(() => 0)!);

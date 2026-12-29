@@ -1,5 +1,5 @@
 export { cpuInput, createCpu, dummyInput, type Cpu, type Difficulty, type Dummy } from "./ai";
-export { FIGHTERS, FIGHTER_IDS, MOVE_IDS, type FighterDef, type FighterId, type Move, type MoveId } from "./fighters";
+export { FIGHTERS, FIGHTER_IDS, MOVE_IDS, ofName, type FighterDef, type FighterId, type Move, type MoveId } from "./fighters";
 export { hasWebGL2, mountDuel, type DuelFighterView, type DuelHandle, type DuelMode, type DuelOptions, type DuelState } from "./game";
 export { INPUT_DELAY, NetLink, type DuelLink } from "./netplay";
 export { STAGES, STAGE_IDS, type StageDef, type StageId } from "./stages";

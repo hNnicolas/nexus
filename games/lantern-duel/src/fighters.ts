@@ -37,7 +37,7 @@ export interface Move {
 /** Coups propres à chaque combattant ; `low`, `sweep` et `throw` sont communs, dérivés de ses coups rapide et fort. */
 export type OwnMoveId = "light" | "heavy" | "special" | "tech" | "rise" | "super";
 export type MoveId = OwnMoveId | "low" | "sweep" | "throw";
-export type FighterId = "tetsu" | "brann" | "lumi" | "kaede" | "sora" | "yuna" | "runa" | "mika" | "hana" | "akane" | "shura" | "ayame" | "goro" | "rin" | "vesna" | "diane" | "taila";
+export type FighterId = "tetsu" | "brann" | "telimia" | "kaede" | "sora" | "shin" | "runa" | "mika" | "elle" | "akane" | "shura" | "ayame" | "goro" | "rin" | "vesna" | "diane" | "taila" | "kayn";
 
 /** Corps et coiffures Quaternius (CC0), tenue peinte et gonflée à partir du squelette. */
 export interface Look {
@@ -59,7 +59,7 @@ export interface Look {
 
 /** Personnage complet sur squelette Mixamo (Sketchfab, CC BY 4.0) : les clips UAL y sont transposés au chargement. */
 export interface Model {
-  model: "duel_kunoichi" | "duel_boxer" | "duel_saboteur" | "duel_monk" | "duel_agent" | "duel_striker" | "duel_valeria" | "duel_swipe" | "duel_fitness" | "duel_samurai" | "duel_oni" | "duel_ayame" | "duel_ronin" | "duel_martial" | "duel_huntress" | "duel_knight" | "duel_taila";
+  model: "duel_kunoichi" | "duel_boxer" | "duel_saboteur" | "duel_monk" | "duel_valeria" | "duel_swipe" | "duel_samurai" | "duel_oni" | "duel_ayame" | "duel_ronin" | "duel_martial" | "duel_huntress" | "duel_knight" | "duel_taila" | "duel_telimia" | "duel_cyber_agent" | "duel_elle" | "duel_kayn";
   height: number;
 }
 
@@ -138,29 +138,29 @@ const DATA: Record<FighterId, FighterData> = {
       super: { name: "Tempête de fer", clip: "Sword_Heavy_Combo", startup: 10, active: 30, recovery: 28, damage: 340, reach: [-0.4, 1.8], hitstun: 40, blockstun: 20, push: 1.2, lunge: 1.6, hits: 5, armor: true, knockdown: true },
     },
   },
-  lumi: {
-    name: "Lumi",
-    title: "L'éveilleuse de lanternes",
-    description: "Garde ses distances : ses orbes et ses flammes d'aube traversent l'arène, son halo repousse ceux qui sautent.",
-    quote: "Même la nuit la plus noire finit par s'allumer.",
-    look: { model: "duel_agent", height: 1.72 },
+  telimia: {
+    name: "Telimia",
+    title: "La dame aux roses",
+    description: "Gardienne d'un jardin de nuit, lanterne au poing : ses roses d'épines et son bouquet ardent traversent l'arène, sa corolle repousse ceux qui sautent.",
+    quote: "Chaque rose a ses épines. Tu viens de les compter.",
+    look: { model: "duel_telimia", height: 1.62 },
     idle: "Sword_Idle",
     art: { clip: "Spell_Simple_Shoot", t: 0.35 },
-    emblem: "光",
+    emblem: "薔",
     props: [{ model: "duel_chochin", hand: "Left" }],
-    color: "#c69bff",
+    color: "#e8364f",
     health: 900,
     walk: 2.9,
     back: 2.6,
     jump: 8.2,
     stats: { power: 3, speed: 3, range: 5 },
     moves: {
-      light: { name: "Paume", clip: "Sword_Regular_A", startup: 7, active: 3, recovery: 11, damage: 50, reach: [0.3, 1.4], hitstun: 15, blockstun: 9, push: 0.45 },
-      heavy: { name: "Revers", clip: "Sword_Regular_B", startup: 13, active: 5, recovery: 18, damage: 100, reach: [0.2, 1.6], hitstun: 22, blockstun: 14, push: 0.9 },
-      special: { name: "Orbe lunaire", clip: "Spell_Simple_Shoot", startup: 16, active: 1, recovery: 24, damage: 90, reach: [0, 0], hitstun: 20, blockstun: 14, push: 0.5, projectile: { speed: 7, life: 150, kind: "orb", size: 0.35 } },
-      tech: { name: "Flamme d'aube", clip: "Palms_Thrust", startup: 18, active: 1, recovery: 24, damage: 115, reach: [0, 0], hitstun: 24, blockstun: 16, push: 0.8, projectile: { speed: 5.5, life: 180, kind: "fire", size: 0.65, y: 1.25 } },
-      rise: { name: "Halo", clip: "Sword_Regular_B", startup: 4, active: 12, recovery: 24, damage: 100, reach: [-0.8, 1.2], hitstun: 26, blockstun: 14, push: 1, launch: 5, invuln: [0, 12], knockdown: true },
-      super: { name: "Mille lanternes", clip: "Spell_Simple_Shoot", startup: 20, active: 1, recovery: 30, damage: 280, reach: [0, 0], hitstun: 40, blockstun: 24, push: 1.2, knockdown: true, invuln: [0, 20], projectile: { speed: 9, life: 150, kind: "star", size: 0.7 } },
+      light: { name: "Revers de dentelle", clip: "Sword_Regular_A", startup: 7, active: 3, recovery: 11, damage: 50, reach: [0.3, 1.4], hitstun: 15, blockstun: 9, push: 0.45 },
+      heavy: { name: "Lame de rose", clip: "Sword_Regular_B", startup: 13, active: 5, recovery: 18, damage: 100, reach: [0.2, 1.6], hitstun: 22, blockstun: 14, push: 0.9 },
+      special: { name: "Rose d'épines", clip: "Spell_Simple_Shoot", startup: 16, active: 1, recovery: 24, damage: 90, reach: [0, 0], hitstun: 20, blockstun: 14, push: 0.5, projectile: { speed: 7, life: 150, kind: "orb", size: 0.35, color: "#ff4f7a" } },
+      tech: { name: "Bouquet ardent", clip: "Palms_Thrust", startup: 18, active: 1, recovery: 24, damage: 115, reach: [0, 0], hitstun: 24, blockstun: 16, push: 0.8, projectile: { speed: 5.5, life: 180, kind: "fire", size: 0.65, color: "#ff3d5a", y: 1.25 } },
+      rise: { name: "Corolle", clip: "Sword_Regular_B", startup: 4, active: 12, recovery: 24, damage: 100, reach: [-0.8, 1.2], hitstun: 26, blockstun: 14, push: 1, launch: 5, invuln: [0, 12], knockdown: true },
+      super: { name: "Mille pétales", clip: "Spell_Simple_Shoot", startup: 20, active: 1, recovery: 30, damage: 280, reach: [0, 0], hitstun: 40, blockstun: 24, push: 1.2, knockdown: true, invuln: [0, 20], projectile: { speed: 9, life: 150, kind: "star", size: 0.7, color: "#ff6f91" } },
     },
   },
   kaede: {
@@ -212,28 +212,28 @@ const DATA: Record<FighterId, FighterData> = {
       super: { name: "Pluie de shuriken", clip: "OverhandThrow", startup: 12, active: 24, recovery: 24, damage: 270, reach: [0, 0], hitstun: 30, blockstun: 16, push: 0.5, hits: 4, projectile: { speed: 15, life: 70, kind: "bolt", size: 0.3, model: "duel_shuriken" } },
     },
   },
-  yuna: {
-    name: "Yuna",
-    title: "La frappeuse néon",
-    description: "Rapide et imprévisible : tirs de plasma à distance, charge éclair et fusée qui décolle sous les sauteurs.",
-    quote: "Branchée, chargée, terminé. Au suivant !",
-    look: { model: "duel_striker", height: 1.64 },
+  shin: {
+    name: "Shin",
+    title: "L'agent universel",
+    description: "Agent cybernétique aux organes remplacés : tir plasma à distance, charge propulsée et fusée qui décolle sous les sauteurs.",
+    quote: "Mission accomplie. Rapport transmis.",
+    look: { model: "duel_cyber_agent", height: 1.78 },
     idle: "Sword_Idle",
     art: { clip: "Sword_Dash", t: 0.45 },
-    emblem: "雷",
-    color: "#ff7ab6",
+    emblem: "機",
+    color: "#2ee6c5",
     health: 920,
     walk: 3.6,
     back: 2.9,
     jump: 8.8,
     stats: { power: 3, speed: 5, range: 3 },
     moves: {
-      light: { name: "Jab", clip: "Punch_Jab", startup: 5, active: 3, recovery: 9, damage: 46, reach: [0.3, 1.2], hitstun: 15, blockstun: 9, push: 0.3 },
-      heavy: { name: "Revers néon", clip: "Sword_Regular_B", startup: 11, active: 4, recovery: 17, damage: 100, reach: [0.2, 1.5], hitstun: 22, blockstun: 14, push: 0.7 },
+      light: { name: "Impulsion", clip: "Punch_Jab", startup: 5, active: 3, recovery: 9, damage: 46, reach: [0.3, 1.2], hitstun: 15, blockstun: 9, push: 0.3 },
+      heavy: { name: "Lame d'avant-bras", clip: "Sword_Regular_B", startup: 11, active: 4, recovery: 17, damage: 100, reach: [0.2, 1.5], hitstun: 22, blockstun: 14, push: 0.7 },
       special: { name: "Tir plasma", clip: "Pistol_Shoot", startup: 9, active: 1, recovery: 20, damage: 65, reach: [0, 0], hitstun: 16, blockstun: 10, push: 0.4, projectile: { speed: 16, life: 60, kind: "orb", size: 0.25 } },
-      tech: { name: "Charge éclair", clip: "Sword_Dash", startup: 8, active: 12, recovery: 20, damage: 110, reach: [0, 1.3], hitstun: 24, blockstun: 14, push: 0.8, lunge: 2.8, hits: 2 },
-      rise: { name: "Fusée", clip: "Sword_Regular_C", startup: 3, active: 14, recovery: 26, damage: 125, reach: [0, 1.1], hitstun: 30, blockstun: 16, push: 0.8, launch: 11, invuln: [0, 8], knockdown: true },
-      super: { name: "Tempête néon", clip: "Sword_Heavy_Combo", startup: 7, active: 28, recovery: 24, damage: 300, reach: [0.2, 1.6], hitstun: 40, blockstun: 20, push: 1.2, lunge: 2.2, hits: 5, invuln: [0, 8], knockdown: true },
+      tech: { name: "Charge propulsée", clip: "Sword_Dash", startup: 8, active: 12, recovery: 20, damage: 110, reach: [0, 1.3], hitstun: 24, blockstun: 14, push: 0.8, lunge: 2.8, hits: 2 },
+      rise: { name: "Réacteur dorsal", clip: "Sword_Regular_C", startup: 3, active: 14, recovery: 26, damage: 125, reach: [0, 1.1], hitstun: 30, blockstun: 16, push: 0.8, launch: 11, invuln: [0, 8], knockdown: true },
+      super: { name: "Protocole universel", clip: "Sword_Heavy_Combo", startup: 7, active: 28, recovery: 24, damage: 300, reach: [0.2, 1.6], hitstun: 40, blockstun: 20, push: 1.2, lunge: 2.2, hits: 5, invuln: [0, 8], knockdown: true },
     },
   },
   runa: {
@@ -284,16 +284,16 @@ const DATA: Record<FighterId, FighterData> = {
       super: { name: "Mille éclats", clip: "Sword_Heavy_Combo", startup: 6, active: 30, recovery: 22, damage: 290, reach: [0.2, 1.6], hitstun: 40, blockstun: 20, push: 1, lunge: 2.4, hits: 6, invuln: [0, 8], knockdown: true },
     },
   },
-  hana: {
-    name: "Hana",
-    title: "La coach de l'aube",
-    description: "Méthodique et polyvalente : paumes repoussantes, soleil levant en boule de feu et envol du phénix contre les sauteurs.",
-    quote: "Bel effort ! On reprend les bases demain à l'aube.",
-    look: { model: "duel_fitness", height: 1.66 },
+  elle: {
+    name: "Elle",
+    title: "L'éclaireuse tactique",
+    description: "Éclaireuse en combinaison de terrain : onde de choc repoussante, grenade solaire à distance et saut propulsé contre les sauteurs.",
+    quote: "Zone sécurisée. Tu n'étais pas sur la carte.",
+    look: { model: "duel_elle", height: 1.66 },
     idle: "Sword_Idle",
     art: { clip: "Melee_Hook", t: 0.45 },
-    emblem: "暁",
-    color: "#f6d6a8",
+    emblem: "隼",
+    color: "#ff7ab6",
     health: 960,
     walk: 3.3,
     back: 2.8,
@@ -301,11 +301,11 @@ const DATA: Record<FighterId, FighterData> = {
     stats: { power: 3, speed: 3, range: 4 },
     moves: {
       light: { name: "Direct", clip: "Punch_Jab", startup: 5, active: 3, recovery: 9, damage: 48, reach: [0.3, 1.2], hitstun: 15, blockstun: 9, push: 0.3 },
-      heavy: { name: "Crochet appuyé", clip: "Melee_Hook", startup: 10, active: 4, recovery: 16, damage: 100, reach: [0.3, 1.4], hitstun: 21, blockstun: 13, push: 0.6 },
-      special: { name: "Paume d'aube", clip: "Spell_Simple_Shoot", startup: 12, active: 4, recovery: 18, damage: 95, reach: [0.2, 1.4], hitstun: 24, blockstun: 14, push: 1.4 },
-      tech: { name: "Soleil levant", clip: "Palms_Thrust", startup: 14, active: 1, recovery: 22, damage: 100, reach: [0, 0], hitstun: 22, blockstun: 14, push: 0.7, projectile: { speed: 7.5, life: 130, kind: "fire", size: 0.5, color: "#ff9a3c", y: 1.25 } },
-      rise: { name: "Envol du phénix", clip: "Spell_Simple_Shoot", startup: 3, active: 14, recovery: 24, damage: 115, reach: [0, 1.1], hitstun: 28, blockstun: 14, push: 0.8, launch: 9, invuln: [0, 8], knockdown: true },
-      super: { name: "Aube éclatante", clip: "Palms_Thrust", startup: 18, active: 1, recovery: 28, damage: 280, reach: [0, 0], hitstun: 40, blockstun: 24, push: 1.2, knockdown: true, invuln: [0, 18], projectile: { speed: 9, life: 150, kind: "fire", size: 0.9, color: "#ffb347", y: 1.25 } },
+      heavy: { name: "Crochet tactique", clip: "Melee_Hook", startup: 10, active: 4, recovery: 16, damage: 100, reach: [0.3, 1.4], hitstun: 21, blockstun: 13, push: 0.6 },
+      special: { name: "Onde de choc", clip: "Spell_Simple_Shoot", startup: 12, active: 4, recovery: 18, damage: 95, reach: [0.2, 1.4], hitstun: 24, blockstun: 14, push: 1.4 },
+      tech: { name: "Grenade solaire", clip: "Palms_Thrust", startup: 14, active: 1, recovery: 22, damage: 100, reach: [0, 0], hitstun: 22, blockstun: 14, push: 0.7, projectile: { speed: 7.5, life: 130, kind: "fire", size: 0.5, color: "#ff9a3c", y: 1.25 } },
+      rise: { name: "Saut propulsé", clip: "Spell_Simple_Shoot", startup: 3, active: 14, recovery: 24, damage: 115, reach: [0, 1.1], hitstun: 28, blockstun: 14, push: 0.8, launch: 9, invuln: [0, 8], knockdown: true },
+      super: { name: "Frappe orbitale", clip: "Palms_Thrust", startup: 18, active: 1, recovery: 28, damage: 280, reach: [0, 0], hitstun: 40, blockstun: 24, push: 1.2, knockdown: true, invuln: [0, 18], projectile: { speed: 9, life: 150, kind: "fire", size: 0.9, color: "#ffb347", y: 1.25 } },
     },
   },
   akane: {
@@ -477,6 +477,30 @@ const DATA: Record<FighterId, FighterData> = {
       super: { name: "Orage d'été", clip: "Sword_Heavy_Combo", startup: 7, active: 28, recovery: 24, damage: 290, reach: [0.2, 1.6], hitstun: 40, blockstun: 20, push: 1.1, lunge: 2.4, hits: 5, invuln: [0, 8], knockdown: true },
     },
   },
+  kayn: {
+    name: "Kayn",
+    title: "La voix interdite",
+    description: "Chanteur aux pouvoirs imprévisibles : ses notes frappent à distance, sa révérence fend la garde et son aria finale ébranle l'arène.",
+    quote: "Le rappel ? Désolé, la salle n'existe plus.",
+    look: { model: "duel_kayn", height: 1.8 },
+    idle: "Sword_Idle",
+    art: { clip: "Spell_Simple_Shoot", t: 0.4 },
+    emblem: "歌",
+    color: "#f2c94c",
+    health: 940,
+    walk: 3.2,
+    back: 2.8,
+    jump: 8.8,
+    stats: { power: 4, speed: 3, range: 4 },
+    moves: {
+      light: { name: "Battement de mesure", clip: "Punch_Jab", startup: 5, active: 3, recovery: 9, damage: 47, reach: [0.3, 1.25], hitstun: 15, blockstun: 9, push: 0.3 },
+      heavy: { name: "Révérence tranchante", clip: "Sword_Regular_B", startup: 11, active: 5, recovery: 17, damage: 104, reach: [0.2, 1.55], hitstun: 22, blockstun: 14, push: 0.7 },
+      special: { name: "Note perçante", clip: "Spell_Simple_Shoot", startup: 13, active: 1, recovery: 22, damage: 85, reach: [0, 0], hitstun: 20, blockstun: 13, push: 0.5, projectile: { speed: 10, life: 110, kind: "orb", size: 0.38, color: "#ffe08a" } },
+      tech: { name: "Vibrato", clip: "Palms_Thrust", startup: 15, active: 1, recovery: 22, damage: 100, reach: [0, 0], hitstun: 22, blockstun: 14, push: 0.7, projectile: { speed: 6.5, life: 140, kind: "fire", size: 0.55, color: "#f2c94c", y: 1.3 } },
+      rise: { name: "Crescendo", clip: "NinjaJump_Start", startup: 3, active: 16, recovery: 22, damage: 118, reach: [-0.3, 1.15], hitstun: 28, blockstun: 14, push: 0.8, launch: 9.5, hits: 2, invuln: [0, 6], knockdown: true },
+      super: { name: "Aria finale", clip: "Sword_Heavy_Combo", startup: 8, active: 28, recovery: 24, damage: 295, reach: [0.2, 1.65], hitstun: 40, blockstun: 20, push: 1.2, lunge: 2.2, hits: 5, invuln: [0, 8], knockdown: true },
+    },
+  },
   diane: {
     name: "Diane",
     title: "La chevalière du serment",
@@ -519,4 +543,7 @@ function complete(d: FighterData): FighterDef {
 
 export const FIGHTERS = Object.fromEntries(Object.entries(DATA).map(([id, d]) => [id, complete(d)])) as Record<FighterId, FighterDef>;
 export const FIGHTER_IDS = Object.keys(FIGHTERS) as FighterId[];
+
+/** « de Sora », « d'Elle » : élision devant une voyelle. */
+export const ofName = (name: string) => (/^[aeiouyéèêàâîôû]/i.test(name) ? `d'${name}` : `de ${name}`);
 export const MOVE_IDS: MoveId[] = ["light", "heavy", "special", "tech", "rise", "super", "low", "sweep", "throw"];
