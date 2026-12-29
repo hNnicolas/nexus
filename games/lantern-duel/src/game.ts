@@ -1241,11 +1241,18 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
 
     updateCharge(0, frozen ? 0 : dt);
     updateCharge(1, frozen ? 0 : dt);
+    // Attaque de zone (frappe aussi derrière) : flammes qui jaillissent du sol sur toute sa portée.
+    for (const f of match.f) {
+      const mv = f.move && f.state === "attack" ? f.def.moves[f.move] : null;
+      if (frozen || !mv || mv.reach[0] > -1 || f.t < mv.startup || f.t >= mv.startup + mv.active || Math.random() > (lowPower ? 0.3 : 0.7)) continue;
+      const x = f.x + f.facing * (mv.reach[0] + Math.random() * (mv.reach[1] - mv.reach[0]));
+      puff(pick(T.flame), f.def.color, x, 0.2, 0.7, 0.45, { vy: 3 + Math.random() * 2, grow: 0.6, spin: 2 });
+    }
     for (const p of match.projectiles) {
       let shot = shots.get(p);
       const owner = match.f[p.owner];
       const mv = owner.def.moves[p.move].projectile!;
-      if (!shot) shots.set(p, (shot = makeShot(mv.kind, mv.size, mv.color ?? owner.def.color, Math.sign(p.vx), mv.model)));
+      if (!shot) shots.set(p, (shot = makeShot(mv.kind, mv.size, mv.color ?? owner.def.color, Math.sign(p.vx) || owner.facing, mv.model)));
       shot.x = p.x - (frozen ? 0 : (p.vx / FPS) * (1 - Math.min(1, acc * FPS)));
       shot.y = p.y;
       shot.group.position.set(shot.x, p.y, 0);

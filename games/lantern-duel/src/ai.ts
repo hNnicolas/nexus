@@ -77,7 +77,10 @@ export function cpuInput(m: Match, me: 0 | 1, c: Cpu): number {
     if (f.move === "heavy") return press(rand(c) < 0.5 ? fwd | Btn.special : Btn.special);
   }
   // Parade : un coup au corps à corps qui part de près se renvoie.
-  if (moves.tech.counter && o.state === "attack" && omv && !omv.projectile && !omv.grab && o.t < omv.startup - 2 && dist < omv.reach[1] + 0.5 && rand(c) < lv.read * 0.5) return press(fwd | Btn.special);
+  if (o.state === "attack" && omv && !omv.projectile && !omv.grab && o.t < omv.startup - 2 && dist < omv.reach[1] + 0.5 && rand(c) < lv.read * 0.5) {
+    if (moves.super.counter && f.meter >= METER_MAX) return press(Btn.super);
+    if (moves.tech.counter) return press(fwd | Btn.special);
+  }
   // Ruée qui traverse : passe dans le dos d'un adversaire à mi-distance.
   if (moves.special.through && dist > 1.4 && dist < 3 && rand(c) < lv.attack * 0.3) return press(Btn.special);
   // Garde tenue : une saisie de commande la traverse.
@@ -85,7 +88,7 @@ export function cpuInput(m: Match, me: 0 | 1, c: Cpu): number {
     if (moves.super.grab && f.meter >= METER_MAX) return press(Btn.super);
     if (moves.tech.grab) return press(fwd | Btn.special);
   }
-  if (f.meter >= METER_MAX && dist < (moves.super.projectile ? 8 : 1.8) && rand(c) < lv.attack) return press(Btn.super);
+  if (f.meter >= METER_MAX && !moves.super.counter && dist < (moves.super.projectile ? 8 : moves.super.lunge ? 1.4 + moves.super.lunge : 1.8) && rand(c) < lv.attack) return press(Btn.super);
   if (dist < lightReach + 0.2) {
     const r = rand(c);
     // Au contact : projection, coups bas pour passer une garde debout, balayage.

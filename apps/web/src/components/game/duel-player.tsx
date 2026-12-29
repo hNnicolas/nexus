@@ -61,12 +61,14 @@ function FighterPicker({ name, legend, value, onChange, random }: { name: string
 /** Ce qu'il faut savoir d'un coup pour le placer ou le parer. */
 function traits(mv: Move): string {
   return [
-    mv.projectile && (mv.projectile.y ?? 1) > 1.5 ? "projectile haut" : mv.projectile ? "projectile" : null,
+    mv.projectile?.speed === 0 ? "piège posé au sol" : mv.projectile && (mv.projectile.y ?? 1) >= 1.2 ? "projectile haut" : mv.projectile ? "projectile" : null,
+    mv.projectile?.back ? "revient vers le lanceur" : null,
     mv.level === "low" ? "à parer accroupi" : mv.level === "high" ? "plongeant, à parer debout" : null,
     mv.counter ? "pare et riposte au corps à corps" : null,
     mv.through ? "traverse l'adversaire" : null,
     mv.grab ? "saisie indégageable" : null,
     mv.armor ? "encaisse les coups" : null,
+    mv.guardCrush ? "use la garde" : null,
     mv.knockdown && !mv.grab ? "met au sol" : null,
   ]
     .filter(Boolean)

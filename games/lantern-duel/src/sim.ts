@@ -486,7 +486,7 @@ function resolveHit(m: Match, att: 0 | 1, mv: Move, id: MoveId, x: number, y: nu
     const chip = Math.round(per * 0.12);
     v.hp = Math.max(1, v.hp - chip);
     v.sinceBlock = 0;
-    v.guard = Math.max(0, v.guard - per * (id === "light" || id === "low" ? 2.2 : 3));
+    v.guard = Math.max(0, v.guard - per * (id === "light" || id === "low" ? 2.2 : 3) * (mv.guardCrush ?? 1));
     if (v.guard <= 0) return breakGuard(m, att, x, y, dir, events);
     setState(v, "block");
     v.crouching = (inputs[(1 - att) as 0 | 1] & Btn.down) !== 0;
@@ -592,7 +592,7 @@ function attackFrame(m: Match, i: 0 | 1, inputs: [number, number], events: Match
   const k = f.t - mv.startup;
   if (mv.projectile && k >= 0 && k < mv.active && Math.floor(k / step) === f.hitsDone && f.hitsDone < hits) {
     f.hitsDone++;
-    m.projectiles.push({ owner: i, move: f.move, x: f.x + f.facing * 0.7, y: f.y + (mv.projectile.y ?? 1), vx: f.facing * mv.projectile.speed, life: mv.projectile.life, left: hits - f.hitsDone + 1 });
+    m.projectiles.push({ owner: i, move: f.move, x: f.x + f.facing * (mv.projectile.at ?? 0.7), y: f.y + (mv.projectile.y ?? 1), vx: f.facing * mv.projectile.speed, life: mv.projectile.life, left: hits - f.hitsDone + 1 });
     events.push({ type: "projectile", who: i, move: f.move });
     return;
   }
@@ -767,6 +767,11 @@ function moveProjectiles(m: Match, inputs: [number, number], events: MatchEvent[
   for (const p of list) {
     p.x += p.vx * DT;
     p.life--;
+    const pj = m.f[p.owner].def.moves[p.move].projectile!;
+    if (pj.back && p.life === Math.floor(pj.life / 2)) p.vx = -p.vx;
+    // Rattrapé au retour.
+    const owner = m.f[p.owner];
+    if (pj.back && p.life < pj.life / 2 && Math.abs(p.x - owner.x) < BODY) p.life = 0;
   }
   // Deux projectiles qui se croisent s'annulent ; celui d'une furie passe à travers les autres.
   for (const p of list)

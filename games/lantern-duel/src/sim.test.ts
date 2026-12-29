@@ -148,10 +148,10 @@ describe("duel", () => {
   });
 
   it("une onde au sol passe sous un adversaire en l'air", () => {
-    const m = fight("brann", "tetsu");
+    const m = fight("telimia", "tetsu");
     m.f[1].x = m.f[0].x + 4;
-    const ev = run(m, (k) => [k < 3 ? Btn.right | (k === 0 ? Btn.special : 0) : 0, k === 34 ? Btn.up : 0], 70);
-    expect(ev.some((e) => e.type === "projectile" && e.move === "tech")).toBe(true);
+    const ev = run(m, (k) => [k === 0 ? Btn.special : 0, k === 32 ? Btn.up : 0], 70);
+    expect(ev.some((e) => e.type === "projectile" && e.move === "special")).toBe(true);
     expect(ev.some((e) => e.type === "hit" && e.who === 0)).toBe(false);
   });
 
@@ -642,6 +642,58 @@ describe("coups propres", () => {
     run(m, (k) => [k === 0 ? Btn.special : 0, 0], 60);
     expect(m.f[0].x).toBeGreaterThan(m.f[1].x);
     expect(m.f[1].hp).toBeLessThan(hp);
+  });
+
+  it("le collet de Vesna attend au sol et met au sol qui marche dessus", () => {
+    const m = facing("vesna", "brann", 5);
+    const fwd = Btn.left;
+    const ev = run(m, (k) => [k === 0 ? Btn.tech : 0, k > 60 ? fwd : 0], 200);
+    const trap = ev.findIndex((e) => e.type === "projectile" && e.who === 0);
+    expect(trap).toBeGreaterThanOrEqual(0);
+    expect(ev.some((e) => e.type === "hit" && e.who === 0 && !e.blocked)).toBe(true);
+    expect(ev.filter((e) => e.type === "frames" && e.who === 0).at(-1)).toMatchObject({ note: "knockdown" });
+  });
+
+  it("le disque de Mika revient et se rattrape", () => {
+    const m = facing("mika", "brann", 8);
+    m.f[1].x = 6.9;
+    m.f[0].x = -6;
+    run(m, (k) => [k === 0 ? Btn.tech : 0, 0], 40);
+    expect(m.projectiles[0]!.vx).toBeGreaterThan(0);
+    run(m, () => [0, 0], 40);
+    expect(m.projectiles[0]!.vx).toBeLessThan(0);
+    run(m, () => [0, 0], 60);
+    expect(m.projectiles).toHaveLength(0);
+    expect(m.f[1].hp).toBe(FIGHTERS.brann.health);
+  });
+
+  it("le poing de lave de Gorō use la garde trois fois plus", () => {
+    const lava = facing("goro", "brann", 3);
+    run(lava, (k) => [k === 0 ? Btn.tech : 0, Btn.guard], 80);
+    const tetsu = facing("tetsu", "brann", 3);
+    run(tetsu, (k) => [k === 0 ? Btn.tech : 0, Btn.guard], 80);
+    expect(GUARD_MAX - lava.f[1].guard).toBeGreaterThan((GUARD_MAX - tetsu.f[1].guard) * 2.5);
+  });
+
+  it("la roulade de Kaede passe dans le dos", () => {
+    const m = facing("kaede", "brann", 1.6);
+    run(m, (k) => [k === 0 ? Btn.special : 0, 0], 40);
+    expect(m.f[0].x).toBeGreaterThan(m.f[1].x);
+  });
+
+  it("la garde du fourreau d'Akane pare et riposte", () => {
+    const m = facing("akane", "tetsu", 1.3);
+    const ev = run(m, (k) => [k === 0 ? Btn.tech : 0, k === 0 ? Btn.heavy : 0], 60);
+    expect(ev).toContainEqual(expect.objectContaining({ type: "parry", who: 0 }));
+    expect(m.f[0].hp).toBe(FIGHTERS.akane.health);
+  });
+
+  it("le festin de l'oni saisit à travers la garde", () => {
+    const m = facing("shura", "tetsu", 2);
+    m.f[0].meter = METER_MAX;
+    const ev = run(m, (k) => [k === 0 ? Btn.super : 0, Btn.guard], 90);
+    expect(ev).toContainEqual({ type: "grab", who: 0 });
+    expect(m.f[1].hp).toBeLessThan(FIGHTERS.tetsu.health - 200);
   });
 
   it("les éclairs jumeaux de Taila partent par paire", () => {

@@ -25,14 +25,19 @@ export interface Move {
   invuln?: [number, number];
   /** Élan vertical au départ (m/s) : l'attaque décolle du sol. */
   launch?: number;
-  /** `y` : hauteur de vol, 1 m par défaut ; une onde rase le sol. `color` : teinte de l'effet, couleur du combattant par défaut. `model` : objet lancé. */
-  projectile?: { speed: number; life: number; kind: "orb" | "bolt" | "star" | "fire" | "wave"; size: number; y?: number; color?: string; model?: PropModel };
+  /**
+   * `y` : hauteur de vol, 1 m par défaut ; une onde rase le sol. `color` : teinte de l'effet, couleur du combattant par défaut. `model` : objet lancé.
+   * `at` : distance de départ devant le combattant (0,7 m par défaut) ; à vitesse nulle, un piège posé. `back` : revient vers le lanceur à mi-course.
+   */
+  projectile?: { speed: number; life: number; kind: "orb" | "bolt" | "star" | "fire" | "wave"; size: number; y?: number; color?: string; model?: PropModel; at?: number; back?: boolean };
   /** `low` : coup bas, à parer accroupi. `high` : coup plongeant, à parer debout, comme les attaques sautées. */
   level?: "low" | "high";
   /** Saisie au contact, imparable ; se dégage dans les premières images. */
   grab?: boolean;
   /** Parade : un coup au corps à corps reçu pendant les images actives est annulé et puni par ce coup. */
   counter?: boolean;
+  /** Usure de la jauge de garde, multipliée. */
+  guardCrush?: number;
   /** Traverse l'adversaire pendant la mise en route et la frappe. */
   through?: boolean;
 }
@@ -97,7 +102,7 @@ const DATA: Record<FighterId, FighterData> = {
   tetsu: {
     name: "Tetsu",
     title: "Le moine du pont",
-    description: "Moine errant au chapeau de paille, équilibré : il projette son ki en boule de feu et s'envole d'un uppercut.",
+    description: "Moine errant au chapeau de paille, équilibré : il projette son ki en boule de feu, s'envole d'un uppercut, plonge du talon sur une garde basse et libère une vague d'aube qui balaie les tirs adverses.",
     quote: "Le pont tient bon. Ton esprit, lui, a vacillé.",
     look: { model: "duel_monk", height: 1.8 },
     idle: "Sword_Idle",
@@ -112,16 +117,16 @@ const DATA: Record<FighterId, FighterData> = {
     moves: {
       light: { name: "Direct du poing", clip: "Punch_Jab", startup: 6, active: 3, recovery: 10, damage: 55, reach: [0.3, 1.4], hitstun: 16, blockstun: 10, push: 0.35 },
       heavy: { name: "Gyaku-zuki", clip: "Punch_Cross", startup: 11, active: 4, recovery: 17, damage: 110, reach: [0.3, 1.6], hitstun: 22, blockstun: 15, push: 0.6, lunge: 0.4 },
-      special: { name: "Charge d'épaule", clip: "Shield_Dash", startup: 14, active: 8, recovery: 22, damage: 120, reach: [0.2, 1.2], hitstun: 30, blockstun: 18, push: 1.2, lunge: 2.2, knockdown: true },
+      special: { name: "Talon du pont", clip: "Melee_Hook", startup: 18, active: 4, recovery: 16, damage: 90, reach: [0.3, 1.5], hitstun: 21, blockstun: 11, push: 0.6, lunge: 0.6, level: "high" },
       tech: { name: "Vague de ki", clip: "Palms_Thrust", startup: 13, active: 1, recovery: 22, damage: 95, reach: [0, 0], hitstun: 22, blockstun: 14, push: 0.6, projectile: { speed: 8, life: 120, kind: "fire", size: 0.5, color: "#3a7bff", y: 1.25 } },
       rise: { name: "Poing de l'envol", clip: "Punch_Cross", startup: 3, active: 14, recovery: 24, damage: 120, reach: [0, 1.1], hitstun: 30, blockstun: 16, push: 0.8, launch: 9, invuln: [0, 8], knockdown: true },
-      super: { name: "Poings de l'aube", clip: "Sword_Heavy_Combo", startup: 8, active: 30, recovery: 26, damage: 300, reach: [0.2, 1.7], hitstun: 40, blockstun: 22, push: 1.4, lunge: 2.6, hits: 4, knockdown: true, invuln: [0, 10] },
+      super: { name: "Vague de l'aube", clip: "Palms_Thrust", startup: 9, active: 18, recovery: 26, damage: 300, reach: [0, 0], hitstun: 40, blockstun: 18, push: 1.2, hits: 4, invuln: [0, 10], knockdown: true, projectile: { speed: 10, life: 120, kind: "fire", size: 0.8, color: "#5b9bff", y: 1.2 } },
     },
   },
   brann: {
     name: "Brann",
     title: "Le boxeur du port",
-    description: "Lent mais terrible : ses crochets frappent fort et sa ruée ne se laisse pas interrompre.",
+    description: "Lent mais terrible : ses crochets frappent fort, sa ruée ne se laisse pas interrompre et son étau de docker saisit à travers la garde.",
     quote: "Au port, on appelle ça une petite mise en jambes.",
     look: { model: "duel_boxer", height: 1.86 },
     idle: "Idle_Shield_Loop",
@@ -137,7 +142,7 @@ const DATA: Record<FighterId, FighterData> = {
       light: { name: "Crochet", clip: "Melee_Hook", startup: 8, active: 3, recovery: 12, damage: 65, reach: [0.3, 1.3], hitstun: 16, blockstun: 10, push: 0.4 },
       heavy: { name: "Marteau", clip: "Sword_Regular_C", startup: 18, active: 6, recovery: 22, damage: 170, reach: [0.3, 1.7], hitstun: 26, blockstun: 18, push: 0.8, knockdown: true },
       special: { name: "Ruée", clip: "Sword_Dash", startup: 12, active: 14, recovery: 22, damage: 130, reach: [0, 1.5], hitstun: 24, blockstun: 16, push: 0.8, lunge: 1.4, hits: 2, armor: true },
-      tech: { name: "Onde de choc", clip: "Shield_OneShot", startup: 18, active: 1, recovery: 22, damage: 100, reach: [0, 0], hitstun: 24, blockstun: 14, push: 0.7, armor: true, projectile: { speed: 6, life: 100, kind: "wave", size: 0.7, y: 0.3 } },
+      tech: { name: "Étau du docker", clip: "Push_Loop", startup: 8, active: 3, recovery: 30, damage: 180, reach: [0, 0.9], hitstun: 30, blockstun: 0, push: 1.2, lunge: 0.8, grab: true, knockdown: true },
       rise: { name: "Crochet de la grue", clip: "Melee_Hook", startup: 5, active: 10, recovery: 26, damage: 140, reach: [0.1, 1.3], hitstun: 30, blockstun: 18, push: 0.9, launch: 6, armor: true, knockdown: true },
       super: { name: "Tempête de fer", clip: "Sword_Heavy_Combo", startup: 10, active: 30, recovery: 28, damage: 340, reach: [-0.4, 1.8], hitstun: 40, blockstun: 20, push: 1.2, lunge: 1.6, hits: 5, armor: true, knockdown: true },
     },
@@ -171,7 +176,7 @@ const DATA: Record<FighterId, FighterData> = {
   kaede: {
     name: "Kaede",
     title: "L'ombre des toits",
-    description: "Pieds légers et poings rapides : des coups très vifs et une roulade de l'ombre qui traverse les attaques.",
+    description: "Pieds légers et poings rapides : sa roulade de l'ombre passe dans le dos de l'adversaire, sa faux du vent rase le sol et sa furie lui renvoie le premier coup.",
     quote: "Tu frappais une ombre. Elle t'a rendu la pareille.",
     look: { model: "duel_kunoichi", height: 1.68 },
     idle: "Sword_Idle",
@@ -186,16 +191,16 @@ const DATA: Record<FighterId, FighterData> = {
     moves: {
       light: { name: "Jab éclair", clip: "Punch_Jab", startup: 4, active: 3, recovery: 8, damage: 45, reach: [0.3, 1.2], hitstun: 15, blockstun: 9, push: 0.3 },
       heavy: { name: "Crochet tournant", clip: "Melee_Hook", startup: 9, active: 4, recovery: 15, damage: 90, reach: [0.3, 1.4], hitstun: 20, blockstun: 13, push: 0.5, lunge: 0.5 },
-      special: { name: "Pas de l'ombre", clip: "Roll", startup: 6, active: 10, recovery: 14, damage: 80, reach: [0, 1.1], hitstun: 22, blockstun: 12, push: 0.6, lunge: 3.2, invuln: [0, 14] },
-      tech: { name: "Faux du vent", clip: "Slide_Start", startup: 7, active: 12, recovery: 18, damage: 90, reach: [0, 1.3], hitstun: 26, blockstun: 12, push: 0.6, lunge: 2.6, knockdown: true },
+      special: { name: "Pas de l'ombre", clip: "Roll", startup: 6, active: 12, recovery: 14, damage: 70, reach: [-0.6, 0.9], hitstun: 20, blockstun: 11, push: 0.5, lunge: 3.4, invuln: [0, 14], through: true },
+      tech: { name: "Faux du vent", clip: "Slide_Start", startup: 7, active: 12, recovery: 18, damage: 90, reach: [0, 1.3], hitstun: 22, blockstun: 12, push: 0.6, lunge: 2.6, level: "low", knockdown: true },
       rise: { name: "Envol de l'hirondelle", clip: "NinjaJump_Start", startup: 2, active: 18, recovery: 22, damage: 120, reach: [-0.3, 1.1], hitstun: 28, blockstun: 14, push: 0.8, launch: 10, hits: 3, invuln: [0, 6], knockdown: true },
-      super: { name: "Nuée de coups", clip: "Sword_Regular_C", startup: 6, active: 20, recovery: 22, damage: 290, reach: [0.2, 1.4], hitstun: 40, blockstun: 20, push: 1, lunge: 1.8, hits: 5, invuln: [0, 8], knockdown: true },
+      super: { name: "Reflet de l'ombre", clip: "Shield_OneShot", startup: 2, active: 30, recovery: 24, damage: 320, reach: [-0.4, 1.4], hitstun: 40, blockstun: 0, push: 1.2, counter: true, knockdown: true },
     },
   },
   sora: {
     name: "Sora",
     title: "Le lanceur de shuriken",
-    description: "Ses shuriken partent vite et loin ; au corps à corps, il se défend à coups de poing.",
+    description: "Ses shuriken partent vite et loin, rasent le sol ou s'abattent en pluie ; au corps à corps, il se défend à coups de poing.",
     quote: "Trop loin pour me toucher, trop près pour m'esquiver.",
     look: { model: "duel_saboteur", height: 1.78 },
     idle: "Sword_Idle",
@@ -212,7 +217,7 @@ const DATA: Record<FighterId, FighterData> = {
       light: { name: "Direct", clip: "Punch_Jab", startup: 5, active: 3, recovery: 9, damage: 48, reach: [0.3, 1.2], hitstun: 15, blockstun: 9, push: 0.3 },
       heavy: { name: "Cross", clip: "Punch_Cross", startup: 11, active: 4, recovery: 17, damage: 105, reach: [0.3, 1.5], hitstun: 22, blockstun: 14, push: 0.7 },
       special: { name: "Shuriken", clip: "OverhandThrow", startup: 10, active: 1, recovery: 20, damage: 70, reach: [0, 0], hitstun: 16, blockstun: 10, push: 0.4, projectile: { speed: 14, life: 70, kind: "bolt", size: 0.2, model: "duel_shuriken" } },
-      tech: { name: "Shuriken de braise", clip: "OverhandThrow", startup: 14, active: 1, recovery: 22, damage: 90, reach: [0, 0], hitstun: 22, blockstun: 12, push: 0.6, projectile: { speed: 11, life: 90, kind: "fire", size: 0.35, color: "#ff7a2f", model: "duel_shuriken" } },
+      tech: { name: "Shuriken rasant", clip: "OverhandThrow", startup: 13, active: 1, recovery: 22, damage: 84, reach: [0, 0], hitstun: 20, blockstun: 12, push: 0.5, level: "low", projectile: { speed: 11, life: 90, kind: "fire", size: 0.35, color: "#ff7a2f", model: "duel_shuriken", y: 0.35 } },
       rise: { name: "Ressort du toit", clip: "Roll", startup: 3, active: 14, recovery: 24, damage: 105, reach: [0, 1.1], hitstun: 28, blockstun: 14, push: 0.8, launch: 9, invuln: [0, 6], knockdown: true },
       super: { name: "Pluie de shuriken", clip: "OverhandThrow", startup: 12, active: 24, recovery: 24, damage: 270, reach: [0, 0], hitstun: 30, blockstun: 16, push: 0.5, hits: 4, projectile: { speed: 15, life: 70, kind: "bolt", size: 0.3, model: "duel_shuriken" } },
     },
@@ -245,7 +250,7 @@ const DATA: Record<FighterId, FighterData> = {
   runa: {
     name: "Runa",
     title: "La guerrière des steppes",
-    description: "Puissante et endurante : sa charge renverse, son javelot de foudre file d'un bout à l'autre de l'arène.",
+    description: "Puissante et endurante : sa lance fauche les chevilles de loin, son javelot de foudre file d'un bout à l'autre de l'arène et sa furie en lâche une salve.",
     quote: "Le vent des steppes ne s'arrête pour personne.",
     look: { model: "duel_valeria", height: 1.76 },
     idle: "Idle_Shield_Loop",
@@ -260,16 +265,16 @@ const DATA: Record<FighterId, FighterData> = {
     moves: {
       light: { name: "Coup de garde", clip: "Punch_Jab", startup: 7, active: 3, recovery: 11, damage: 58, reach: [0.3, 1.3], hitstun: 16, blockstun: 10, push: 0.4 },
       heavy: { name: "Taille montante", clip: "Sword_Regular_C", startup: 15, active: 5, recovery: 20, damage: 150, reach: [0.3, 1.7], hitstun: 24, blockstun: 16, push: 0.8, knockdown: true },
-      special: { name: "Charge du bélier", clip: "Shield_Dash", startup: 13, active: 10, recovery: 22, damage: 125, reach: [0.2, 1.3], hitstun: 28, blockstun: 18, push: 1.2, lunge: 2.4, armor: true, knockdown: true },
+      special: { name: "Fauche des steppes", clip: "Sword_Regular_C", startup: 14, active: 5, recovery: 22, damage: 105, reach: [0.4, 2.1], hitstun: 22, blockstun: 12, push: 0.8, level: "low", knockdown: true },
       tech: { name: "Javelot de foudre", clip: "OverhandThrow", startup: 15, active: 1, recovery: 22, damage: 100, reach: [0, 0], hitstun: 22, blockstun: 14, push: 0.7, projectile: { speed: 15, life: 70, kind: "bolt", size: 0.35 } },
       rise: { name: "Bond du loup", clip: "Sword_Regular_A", startup: 4, active: 12, recovery: 26, damage: 130, reach: [0, 1.2], hitstun: 30, blockstun: 16, push: 0.9, launch: 8, armor: true, knockdown: true },
-      super: { name: "Colère des steppes", clip: "Sword_Heavy_Combo", startup: 9, active: 30, recovery: 28, damage: 330, reach: [-0.3, 1.8], hitstun: 40, blockstun: 22, push: 1.3, lunge: 1.8, hits: 5, armor: true, knockdown: true },
+      super: { name: "Orage de javelots", clip: "OverhandThrow", startup: 10, active: 24, recovery: 26, damage: 320, reach: [0, 0], hitstun: 40, blockstun: 18, push: 1.2, hits: 3, invuln: [0, 10], knockdown: true, projectile: { speed: 16, life: 70, kind: "bolt", size: 0.45 } },
     },
   },
   mika: {
     name: "Mika",
     title: "La scie rose",
-    description: "Tornade de coups : ses disques tranchants tournent à travers l'arène et sa vrille aérienne frappe trois fois.",
+    description: "Tornade de coups : son disque tranchant fait demi-tour et prend au retour qui l'a esquivé à l'aller, sa ruée scie hache la garde et sa vrille aérienne frappe trois fois.",
     quote: "Ça tourne, ça tranche, et c'est toi qui tombes.",
     look: { model: "duel_swipe", height: 1.6 },
     idle: "Sword_Idle",
@@ -284,8 +289,8 @@ const DATA: Record<FighterId, FighterData> = {
     moves: {
       light: { name: "Revers éclair", clip: "Sword_Regular_A", startup: 4, active: 3, recovery: 8, damage: 44, reach: [0.3, 1.3], hitstun: 15, blockstun: 9, push: 0.3 },
       heavy: { name: "Double taille", clip: "Sword_Regular_B", startup: 10, active: 8, recovery: 16, damage: 96, reach: [0.2, 1.5], hitstun: 21, blockstun: 13, push: 0.6, hits: 2 },
-      special: { name: "Ruée scie", clip: "Sword_Dash", startup: 8, active: 12, recovery: 18, damage: 90, reach: [0, 1.3], hitstun: 22, blockstun: 12, push: 0.6, lunge: 2.6, hits: 3 },
-      tech: { name: "Disque tranchant", clip: "OverhandThrow", startup: 11, active: 1, recovery: 20, damage: 80, reach: [0, 0], hitstun: 20, blockstun: 12, push: 0.5, projectile: { speed: 10, life: 110, kind: "star", size: 0.4 } },
+      special: { name: "Ruée scie", clip: "Sword_Dash", startup: 8, active: 12, recovery: 18, damage: 90, reach: [0, 1.3], hitstun: 20, blockstun: 12, push: 0.6, lunge: 2.6, hits: 3, guardCrush: 2 },
+      tech: { name: "Disque boomerang", clip: "OverhandThrow", startup: 11, active: 1, recovery: 20, damage: 80, reach: [0, 0], hitstun: 20, blockstun: 12, push: 0.5, projectile: { speed: 10, life: 80, kind: "star", size: 0.4, back: true } },
       rise: { name: "Vrille rose", clip: "Sword_Dash", startup: 2, active: 18, recovery: 22, damage: 120, reach: [-0.4, 1.1], hitstun: 28, blockstun: 14, push: 0.8, launch: 10, hits: 3, invuln: [0, 6], knockdown: true },
       super: { name: "Mille éclats", clip: "Sword_Heavy_Combo", startup: 6, active: 30, recovery: 22, damage: 290, reach: [0.2, 1.6], hitstun: 40, blockstun: 20, push: 1, lunge: 2.4, hits: 6, invuln: [0, 8], knockdown: true },
     },
@@ -318,7 +323,7 @@ const DATA: Record<FighterId, FighterData> = {
   akane: {
     name: "Akane",
     title: "La lame du iai",
-    description: "Maîtresse du iai : son sabre jaillit à longue portée et son croissant écarlate part d'un revers.",
+    description: "Maîtresse du iai : son croissant écarlate part d'un revers, sa garde du fourreau tranche quiconque frappe au contact et son coup de l'aube traverse l'adversaire d'un seul trait.",
     quote: "Une seule coupe suffisait. Je t'en ai offert trois.",
     look: { model: "duel_samurai", height: 1.7 },
     idle: "Sword_Idle",
@@ -333,16 +338,16 @@ const DATA: Record<FighterId, FighterData> = {
     moves: {
       light: { name: "Taille éclair", clip: "Sword_Regular_A", startup: 6, active: 3, recovery: 10, damage: 52, reach: [0.3, 1.5], hitstun: 15, blockstun: 9, push: 0.35 },
       heavy: { name: "Iai", clip: "Sword_Regular_C", startup: 12, active: 4, recovery: 18, damage: 115, reach: [0.3, 1.8], hitstun: 22, blockstun: 15, push: 0.7, lunge: 0.6 },
-      special: { name: "Pas glissé", clip: "Sword_Dash", startup: 10, active: 10, recovery: 20, damage: 105, reach: [0, 1.4], hitstun: 24, blockstun: 14, push: 0.8, lunge: 2.4 },
-      tech: { name: "Croissant écarlate", clip: "Sword_Regular_B", startup: 14, active: 1, recovery: 22, damage: 95, reach: [0, 0], hitstun: 22, blockstun: 14, push: 0.6, projectile: { speed: 11, life: 90, kind: "bolt", size: 0.45, color: "#ff4d6d", y: 1.1 } },
+      special: { name: "Croissant écarlate", clip: "Sword_Regular_B", startup: 14, active: 1, recovery: 22, damage: 95, reach: [0, 0], hitstun: 22, blockstun: 14, push: 0.6, projectile: { speed: 11, life: 90, kind: "bolt", size: 0.45, color: "#ff4d6d", y: 1.1 } },
+      tech: { name: "Garde du fourreau", clip: "Shield_OneShot", startup: 4, active: 18, recovery: 24, damage: 140, reach: [0, 1.6], hitstun: 30, blockstun: 0, push: 1, counter: true, knockdown: true },
       rise: { name: "Lune montante", clip: "Sword_Regular_B", startup: 3, active: 14, recovery: 24, damage: 120, reach: [-0.2, 1.3], hitstun: 28, blockstun: 14, push: 0.8, launch: 9, invuln: [0, 7], knockdown: true },
-      super: { name: "Cent pétales", clip: "Sword_Heavy_Combo", startup: 8, active: 30, recovery: 26, damage: 300, reach: [0.2, 1.8], hitstun: 40, blockstun: 22, push: 1.2, lunge: 2.4, hits: 5, invuln: [0, 10], knockdown: true },
+      super: { name: "Coupe de l'aube", clip: "Sword_Dash", startup: 5, active: 8, recovery: 30, damage: 320, reach: [-0.6, 1.6], hitstun: 40, blockstun: 22, push: 1.4, lunge: 4.2, through: true, invuln: [0, 13], knockdown: true },
     },
   },
   shura: {
     name: "Shura",
     title: "L'oni en armure",
-    description: "Lente et massive : ses charges ne plient pas sous les coups et ses feux follets d'oni avancent sans se presser.",
+    description: "Lente et massive : son poing-massue s'abat sur une garde basse, ses feux follets d'oni avancent sans se presser et sa furie saisit sa proie pour la dévorer.",
     quote: "Mon armure ne connaît pas la fatigue. Toi, si.",
     look: { model: "duel_oni", height: 1.8 },
     idle: "Idle_Shield_Loop",
@@ -356,17 +361,17 @@ const DATA: Record<FighterId, FighterData> = {
     stats: { power: 5, speed: 2, range: 3 },
     moves: {
       light: { name: "Griffe", clip: "Melee_Hook", startup: 7, active: 3, recovery: 11, damage: 60, reach: [0.3, 1.3], hitstun: 16, blockstun: 10, push: 0.4 },
-      heavy: { name: "Poing-massue", clip: "Punch_Cross", startup: 15, active: 5, recovery: 20, damage: 150, reach: [0.3, 1.6], hitstun: 24, blockstun: 16, push: 0.8 },
+      heavy: { name: "Poing-massue", clip: "Sword_Regular_C", startup: 19, active: 5, recovery: 20, damage: 140, reach: [0.3, 1.6], hitstun: 24, blockstun: 13, push: 0.8, level: "high" },
       special: { name: "Charge des cornes", clip: "Shield_Dash", startup: 14, active: 10, recovery: 22, damage: 130, reach: [0.2, 1.3], hitstun: 28, blockstun: 18, push: 1.2, lunge: 2, armor: true, knockdown: true },
       tech: { name: "Onibi", clip: "Palms_Thrust", startup: 16, active: 1, recovery: 22, damage: 100, reach: [0, 0], hitstun: 22, blockstun: 14, push: 0.6, projectile: { speed: 6.5, life: 140, kind: "fire", size: 0.6, color: "#9dff3b", y: 1.25 } },
       rise: { name: "Rugissement", clip: "Shield_OneShot", startup: 5, active: 12, recovery: 26, damage: 125, reach: [-0.6, 1.2], hitstun: 28, blockstun: 16, push: 1.2, launch: 6, armor: true, knockdown: true },
-      super: { name: "Colère de l'oni", clip: "Sword_Heavy_Combo", startup: 10, active: 30, recovery: 28, damage: 330, reach: [-0.2, 1.8], hitstun: 40, blockstun: 20, push: 1.3, lunge: 1.8, hits: 5, armor: true, knockdown: true },
+      super: { name: "Festin de l'oni", clip: "Push_Loop", startup: 5, active: 3, recovery: 36, damage: 380, reach: [0, 1], hitstun: 40, blockstun: 0, push: 1.4, lunge: 1.6, grab: true, invuln: [0, 5], knockdown: true },
     },
   },
   ayame: {
     name: "Ayame",
     title: "La danseuse aux kunaï",
-    description: "Kunoichi vive et acrobatique : elle sème des kunaï enflammés, tourbillonne au ras du sol et s'envole en vrille.",
+    description: "Kunoichi vive et acrobatique : elle sème des kunaï enflammés, tourbillonne au ras du sol, s'envole en vrille et fait pleuvoir une floraison de lames.",
     quote: "Tu regardais mes kunaï. Il fallait regarder mes pieds.",
     look: { model: "duel_ayame", height: 1.64 },
     idle: "Sword_Idle",
@@ -383,15 +388,15 @@ const DATA: Record<FighterId, FighterData> = {
       light: { name: "Paume vive", clip: "Punch_Jab", startup: 4, active: 3, recovery: 8, damage: 44, reach: [0.3, 1.2], hitstun: 15, blockstun: 9, push: 0.3 },
       heavy: { name: "Coup de talon", clip: "Melee_Hook", startup: 9, active: 4, recovery: 15, damage: 95, reach: [0.3, 1.45], hitstun: 21, blockstun: 13, push: 0.55, lunge: 0.4 },
       special: { name: "Kunaï de braise", clip: "OverhandThrow", startup: 10, active: 1, recovery: 20, damage: 75, reach: [0, 0], hitstun: 18, blockstun: 11, push: 0.45, projectile: { speed: 12, life: 90, kind: "fire", size: 0.3, color: "#ff5fa0", model: "duel_kunai" } },
-      tech: { name: "Tourbillon pourpre", clip: "Slide_Start", startup: 7, active: 12, recovery: 18, damage: 95, reach: [0, 1.3], hitstun: 26, blockstun: 12, push: 0.6, lunge: 2.6, knockdown: true },
+      tech: { name: "Tourbillon pourpre", clip: "Slide_Start", startup: 7, active: 12, recovery: 18, damage: 95, reach: [0, 1.3], hitstun: 22, blockstun: 12, push: 0.6, lunge: 2.6, level: "low", hits: 2, knockdown: true },
       rise: { name: "Vol de l'iris", clip: "NinjaJump_Start", startup: 2, active: 18, recovery: 22, damage: 118, reach: [-0.3, 1.1], hitstun: 28, blockstun: 14, push: 0.8, launch: 10, hits: 3, invuln: [0, 6], knockdown: true },
-      super: { name: "Floraison de lames", clip: "Sword_Heavy_Combo", startup: 6, active: 26, recovery: 22, damage: 285, reach: [0.2, 1.5], hitstun: 40, blockstun: 20, push: 1, lunge: 2, hits: 5, invuln: [0, 8], knockdown: true },
+      super: { name: "Floraison de lames", clip: "OverhandThrow", startup: 8, active: 25, recovery: 24, damage: 285, reach: [0, 0], hitstun: 40, blockstun: 16, push: 1, hits: 5, invuln: [0, 10], knockdown: true, projectile: { speed: 13, life: 80, kind: "fire", size: 0.35, color: "#ff5fa0", model: "duel_kunai", y: 1.1 } },
     },
   },
   goro: {
     name: "Gorō",
     title: "Le ronin écarlate",
-    description: "Colosse aux cornes de démon : ses coups d'épaule encaissent tout et son poing de lave fend la garde.",
+    description: "Colosse aux cornes de démon : ses coups d'épaule encaissent tout, son poing de lave fend la garde et sa colère du volcan entre en éruption tout autour de lui.",
     quote: "Ces cornes ne sont pas là pour faire joli.",
     look: { model: "duel_ronin", height: 1.92 },
     idle: "Idle_Shield_Loop",
@@ -407,15 +412,15 @@ const DATA: Record<FighterId, FighterData> = {
       light: { name: "Revers de poing", clip: "Punch_Jab", startup: 7, active: 3, recovery: 11, damage: 62, reach: [0.3, 1.35], hitstun: 16, blockstun: 10, push: 0.4 },
       heavy: { name: "Massue", clip: "Punch_Cross", startup: 15, active: 5, recovery: 20, damage: 160, reach: [0.3, 1.6], hitstun: 25, blockstun: 17, push: 0.9, knockdown: true },
       special: { name: "Charge du taureau", clip: "Shield_Dash", startup: 13, active: 10, recovery: 22, damage: 130, reach: [0.2, 1.3], hitstun: 28, blockstun: 18, push: 1.2, lunge: 2.2, armor: true, knockdown: true },
-      tech: { name: "Poing de lave", clip: "Palms_Thrust", startup: 16, active: 1, recovery: 22, damage: 105, reach: [0, 0], hitstun: 24, blockstun: 16, push: 0.8, armor: true, projectile: { speed: 6.5, life: 120, kind: "fire", size: 0.6, color: "#ff5a36", y: 1.3 } },
+      tech: { name: "Poing de lave", clip: "Palms_Thrust", startup: 16, active: 1, recovery: 22, damage: 105, reach: [0, 0], hitstun: 22, blockstun: 16, push: 0.8, armor: true, guardCrush: 3, projectile: { speed: 6.5, life: 120, kind: "fire", size: 0.6, color: "#ff5a36", y: 1.2 } },
       rise: { name: "Corne montante", clip: "Melee_Hook", startup: 5, active: 10, recovery: 26, damage: 145, reach: [0.1, 1.3], hitstun: 30, blockstun: 18, push: 0.9, launch: 6, armor: true, knockdown: true },
-      super: { name: "Colère du volcan", clip: "Sword_Heavy_Combo", startup: 10, active: 30, recovery: 28, damage: 350, reach: [-0.3, 1.8], hitstun: 40, blockstun: 22, push: 1.3, lunge: 1.6, hits: 5, armor: true, knockdown: true },
+      super: { name: "Colère du volcan", clip: "Shield_OneShot", startup: 8, active: 30, recovery: 30, damage: 350, reach: [-1.4, 1.6], hitstun: 40, blockstun: 20, push: 1.4, hits: 5, armor: true, guardCrush: 2, knockdown: true },
     },
   },
   rin: {
     name: "Rin",
     title: "La griffe du singe",
-    description: "Acrobate du kung-fu : ses coups de pied fouettent de loin et sa queue de singe la relance en plein saut.",
+    description: "Acrobate du kung-fu : ses coups de pied fouettent de loin, son bond de la branche retombe sur une garde basse et sa danse du roi singe la relance en plein saut.",
     quote: "Trop lent pour attraper un singe !",
     look: { model: "duel_martial", height: 1.66 },
     idle: "Sword_Idle",
@@ -430,16 +435,16 @@ const DATA: Record<FighterId, FighterData> = {
     moves: {
       light: { name: "Paume du singe", clip: "Punch_Jab", startup: 5, active: 3, recovery: 9, damage: 46, reach: [0.3, 1.3], hitstun: 15, blockstun: 9, push: 0.3 },
       heavy: { name: "Fouet du pied", clip: "Melee_Hook", startup: 10, active: 5, recovery: 16, damage: 100, reach: [0.3, 1.65], hitstun: 22, blockstun: 14, push: 0.6 },
-      special: { name: "Bond de la branche", clip: "Roll", startup: 6, active: 10, recovery: 14, damage: 82, reach: [0, 1.1], hitstun: 22, blockstun: 12, push: 0.6, lunge: 3, invuln: [0, 12] },
+      special: { name: "Bond de la branche", clip: "NinjaJump_Start", startup: 8, active: 10, recovery: 16, damage: 88, reach: [0, 1.2], hitstun: 21, blockstun: 11, push: 0.6, lunge: 2.6, launch: 6, level: "high" },
       tech: { name: "Griffe de vent", clip: "Spell_Simple_Shoot", startup: 13, active: 1, recovery: 22, damage: 88, reach: [0, 0], hitstun: 20, blockstun: 13, push: 0.5, projectile: { speed: 9, life: 120, kind: "orb", size: 0.4, color: "#ffb02e" } },
       rise: { name: "Saut du roi singe", clip: "NinjaJump_Start", startup: 2, active: 18, recovery: 22, damage: 122, reach: [-0.3, 1.15], hitstun: 28, blockstun: 14, push: 0.8, launch: 10, hits: 3, invuln: [0, 6], knockdown: true },
-      super: { name: "Cent griffes", clip: "Sword_Heavy_Combo", startup: 7, active: 28, recovery: 24, damage: 295, reach: [0.2, 1.65], hitstun: 40, blockstun: 20, push: 1.1, lunge: 2.2, hits: 5, invuln: [0, 8], knockdown: true },
+      super: { name: "Danse du roi singe", clip: "NinjaJump_Start", startup: 5, active: 30, recovery: 24, damage: 295, reach: [-0.4, 1.4], hitstun: 40, blockstun: 20, push: 1.1, lunge: 2.4, launch: 9, hits: 6, invuln: [0, 10], knockdown: true },
     },
   },
   vesna: {
     name: "Vesna",
     title: "La chasseresse ailée",
-    description: "Traqueuse au manteau de plumes : elle harcèle à distance, plonge du ciel et achève au couteau de chasse.",
+    description: "Traqueuse au manteau de plumes : son tir du faucon file au-dessus des têtes baissées, son collet attend au sol qui s'avance et sa furie fait tomber une tempête de plumes.",
     quote: "La proie ne voit jamais le ciel tomber.",
     look: { model: "duel_huntress", height: 1.72 },
     idle: "Sword_Idle",
@@ -454,10 +459,10 @@ const DATA: Record<FighterId, FighterData> = {
     moves: {
       light: { name: "Couteau de chasse", clip: "Sword_Regular_A", startup: 5, active: 3, recovery: 9, damage: 46, reach: [0.3, 1.25], hitstun: 15, blockstun: 9, push: 0.3 },
       heavy: { name: "Crosse", clip: "Melee_Hook", startup: 11, active: 5, recovery: 17, damage: 104, reach: [0.3, 1.5], hitstun: 22, blockstun: 14, push: 0.7 },
-      special: { name: "Plume d'acier", clip: "OverhandThrow", startup: 10, active: 1, recovery: 18, damage: 74, reach: [0, 0], hitstun: 19, blockstun: 11, push: 0.4, projectile: { speed: 11, life: 100, kind: "star", size: 0.35 } },
-      tech: { name: "Tir du faucon", clip: "Spell_Simple_Shoot", startup: 14, active: 1, recovery: 22, damage: 92, reach: [0, 0], hitstun: 22, blockstun: 14, push: 0.6, projectile: { speed: 14, life: 90, kind: "bolt", size: 0.35, y: 1.35 } },
+      special: { name: "Tir du faucon", clip: "Spell_Simple_Shoot", startup: 12, active: 1, recovery: 20, damage: 84, reach: [0, 0], hitstun: 20, blockstun: 12, push: 0.5, projectile: { speed: 14, life: 90, kind: "bolt", size: 0.35, y: 1.35 } },
+      tech: { name: "Collet de chasse", clip: "OverhandThrow", startup: 14, active: 1, recovery: 20, damage: 90, reach: [0, 0], hitstun: 24, blockstun: 14, push: 0.6, level: "low", knockdown: true, projectile: { speed: 0, life: 240, kind: "wave", size: 0.5, y: 0.3, at: 2.6 } },
       rise: { name: "Piqué du rapace", clip: "NinjaJump_Start", startup: 3, active: 16, recovery: 22, damage: 118, reach: [-0.3, 1.15], hitstun: 28, blockstun: 14, push: 0.8, launch: 9, hits: 2, invuln: [0, 6], knockdown: true },
-      super: { name: "Tempête de plumes", clip: "Sword_Heavy_Combo", startup: 8, active: 28, recovery: 24, damage: 290, reach: [0.2, 1.7], hitstun: 40, blockstun: 20, push: 1.1, lunge: 2, hits: 5, invuln: [0, 8], knockdown: true },
+      super: { name: "Tempête de plumes", clip: "OverhandThrow", startup: 9, active: 25, recovery: 24, damage: 290, reach: [0, 0], hitstun: 40, blockstun: 16, push: 1, hits: 5, invuln: [0, 10], knockdown: true, projectile: { speed: 12, life: 90, kind: "star", size: 0.4 } },
     },
   },
   taila: {
@@ -511,7 +516,7 @@ const DATA: Record<FighterId, FighterData> = {
   diane: {
     name: "Diane",
     title: "La chevalière du serment",
-    description: "Lame longue et garde de fer : elle tient la distance, perce les assauts et frappe d'un estoc de lumière.",
+    description: "Lame longue et garde de fer : son estoc perce les assauts et use la garde, sa lame de lumière glisse sur le sol et son jugement d'argent frappe de très loin.",
     quote: "J'ai juré de ne jamais reculer. Tu viens de voir pourquoi.",
     look: { model: "duel_knight", height: 1.74 },
     idle: "Sword_Idle",
@@ -526,10 +531,10 @@ const DATA: Record<FighterId, FighterData> = {
     moves: {
       light: { name: "Taille rapide", clip: "Sword_Regular_A", startup: 6, active: 3, recovery: 10, damage: 52, reach: [0.3, 1.45], hitstun: 15, blockstun: 10, push: 0.35 },
       heavy: { name: "Fendoir", clip: "Sword_Regular_C", startup: 13, active: 5, recovery: 19, damage: 135, reach: [0.3, 1.75], hitstun: 24, blockstun: 16, push: 0.8, knockdown: true },
-      special: { name: "Estoc du serment", clip: "Sword_Dash", startup: 10, active: 10, recovery: 20, damage: 110, reach: [0.1, 1.5], hitstun: 24, blockstun: 14, push: 0.8, lunge: 2.6, armor: true },
+      special: { name: "Estoc du serment", clip: "Sword_Dash", startup: 10, active: 10, recovery: 20, damage: 110, reach: [0.1, 1.5], hitstun: 22, blockstun: 15, push: 0.8, lunge: 2.6, armor: true, guardCrush: 2 },
       tech: { name: "Lame de lumière", clip: "Sword_Regular_B", startup: 15, active: 1, recovery: 22, damage: 96, reach: [0, 0], hitstun: 22, blockstun: 14, push: 0.6, projectile: { speed: 8, life: 110, kind: "wave", size: 0.6, y: 0.9 } },
       rise: { name: "Bouclier montant", clip: "Shield_OneShot", startup: 4, active: 10, recovery: 24, damage: 120, reach: [0.1, 1.2], hitstun: 28, blockstun: 16, push: 0.8, launch: 7, invuln: [0, 5], knockdown: true },
-      super: { name: "Jugement d'argent", clip: "Sword_Heavy_Combo", startup: 8, active: 30, recovery: 26, damage: 320, reach: [0.2, 1.85], hitstun: 40, blockstun: 22, push: 1.2, lunge: 2, hits: 5, invuln: [0, 8], knockdown: true },
+      super: { name: "Jugement d'argent", clip: "Sword_Heavy_Combo", startup: 10, active: 20, recovery: 30, damage: 320, reach: [0.2, 2.8], hitstun: 40, blockstun: 20, push: 1.3, hits: 3, armor: true, invuln: [0, 10], knockdown: true },
     },
   },
 };
