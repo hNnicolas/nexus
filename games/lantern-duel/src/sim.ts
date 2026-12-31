@@ -1,4 +1,4 @@
-import { FIGHTERS, type FighterDef, type FighterId, type Move, type MoveId } from "./fighters";
+import { EX_OF, FIGHTERS, type FighterDef, type FighterId, type Move, type MoveId } from "./fighters";
 
 export const FPS = 60;
 const DT = 1 / FPS;
@@ -6,6 +6,8 @@ export const STAGE_HALF = 7;
 export const ROUND_SECONDS = 99;
 export const ROUNDS_TO_WIN = 2;
 export const METER_MAX = 1000;
+/** Technique renforcée : un quart de jauge. */
+export const EX_COST = 250;
 const GRAVITY = 30;
 const BODY = 0.45;
 const INTRO_FRAMES = 90;
@@ -328,6 +330,7 @@ function motion(f: Fighter, frame: number, steps: number[][], window: number): n
 }
 
 const QCF = [[1, 2], [3, 6]];
+const QCB = [[2, 3], [1, 4]];
 /** Avant bref, bas, bas-avant : l'avant initial doit être un appui, pas une marche, pour ne pas voler le quart de cercle. */
 function dragon(f: Fighter, frame: number) {
   const hit = motion(f, frame, [[6], [1, 2], [3, 6]], 14);
@@ -341,18 +344,23 @@ function wantedMove(f: Fighter, input: number, frame: number): MoveId | null {
   const b = f.buffer.btn;
   if (b & Btn.super && f.meter >= METER_MAX) return "super";
   if (b & Btn.light && b & Btn.heavy) return "throw";
-  if (b & Btn.rise) return "rise";
-  if (b & Btn.tech) return "tech";
+  // Coup fort appuyé avec la technique : version renforcée, si la jauge le permet.
+  const ex = (id: MoveId): MoveId => (b & Btn.heavy && f.meter >= EX_COST ? (EX_OF[id] ?? id) : id);
+  if (b & Btn.rise) return ex("rise");
+  if (b & Btn.tech) return ex("tech");
+  const fwd = (input & (f.facing === 1 ? Btn.right : Btn.left)) !== 0;
   if (b & Btn.special) {
     if (f.meter >= METER_MAX && motion(f, frame, [...QCF, ...QCF], 30)) return "super";
-    if (dragon(f, frame)) return "rise";
-    if (motion(f, frame, QCF, 14)) return "tech";
-    // Raccourcis sans manipulation : bas + spéciale, avant + spéciale.
-    if (input & Btn.down) return "rise";
-    return input & (f.facing === 1 ? Btn.right : Btn.left) ? "tech" : "special";
+    if (dragon(f, frame)) return ex("rise");
+    if (motion(f, frame, QCF, 14)) return ex("tech");
+    if (motion(f, frame, QCB, 14)) return ex("rev");
+    // Raccourcis sans manipulation : bas, avant ou arrière + spéciale.
+    if (input & Btn.down) return ex("rise");
+    if (fwd) return ex("tech");
+    return ex(input & (f.facing === 1 ? Btn.left : Btn.right) ? "rev" : "special");
   }
   const low = (input & Btn.down) !== 0;
-  if (b & Btn.heavy) return low ? "sweep" : "heavy";
+  if (b & Btn.heavy) return low ? "sweep" : fwd ? "command" : "heavy";
   if (b & Btn.light) return low ? "low" : "light";
   return null;
 }
@@ -364,6 +372,7 @@ const inThrowRange = (f: Fighter, o: Fighter) => Math.abs(o.x - f.x) <= BODY * 2
 function startMove(m: Match, i: 0 | 1, id: MoveId, events: MatchEvent[], input = 0) {
   const f = m.f[i];
   if (id === "super") f.meter = 0;
+  else if (f.def.moves[id].ex) f.meter -= EX_COST;
   if (id === "throw") f.throwBack = (input & (f.facing === 1 ? Btn.left : Btn.right)) !== 0;
   f.chain = f.state === "attack" && f.connected ? f.chain + 1 : 0;
   f.reversal = f.state !== "jump" && f.freed <= REVERSAL_WINDOW;
@@ -383,7 +392,7 @@ function startMove(m: Match, i: 0 | 1, id: MoveId, events: MatchEvent[], input =
   events.push({ type: "attack", who: i, move: id });
 }
 
-const RANK: Record<MoveId, number> = { light: 0, low: 0, heavy: 1, sweep: 1, special: 2, tech: 2, rise: 2, super: 3, throw: 9 };
+const RANK: Record<MoveId, number> = { light: 0, low: 0, heavy: 1, sweep: 1, command: 1, special: 2, tech: 2, rise: 2, rev: 2, exSpecial: 2, exTech: 2, exRise: 2, exRev: 2, super: 3, throw: 9 };
 
 /**
  * Enchaînements, sur un coup qui a porté (même en garde) : coups rapides en chaîne, puis coup fort,
@@ -393,7 +402,7 @@ function canCancel(f: Fighter, next: MoveId) {
   if (f.state !== "attack" || !f.move || !f.connected) return false;
   const mv = f.def.moves[f.move];
   if (f.t < mv.startup || f.t > mv.startup + mv.active + CANCEL_WINDOW) return false;
-  if (next === "throw" || f.move === "throw" || f.move === "sweep") return false;
+  if (next === "throw" || f.move === "throw" || f.move === "sweep" || f.move === "command") return false;
   if (next === "super") return f.move !== "super";
   // Coups rapides, debout ou bas, en chaîne : trois au plus.
   if (RANK[f.move] === 0) return RANK[next] > 0 || f.chain < LIGHT_CHAIN - 1;
@@ -834,12 +843,15 @@ function moveProjectiles(m: Match, inputs: [number, number], events: MatchEvent[
     const owner = m.f[p.owner];
     if (pj.back && p.life < pj.life / 2 && Math.abs(p.x - owner.x) < BODY) p.life = 0;
   }
-  // Deux projectiles qui se croisent s'annulent ; celui d'une furie passe à travers les autres.
+  // Deux projectiles qui se croisent s'annulent ; celui d'une furie passe à travers les autres, un renforcé à travers les ordinaires.
+  const power = (p: Projectile) => (p.move === "super" ? 2 : m.f[p.owner].def.moves[p.move].ex ? 1 : 0);
   for (const p of list)
     for (const q of list)
       if (p !== q && p.owner !== q.owner && p.life > 0 && q.life > 0 && Math.abs(p.x - q.x) < 0.5) {
-        if (p.move !== "super" || q.move === "super") p.life = 0;
-        if (q.move !== "super" || p.move === "super") q.life = 0;
+        const pp = power(p);
+        const qp = power(q);
+        if (pp <= qp) p.life = 0;
+        if (qp <= pp) q.life = 0;
         events.push({ type: "clash", x: (p.x + q.x) / 2, y: p.y });
       }
   for (const p of list) {

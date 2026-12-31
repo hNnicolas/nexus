@@ -2,7 +2,7 @@ import { DUEL_MASK_MAX } from "@nexus/shared-types";
 import { describe, expect, it } from "vitest";
 import { cpuInput, createCpu, dummyInput } from "./ai";
 import { FIGHTER_IDS, FIGHTERS, type FighterId } from "./fighters";
-import { Btn, FPS, GUARD_MAX, INTRO_FIRST, METER_MAX, TAUNT_FRAMES, ROUND_SECONDS, STUN_MAX, createMatch, stepMatch, type Match, type MatchEvent } from "./sim";
+import { Btn, EX_COST, FPS, GUARD_MAX, INTRO_FIRST, METER_MAX, TAUNT_FRAMES, ROUND_SECONDS, STUN_MAX, createMatch, stepMatch, type Match, type MatchEvent } from "./sim";
 
 const fight = (p1: FighterId = "tetsu", p2: FighterId = "brann") => {
   const m = createMatch(p1, p2);
@@ -209,6 +209,59 @@ describe("duel", () => {
     const seq3 = [...Array(20).fill(Btn.right), Btn.down, Btn.down | Btn.right, Btn.right | Btn.special];
     const ev3 = run(walk, (k) => [seq3[k] ?? 0, 0], 40);
     expect(ev3.find((e) => e.type === "attack")).toMatchObject({ move: "tech" });
+  });
+
+  it("quart de cercle arrière ou arrière + spéciale : la technique du revers ; avant + fort : le coup de commande", () => {
+    const qcb = fight("tetsu", "brann");
+    qcb.f[1].x = qcb.f[0].x + 5;
+    const seq = [Btn.down, Btn.down, Btn.down | Btn.left, Btn.down | Btn.left, Btn.left, Btn.left | Btn.special];
+    expect(run(qcb, (k) => [seq[k] ?? 0, 0], 40).find((e) => e.type === "attack")).toMatchObject({ move: "rev" });
+
+    const back = fight("tetsu", "brann");
+    back.f[1].x = back.f[0].x + 5;
+    expect(run(back, (k) => [k === 0 ? Btn.left | Btn.special : 0, 0], 20).find((e) => e.type === "attack")).toMatchObject({ move: "rev" });
+
+    const cmd = fight("tetsu", "brann");
+    cmd.f[1].x = cmd.f[0].x + 5;
+    expect(run(cmd, (k) => [k < 3 ? Btn.right : k === 3 ? Btn.right | Btn.heavy : 0, 0], 20).find((e) => e.type === "attack")).toMatchObject({ move: "command" });
+    expect(FIGHTERS.tetsu.moves.command.level).toBe("high");
+  });
+
+  it("spéciale + fort renforce la technique contre un quart de jauge, sinon reste ordinaire", () => {
+    const ex = fight("tetsu", "brann");
+    ex.f[1].x = ex.f[0].x + 5;
+    ex.f[0].meter = 400;
+    const ev = run(ex, (k) => [k === 0 ? Btn.right | Btn.special | Btn.heavy : 0, 0], 20);
+    expect(ev.find((e) => e.type === "attack")).toMatchObject({ move: "exTech" });
+    expect(ex.f[0].meter).toBeLessThanOrEqual(400 - EX_COST + 20);
+
+    const poor = fight("tetsu", "brann");
+    poor.f[1].x = poor.f[0].x + 5;
+    poor.f[0].meter = EX_COST - 1;
+    expect(run(poor, (k) => [k === 0 ? Btn.right | Btn.special | Btn.heavy : 0, 0], 20).find((e) => e.type === "attack")).toMatchObject({ move: "tech" });
+  });
+
+  it("chaque combattant a une technique du revers et un coup de commande, et leurs versions renforcées sont plus fortes", () => {
+    for (const id of FIGHTER_IDS) {
+      const mv = FIGHTERS[id].moves;
+      expect(mv.rev.name, id).toBeTruthy();
+      expect(mv.command.name, id).toBeTruthy();
+      for (const [base, ex] of [["special", "exSpecial"], ["tech", "exTech"], ["rise", "exRise"], ["rev", "exRev"]] as const) {
+        expect(mv[ex].damage, `${id} ${ex}`).toBeGreaterThan(mv[base].damage);
+        expect(mv[ex].startup, `${id} ${ex}`).toBeLessThanOrEqual(mv[base].startup);
+      }
+    }
+    const names = FIGHTER_IDS.flatMap((id) => [FIGHTERS[id].moves.rev.name, FIGHTERS[id].moves.command.name]);
+    expect(new Set(names).size).toBe(names.length);
+  });
+
+  it("un tir renforcé traverse un tir ordinaire", () => {
+    const m = fight("tetsu", "sora");
+    m.f[1].x = m.f[0].x + 7;
+    m.f[0].meter = METER_MAX / 2;
+    const ev = run(m, (k) => [k === 0 ? Btn.right | Btn.special | Btn.heavy : 0, k === 0 ? Btn.special : 0], 60);
+    expect(ev.some((e) => e.type === "clash")).toBe(true);
+    expect(m.projectiles.some((p) => p.owner === 0) || ev.some((e) => e.type === "hit" && e.who === 0)).toBe(true);
   });
 
   it("esquive sur un double appui, mais pas en marchant", () => {

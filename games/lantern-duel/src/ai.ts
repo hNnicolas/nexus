@@ -1,4 +1,4 @@
-import { Btn, KNOCKDOWN, METER_MAX, type Match } from "./sim";
+import { Btn, EX_COST, KNOCKDOWN, METER_MAX, type Match } from "./sim";
 
 export type Difficulty = "easy" | "normal" | "hard";
 
@@ -62,6 +62,9 @@ export function cpuInput(m: Match, me: 0 | 1, c: Cpu): number {
   const lightReach = moves.light.reach[1];
   const ranged = !!moves.special.projectile;
   const techRanged = !!moves.tech.projectile;
+  const rev = moves.rev;
+  // Coup fort ajouté à la technique : version renforcée, quand la jauge le permet sans entamer une furie proche.
+  const exBtn = () => (f.meter >= EX_COST && f.meter < METER_MAX - EX_COST / 2 && rand(c) < lv.combo * 0.4 ? Btn.heavy : 0);
 
   // Adversaire étourdi ou garde brisée : s'approcher et placer le plus gros enchaînement.
   if ((o.state === "dizzy" || o.state === "broken") && rand(c) < lv.combo + 0.1) {
@@ -78,12 +81,16 @@ export function cpuInput(m: Match, me: 0 | 1, c: Cpu): number {
     c.wait = 2;
     if (f.meter >= METER_MAX && f.move !== "super" && rand(c) < 0.5) return press(Btn.super);
     if (f.move === "light" || f.move === "low") return press(f.chain < 1 && rand(c) < 0.6 ? Btn.light : Btn.heavy);
-    if (f.move === "heavy") return press(rand(c) < 0.5 ? fwd | Btn.special : Btn.special);
+    if (f.move === "heavy") {
+      const r = rand(c);
+      return press((r < 0.4 ? fwd | Btn.special : r < 0.7 && !rev.projectile && !rev.counter ? back | Btn.special : Btn.special) | exBtn());
+    }
   }
   // Parade : un coup au corps à corps qui part de près se renvoie.
   if (o.state === "attack" && omv && !omv.projectile && !omv.grab && o.t < omv.startup - 2 && dist < omv.reach[1] + 0.5 && rand(c) < lv.read * 0.5) {
     if (moves.super.counter && f.meter >= METER_MAX) return press(Btn.super);
     if (moves.tech.counter) return press(fwd | Btn.special);
+    if (rev.counter) return press(back | Btn.special);
   }
   // Ruée qui traverse : passe dans le dos d'un adversaire à mi-distance.
   if (moves.special.through && dist > 1.4 && dist < 3 && rand(c) < lv.attack * 0.3) return press(Btn.special);
@@ -97,13 +104,19 @@ export function cpuInput(m: Match, me: 0 | 1, c: Cpu): number {
     const r = rand(c);
     // Au contact : projection, coups bas pour passer une garde debout, balayage.
     if (dist < 1.25 && r < lv.attack * 0.25) return press(Btn.light | Btn.heavy);
+    // Coup plongeant contre une garde basse.
+    if ((o.state === "crouch" || (o.state === "block" && (o.prev & Btn.down) !== 0)) && r < lv.attack * 0.45) return press(fwd | Btn.heavy);
     if (r < lv.attack * 0.6) return press(rand(c) < 0.35 ? Btn.down | Btn.light : Btn.light);
     if (r < lv.attack) return press(rand(c) < 0.25 ? Btn.down | Btn.heavy : rand(c) < 0.7 ? Btn.heavy : Btn.special);
     if (r < lv.attack + 0.15) return (c.hold = back);
     return (c.hold = back | Btn.down);
   }
   if ((ranged || techRanged) && dist > 3.5 && rand(c) < lv.attack * 0.7) return press(techRanged && (!ranged || rand(c) < 0.5) ? fwd | Btn.special : Btn.special);
-  if (!techRanged && dist > 1.6 && dist < 3.2 && rand(c) < lv.attack * 0.3) return press(fwd | Btn.special);
+  if (!techRanged && dist > 1.6 && dist < 3.2 && rand(c) < lv.attack * 0.3) return press(fwd | Btn.special | exBtn());
+  // Technique du revers : tir ou piège à distance, ruée à mi-distance.
+  if (rev.projectile && dist > 2.6 && rand(c) < lv.attack * 0.35) return press(back | Btn.special | exBtn());
+  if (!rev.projectile && !rev.counter && (rev.lunge ?? 0) > 0.6 && dist > 1.4 && dist < 1.4 + (rev.lunge ?? 0) && rand(c) < lv.attack * 0.25) return press(back | Btn.special | exBtn());
+  if (dist > 1.2 && dist < moves.command.reach[1] + (moves.command.lunge ?? 0) && rand(c) < lv.attack * 0.12) return press(fwd | Btn.heavy);
   if (dist > 4 && rand(c) < 0.1) return (c.hold = Btn.up | fwd);
   if (dist < moves.heavy.reach[1] + 0.3 && rand(c) < lv.attack * 0.5) return press(Btn.heavy);
   return (c.hold = rand(c) < 0.85 ? fwd : back);

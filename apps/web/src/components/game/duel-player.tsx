@@ -104,7 +104,10 @@ function MoveList({ id }: { id: FighterId }) {
     [own(m.special), "L"],
     [own(m.tech), "U, ou ↓ ↘ → puis L"],
     [own(m.rise), "I, ou → ↓ ↘ puis L"],
+    [own(m.rev), "↓ ↙ ← puis L, ou ← + L"],
+    [own(m.command), "→ + K"],
     [own(m.super), "P, ou J + K à distance, jauge pleine"],
+    ["Technique renforcée", "K en même temps que la technique (L, U ou I) : plus forte, un coup de plus, un quart de jauge"],
     [m.low.name, "S + J"],
     [m.sweep.name, "S + K (met au sol)"],
     [m.throw.name, "J + K au contact (arrière : derrière soi)"],
@@ -494,7 +497,7 @@ export function DuelPlayer({ online }: { online?: OnlineFight } = {}) {
               </h2>
               <dl className="mt-2 grid gap-x-6 gap-y-1 sm:grid-cols-[auto_1fr]">
                 <dt className="text-silver">Joueur 1</dt>
-                <dd>ZQSD ou WASD pour bouger{setup.mode !== "versus" ? " (ou les flèches)" : ""}, J coup rapide, K coup fort, L spéciale, U technique, I technique d’envol, O garde, P furie, Y provocation, J + K projection au contact</dd>
+                <dd>ZQSD ou WASD pour bouger{setup.mode !== "versus" ? " (ou les flèches)" : ""}, J coup rapide, K coup fort, L spéciale, U technique, I technique d’envol, arrière + L technique du revers, avant + K coup plongeant, K avec une technique pour la renforcer (un quart de jauge), O garde, P furie, Y provocation, J + K projection au contact</dd>
                 {setup.mode === "versus" && (
                   <>
                     <dt className="text-silver">Joueur 2</dt>
@@ -554,8 +557,8 @@ export function DuelPlayer({ online }: { online?: OnlineFight } = {}) {
       />
       <p id={helpId} className="sr-only">
         {online
-          ? "ZQSD ou les flèches pour bouger, S pour s’accroupir, J, K et L pour attaquer, U et I pour les techniques, P pour la furie, J + K au contact pour projeter, Y pour provoquer. O ou reculer pour se mettre en garde, avec bas pour la garde basse, O + direction pour esquiver. Duel en ligne : pas de pause."
-          : "Joueur 1 : ZQSD pour bouger, S pour s’accroupir, J, K et L pour attaquer, U et I pour les techniques, P pour la furie, J + K au contact pour projeter, Y pour provoquer. O ou reculer pour se mettre en garde, avec bas pour la garde basse, O + direction pour esquiver. Les coups qui portent s’enchaînent : rapide, fort, puis technique. En entraînement, R enregistre une séquence du partenaire et T la fait rejouer. Échap pour la pause."}
+          ? "ZQSD ou les flèches pour bouger, S pour s’accroupir, J, K et L pour attaquer, U et I pour les techniques, arrière + L pour la technique du revers, avant + K pour le coup plongeant, K en même temps qu’une technique pour la renforcer, P pour la furie, J + K au contact pour projeter, Y pour provoquer. O ou reculer pour se mettre en garde, avec bas pour la garde basse, O + direction pour esquiver. Duel en ligne : pas de pause."
+          : "Joueur 1 : ZQSD pour bouger, S pour s’accroupir, J, K et L pour attaquer, U et I pour les techniques, arrière + L pour la technique du revers, avant + K pour le coup plongeant, K en même temps qu’une technique pour la renforcer, P pour la furie, J + K au contact pour projeter, Y pour provoquer. O ou reculer pour se mettre en garde, avec bas pour la garde basse, O + direction pour esquiver. Les coups qui portent s’enchaînent : rapide, fort, puis technique. En entraînement, R enregistre une séquence du partenaire et T la fait rejouer. Échap pour la pause."}
       </p>
 
       {a && b && phase !== "loading" && (
