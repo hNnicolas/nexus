@@ -144,6 +144,9 @@ export type RoundHow = "ko" | "perfect" | "super" | "time" | "draw";
 export interface RoundResult {
   winner: 0 | 1 | null;
   how: RoundHow;
+  /** Part de santé restante au vainqueur (0 sur une égalité) et secondes restantes au chrono. */
+  life: number;
+  time: number;
 }
 
 export interface Match {
@@ -859,7 +862,7 @@ function endRound(m: Match, loser: 0 | 1 | null, timeout: boolean, events: Match
   m.winner = loser === null ? null : ((1 - loser) as 0 | 1);
   const w = m.winner === null ? null : m.f[m.winner];
   const how: RoundHow = loser === null ? "draw" : w && w.hp >= w.def.health ? "perfect" : timeout ? "time" : m.finisher === "super" ? "super" : "ko";
-  m.results.push({ winner: m.winner, how });
+  m.results.push({ winner: m.winner, how, life: w ? Math.max(0, w.hp) / w.def.health : 0, time: timeout ? 0 : timerSeconds(m) });
   events.push({ type: "ko", loser, timeout, how });
   if (loser !== null) {
     const l = m.f[loser];

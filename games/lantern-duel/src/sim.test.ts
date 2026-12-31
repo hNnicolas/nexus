@@ -498,7 +498,7 @@ describe("fins de manche et données d'image", () => {
     m.f[1].x = m.f[0].x + 1.2;
     const events = run(m, (k) => [k === 0 ? Btn.heavy : 0, 0], 400);
     expect(events.find((e) => e.type === "ko")).toMatchObject({ how: "perfect", loser: 1 });
-    expect(m.results).toEqual([{ winner: 0, how: "perfect" }]);
+    expect(m.results).toEqual([{ winner: 0, how: "perfect", life: 1, time: expect.any(Number) }]);
     // 1 – 0 : la deuxième manche n'est pas encore décisive.
     expect(events.find((e) => e.type === "round" && e.round === 2)).toMatchObject({ final: false });
     m.f[0].rounds = 1;
@@ -520,11 +520,13 @@ describe("fins de manche et données d'image", () => {
     ko.f[1].hp = 1;
     ko.f[1].x = ko.f[0].x + 1.2;
     expect(run(ko, (k) => [k === 0 ? Btn.heavy : 0, 0], 300).find((e) => e.type === "ko")).toMatchObject({ how: "ko" });
+    expect(ko.results.at(-1)!.time).toBeGreaterThan(90);
     const time = fight();
     time.f[1].hp = 100;
     time.f[0].hp = 200;
     time.timer = 2;
     expect(run(time, () => [0, 0], 5).find((e) => e.type === "ko")).toMatchObject({ how: "time", loser: 1 });
+    expect(time.results.at(-1)).toMatchObject({ time: 0, life: 200 / time.f[0].def.health });
     const draw = fight();
     draw.f[0].hp = 0;
     draw.f[1].hp = 0;
