@@ -33,7 +33,7 @@ export function FighterCard({ id, name, checked, onSelect }: { id: FighterId; na
         {checked && <span className="ml-auto text-[#ffb46b]">✓</span>}
       </span>
       <span id={details} className="sr-only">
-        {f.title}. {f.description} {STATS.map((s) => `${s.label} ${f.stats[s.key]} sur 5`).join(", ")}. Techniques : {f.moves.tech.name}, {f.moves.rise.name}.
+        {f.title}. {f.description} {STATS.map((s) => `${s.label} ${f.stats[s.key]} sur 5`).join(", ")}. Techniques : {f.moves.tech.name}, {f.moves.rise.name}, {f.moves.rev.name}.
       </span>
     </label>
   );
@@ -76,7 +76,7 @@ export function FighterSummary({ id }: { id: FighterId }) {
           ))}
         </dl>
         <p className="mt-2 text-xs text-silver">
-          {f.moves.tech.name} · {f.moves.rise.name} · {f.moves.super.name}
+          {f.moves.tech.name} · {f.moves.rise.name} · {f.moves.rev.name} · {f.moves.super.name}
         </p>
       </div>
     </div>

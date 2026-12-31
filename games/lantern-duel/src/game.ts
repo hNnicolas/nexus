@@ -941,7 +941,14 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
       } else if (e.type === "attack") {
         audio.swing();
         // Nom des techniques réservé aux lecteurs d'écran : l'écran reste au combat.
-        if (e.move === "tech" || e.move === "rise" || e.move === "super") announce = match.f[e.who].def.moves[e.move].name;
+        const who = match.f[e.who];
+        const mv = who.def.moves[e.move];
+        if (mv.ex) {
+          // Technique renforcée : éclat doré et mention brève, comme une furie en plus petit.
+          spark(who.x, 1.2, "#ffd76b", 28);
+          say("Renforcé !", 0.6);
+          announce = `${mv.name}, renforcée`;
+        } else if (e.move === "tech" || e.move === "rise" || e.move === "rev" || e.move === "super") announce = mv.name;
       }
       else if (e.type === "projectile") audio.shoot();
       else if (e.type === "clash") {

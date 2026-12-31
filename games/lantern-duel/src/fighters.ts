@@ -40,12 +40,18 @@ export interface Move {
   guardCrush?: number;
   /** Traverse l'adversaire pendant la mise en route et la frappe. */
   through?: boolean;
+  /** Version renforcée d'une technique, payée sur la jauge de furie. */
+  ex?: boolean;
 }
 
-/** `tech` : avant + spéciale, `rise` : bas + spéciale. */
-/** Coups propres à chaque combattant ; `low`, `sweep` et `throw` sont communs, dérivés de ses coups rapide et fort. */
-export type OwnMoveId = "light" | "heavy" | "special" | "tech" | "rise" | "super";
-export type MoveId = OwnMoveId | "low" | "sweep" | "throw";
+/**
+ * Coups propres à chaque combattant. `tech` : quart de cercle avant (ou avant) + spéciale, `rise` : avant, bas, bas-avant (ou bas) + spéciale,
+ * `rev` : quart de cercle arrière (ou arrière) + spéciale, `command` : avant + coup fort.
+ * `low`, `sweep` et `throw` sont communs, dérivés des coups rapide et fort ; les `ex…` renforcent une technique (spéciale + coup fort).
+ */
+export type OwnMoveId = "light" | "heavy" | "special" | "tech" | "rise" | "rev" | "command" | "super";
+export type ExMoveId = "exSpecial" | "exTech" | "exRise" | "exRev";
+export type MoveId = OwnMoveId | ExMoveId | "low" | "sweep" | "throw";
 export type FighterId = "tetsu" | "brann" | "telimia" | "kaede" | "sora" | "shin" | "runa" | "mika" | "elle" | "akane" | "shura" | "ayame" | "goro" | "rin" | "vesna" | "diane" | "taila" | "kayn";
 
 /** Corps et coiffures Quaternius (CC0), tenue peinte et gonflée à partir du squelette. */
@@ -133,6 +139,8 @@ const DATA: Record<FighterId, FighterData> = {
       tech: { name: "Vague de ki", clip: "Palms_Thrust", startup: 13, active: 1, recovery: 22, damage: 95, reach: [0, 0], hitstun: 22, blockstun: 14, push: 0.6, projectile: { speed: 8, life: 120, kind: "fire", size: 0.5, color: "#3a7bff", y: 1.25 } },
       rise: { name: "Poing de l'envol", clip: "Uppercut", startup: 3, active: 14, recovery: 24, damage: 120, reach: [0, 1.1], hitstun: 30, blockstun: 16, push: 0.8, launch: 9, invuln: [0, 8], knockdown: true },
       super: { name: "Vague de l'aube", clip: "Palms_Thrust", startup: 9, active: 18, recovery: 26, damage: 300, reach: [0, 0], hitstun: 40, blockstun: 18, push: 1.2, hits: 4, invuln: [0, 10], knockdown: true, projectile: { speed: 10, life: 120, kind: "fire", size: 0.8, color: "#5b9bff", y: 1.2 } },
+      rev: { name: "Tourbillon du pont", clip: "Kick_SpinCrescent", startup: 9, active: 18, recovery: 18, damage: 120, reach: [0, 1.3], hitstun: 22, blockstun: 12, push: 0.7, lunge: 1.8, hits: 3, through: true, knockdown: true },
+      command: { name: "Revers plongeant", clip: "Backfist", startup: 19, active: 3, recovery: 15, damage: 70, reach: [0.3, 1.4], hitstun: 19, blockstun: 10, push: 0.5, lunge: 0.3, level: "high" },
     },
   },
   brann: {
@@ -162,6 +170,8 @@ const DATA: Record<FighterId, FighterData> = {
       tech: { name: "Étau du docker", clip: "Push_Loop", startup: 8, active: 3, recovery: 30, damage: 180, reach: [0, 0.9], hitstun: 30, blockstun: 0, push: 1.2, lunge: 0.8, grab: true, knockdown: true },
       rise: { name: "Crochet de la grue", clip: "Uppercut", startup: 5, active: 10, recovery: 26, damage: 140, reach: [0.1, 1.3], hitstun: 30, blockstun: 18, push: 0.9, launch: 6, armor: true, knockdown: true },
       super: { name: "Tempête de fer", clip: "Punch_Combo", startup: 10, active: 30, recovery: 28, damage: 340, reach: [-0.4, 1.8], hitstun: 40, blockstun: 20, push: 1.2, lunge: 1.6, hits: 5, armor: true, knockdown: true },
+      rev: { name: "Esquive-crochet", clip: "Body_Hook", startup: 12, active: 4, recovery: 18, damage: 105, reach: [0.2, 1.4], hitstun: 22, blockstun: 14, push: 0.7, lunge: 0.9, invuln: [0, 9] },
+      command: { name: "Swing du docker", clip: "Hook", startup: 16, active: 4, recovery: 20, damage: 120, reach: [0.3, 1.5], hitstun: 24, blockstun: 16, push: 0.8, lunge: 0.6, guardCrush: 2 },
     },
   },
   telimia: {
@@ -189,6 +199,8 @@ const DATA: Record<FighterId, FighterData> = {
       tech: { name: "Pluie de pétales", clip: "Palms_Thrust", startup: 18, active: 1, recovery: 24, damage: 92, reach: [0, 0], hitstun: 24, blockstun: 15, push: 0.7, projectile: { speed: 5, life: 180, kind: "star", size: 0.6, y: 1.75, color: "#ff6f91" } },
       rise: { name: "Corolle", clip: "Kick_Roundhouse", startup: 4, active: 12, recovery: 24, damage: 100, reach: [-0.8, 1.2], hitstun: 26, blockstun: 14, push: 1, launch: 5, invuln: [0, 12], knockdown: true },
       super: { name: "Étreinte des ronces", clip: "Push_Loop", startup: 6, active: 2, recovery: 34, damage: 320, reach: [0, 0.9], hitstun: 40, blockstun: 0, push: 1.2, lunge: 2.4, grab: true, invuln: [0, 6], knockdown: true },
+      rev: { name: "Haie de ronces", clip: "Spell_Simple_Shoot", startup: 16, active: 1, recovery: 24, damage: 80, reach: [0, 0], hitstun: 24, blockstun: 12, push: 0.4, level: "low", knockdown: true, projectile: { speed: 0, life: 150, kind: "wave", size: 0.6, color: "#ff6b9a", at: 2.4, y: 0.3 } },
+      command: { name: "Épine plongeante", clip: "Sword_Regular_B", startup: 20, active: 4, recovery: 16, damage: 75, reach: [0.3, 1.9], hitstun: 20, blockstun: 11, push: 0.5, level: "high" },
     },
   },
 
@@ -219,6 +231,8 @@ const DATA: Record<FighterId, FighterData> = {
       tech: { name: "Faux du vent", clip: "Slide_Start", startup: 7, active: 12, recovery: 18, damage: 90, reach: [0, 1.3], hitstun: 22, blockstun: 12, push: 0.6, lunge: 2.6, level: "low", knockdown: true },
       rise: { name: "Envol de l'hirondelle", clip: "Kick_Side", startup: 2, active: 18, recovery: 22, damage: 120, reach: [-0.3, 1.1], hitstun: 28, blockstun: 14, push: 0.8, launch: 10, hits: 3, invuln: [0, 6], knockdown: true },
       super: { name: "Reflet de l'ombre", clip: "Shield_OneShot", startup: 2, active: 30, recovery: 24, damage: 320, reach: [-0.4, 1.4], hitstun: 40, blockstun: 0, push: 1.2, counter: true, knockdown: true },
+      rev: { name: "Croc de l'ombre", clip: "Kick_Roundhouse", startup: 8, active: 4, recovery: 18, damage: 90, reach: [0.2, 1.4], hitstun: 22, blockstun: 12, push: 0.6, lunge: 1.4, invuln: [0, 6], knockdown: true },
+      command: { name: "Talon de l'ombre", clip: "Kick_Axe", startup: 15, active: 3, recovery: 14, damage: 60, reach: [0.3, 1.4], hitstun: 19, blockstun: 10, push: 0.4, lunge: 0.4, level: "high" },
     },
   },
   sora: {
@@ -247,6 +261,8 @@ const DATA: Record<FighterId, FighterData> = {
       tech: { name: "Shuriken rasant", clip: "OverhandThrow", startup: 13, active: 1, recovery: 22, damage: 84, reach: [0, 0], hitstun: 20, blockstun: 12, push: 0.5, level: "low", projectile: { speed: 11, life: 90, kind: "fire", size: 0.35, color: "#ff7a2f", model: "duel_shuriken", y: 0.35 } },
       rise: { name: "Ressort du toit", clip: "Roll", startup: 3, active: 14, recovery: 24, damage: 105, reach: [0, 1.1], hitstun: 28, blockstun: 14, push: 0.8, launch: 9, invuln: [0, 6], knockdown: true },
       super: { name: "Pluie de shuriken", clip: "OverhandThrow", startup: 12, active: 24, recovery: 24, damage: 270, reach: [0, 0], hitstun: 30, blockstun: 16, push: 0.5, hits: 4, projectile: { speed: 15, life: 70, kind: "bolt", size: 0.3, model: "duel_shuriken" } },
+      rev: { name: "Shuriken retour", clip: "OverhandThrow", startup: 12, active: 1, recovery: 20, damage: 70, reach: [0, 0], hitstun: 18, blockstun: 12, push: 0.4, projectile: { speed: 9, life: 110, kind: "star", size: 0.35, model: "duel_shuriken", back: true } },
+      command: { name: "Double ruade", clip: "Kick_Double", startup: 14, active: 8, recovery: 16, damage: 85, reach: [0.3, 1.5], hitstun: 20, blockstun: 12, push: 0.6, hits: 2, lunge: 0.4 },
     },
   },
   shin: {
@@ -275,6 +291,8 @@ const DATA: Record<FighterId, FighterData> = {
       tech: { name: "Saisie magnétique", clip: "Shield_Dash", startup: 10, active: 3, recovery: 30, damage: 150, reach: [0, 0.9], hitstun: 30, blockstun: 0, push: 1, lunge: 3.2, grab: true, knockdown: true },
       rise: { name: "Réacteur dorsal", clip: "Kick_Front", startup: 3, active: 14, recovery: 26, damage: 125, reach: [0, 1.1], hitstun: 30, blockstun: 16, push: 0.8, launch: 11, invuln: [0, 8], knockdown: true },
       super: { name: "Protocole universel", clip: "Body_Combo", startup: 6, active: 30, recovery: 26, damage: 310, reach: [0.2, 1.5], hitstun: 40, blockstun: 20, push: 1.2, lunge: 3, hits: 6, armor: true, invuln: [0, 6], knockdown: true },
+      rev: { name: "Mine magnétique", clip: "Pistol_Shoot", startup: 14, active: 1, recovery: 22, damage: 85, reach: [0, 0], hitstun: 24, blockstun: 12, push: 0.5, knockdown: true, projectile: { speed: 0, life: 180, kind: "orb", size: 0.5, color: "#5ff2ff", at: 1.9, y: 0.6 } },
+      command: { name: "Marteau pneumatique", clip: "Sword_Regular_C", startup: 20, active: 4, recovery: 18, damage: 95, reach: [0.3, 1.5], hitstun: 21, blockstun: 12, push: 0.6, level: "high", armor: true },
     },
   },
 
@@ -302,6 +320,8 @@ const DATA: Record<FighterId, FighterData> = {
       tech: { name: "Javelot de foudre", clip: "OverhandThrow", startup: 15, active: 1, recovery: 22, damage: 100, reach: [0, 0], hitstun: 22, blockstun: 14, push: 0.7, projectile: { speed: 15, life: 70, kind: "bolt", size: 0.35 } },
       rise: { name: "Bond du loup", clip: "Uppercut_Left", startup: 4, active: 12, recovery: 26, damage: 130, reach: [0, 1.2], hitstun: 30, blockstun: 16, push: 0.9, launch: 8, armor: true, knockdown: true },
       super: { name: "Orage de javelots", clip: "OverhandThrow", startup: 10, active: 24, recovery: 26, damage: 320, reach: [0, 0], hitstun: 40, blockstun: 18, push: 1.2, hits: 3, invuln: [0, 10], knockdown: true, projectile: { speed: 16, life: 70, kind: "bolt", size: 0.45 } },
+      rev: { name: "Tornade des steppes", clip: "Sword_Heavy_Combo", startup: 14, active: 18, recovery: 22, damage: 150, reach: [0.2, 1.6], hitstun: 24, blockstun: 14, push: 0.8, lunge: 1, hits: 3, armor: true, knockdown: true },
+      command: { name: "Talon du yak", clip: "Kick_Axe", startup: 21, active: 4, recovery: 18, damage: 110, reach: [0.3, 1.5], hitstun: 22, blockstun: 14, push: 0.7, level: "high", guardCrush: 1.5 },
     },
   },
   mika: {
@@ -327,6 +347,8 @@ const DATA: Record<FighterId, FighterData> = {
       tech: { name: "Disque boomerang", clip: "OverhandThrow", startup: 11, active: 1, recovery: 20, damage: 80, reach: [0, 0], hitstun: 20, blockstun: 12, push: 0.5, projectile: { speed: 10, life: 80, kind: "star", size: 0.4, back: true } },
       rise: { name: "Vrille rose", clip: "Kick_Body", startup: 2, active: 18, recovery: 22, damage: 120, reach: [-0.4, 1.1], hitstun: 28, blockstun: 14, push: 0.8, launch: 10, hits: 3, invuln: [0, 6], knockdown: true },
       super: { name: "Mille éclats", clip: "Sword_Heavy_Combo", startup: 6, active: 30, recovery: 22, damage: 290, reach: [0.2, 1.6], hitstun: 40, blockstun: 20, push: 1, lunge: 2.4, hits: 6, invuln: [0, 8], knockdown: true },
+      rev: { name: "Disque rasant", clip: "OverhandThrow", startup: 12, active: 1, recovery: 20, damage: 75, reach: [0, 0], hitstun: 20, blockstun: 12, push: 0.5, level: "low", projectile: { speed: 11, life: 80, kind: "star", size: 0.35, color: "#ff7ac8", y: 0.3 } },
+      command: { name: "Scie descendante", clip: "Sword_Regular_C", startup: 18, active: 4, recovery: 15, damage: 70, reach: [0.3, 1.6], hitstun: 19, blockstun: 10, push: 0.5, level: "high" },
     },
   },
   elle: {
@@ -355,6 +377,8 @@ const DATA: Record<FighterId, FighterData> = {
       tech: { name: "Grenade solaire", clip: "OverhandThrow", startup: 14, active: 1, recovery: 22, damage: 96, reach: [0, 0], hitstun: 22, blockstun: 14, push: 0.7, projectile: { speed: 5.5, life: 120, kind: "fire", size: 0.6, color: "#ffb347", y: 0.9 } },
       rise: { name: "Saut propulsé", clip: "NinjaJump_Start", startup: 3, active: 16, recovery: 24, damage: 112, reach: [-0.3, 1.1], hitstun: 28, blockstun: 14, push: 0.8, launch: 10, hits: 2, invuln: [0, 6], knockdown: true },
       super: { name: "Frappe orbitale", clip: "Spell_Simple_Shoot", startup: 20, active: 1, recovery: 28, damage: 290, reach: [0, 0], hitstun: 40, blockstun: 24, push: 1.2, knockdown: true, invuln: [0, 20], projectile: { speed: 20, life: 80, kind: "bolt", size: 0.9, color: "#ff7ab6" } },
+      rev: { name: "Mine éclair", clip: "OverhandThrow", startup: 14, active: 1, recovery: 22, damage: 80, reach: [0, 0], hitstun: 24, blockstun: 12, push: 0.5, knockdown: true, projectile: { speed: 0, life: 150, kind: "fire", size: 0.45, color: "#ffd84a", at: 2.1, y: 0.3 } },
+      command: { name: "Coude tactique", clip: "Backfist_Left", startup: 9, active: 3, recovery: 16, damage: 70, reach: [0.3, 1.3], hitstun: 18, blockstun: 11, push: 0.5, lunge: 0.8 },
     },
   },
 
@@ -382,6 +406,8 @@ const DATA: Record<FighterId, FighterData> = {
       tech: { name: "Garde du fourreau", clip: "Shield_OneShot", startup: 4, active: 18, recovery: 24, damage: 140, reach: [0, 1.6], hitstun: 30, blockstun: 0, push: 1, counter: true, knockdown: true },
       rise: { name: "Lune montante", clip: "Kick_Crescent", startup: 3, active: 14, recovery: 24, damage: 120, reach: [-0.2, 1.3], hitstun: 28, blockstun: 14, push: 0.8, launch: 9, invuln: [0, 7], knockdown: true },
       super: { name: "Coupe de l'aube", clip: "Sword_Dash", startup: 5, active: 8, recovery: 30, damage: 320, reach: [-0.6, 1.6], hitstun: 40, blockstun: 22, push: 1.4, lunge: 4.2, through: true, invuln: [0, 13], knockdown: true },
+      rev: { name: "Trois lunes", clip: "Sword_Heavy_Combo", startup: 12, active: 18, recovery: 22, damage: 135, reach: [0.2, 1.7], hitstun: 24, blockstun: 14, push: 0.8, lunge: 0.8, hits: 3, knockdown: true },
+      command: { name: "Fourreau plongeant", clip: "Sword_Regular_A", startup: 18, active: 3, recovery: 15, damage: 70, reach: [0.3, 1.6], hitstun: 19, blockstun: 10, push: 0.5, lunge: 0.3, level: "high" },
     },
   },
   shura: {
@@ -410,6 +436,8 @@ const DATA: Record<FighterId, FighterData> = {
       tech: { name: "Onibi", clip: "Palms_Thrust", startup: 16, active: 1, recovery: 22, damage: 100, reach: [0, 0], hitstun: 22, blockstun: 14, push: 0.6, projectile: { speed: 6.5, life: 140, kind: "fire", size: 0.6, color: "#9dff3b", y: 1.25 } },
       rise: { name: "Rugissement", clip: "Kick_SpinBack", startup: 5, active: 12, recovery: 26, damage: 125, reach: [-0.6, 1.2], hitstun: 28, blockstun: 16, push: 1.2, launch: 6, armor: true, knockdown: true },
       super: { name: "Festin de l'oni", clip: "Push_Loop", startup: 5, active: 3, recovery: 36, damage: 380, reach: [0, 1], hitstun: 40, blockstun: 0, push: 1.4, lunge: 1.6, grab: true, invuln: [0, 5], knockdown: true },
+      rev: { name: "Onibi rampant", clip: "Spell_Simple_Shoot", startup: 16, active: 1, recovery: 24, damage: 90, reach: [0, 0], hitstun: 24, blockstun: 12, push: 0.5, level: "low", knockdown: true, projectile: { speed: 6, life: 110, kind: "wave", size: 0.6, color: "#ff5a3a", y: 0.3 } },
+      command: { name: "Pilon de l'oni", clip: "Shield_OneShot", startup: 22, active: 4, recovery: 20, damage: 120, reach: [0.3, 1.5], hitstun: 24, blockstun: 16, push: 0.8, level: "high", armor: true, guardCrush: 2 },
     },
   },
   ayame: {
@@ -437,6 +465,8 @@ const DATA: Record<FighterId, FighterData> = {
       tech: { name: "Tourbillon pourpre", clip: "Slide_Start", startup: 7, active: 12, recovery: 18, damage: 95, reach: [0, 1.3], hitstun: 22, blockstun: 12, push: 0.6, lunge: 2.6, level: "low", hits: 2, knockdown: true },
       rise: { name: "Vol de l'iris", clip: "NinjaJump_Start", startup: 2, active: 18, recovery: 22, damage: 118, reach: [-0.3, 1.1], hitstun: 28, blockstun: 14, push: 0.8, launch: 10, hits: 3, invuln: [0, 6], knockdown: true },
       super: { name: "Floraison de lames", clip: "OverhandThrow", startup: 8, active: 25, recovery: 24, damage: 285, reach: [0, 0], hitstun: 40, blockstun: 16, push: 1, hits: 5, invuln: [0, 10], knockdown: true, projectile: { speed: 13, life: 80, kind: "fire", size: 0.35, color: "#ff5fa0", model: "duel_kunai", y: 1.1 } },
+      rev: { name: "Kunaï rasants", clip: "OverhandThrow", startup: 11, active: 8, recovery: 20, damage: 80, reach: [0, 0], hitstun: 18, blockstun: 10, push: 0.4, level: "low", hits: 2, projectile: { speed: 12, life: 70, kind: "bolt", size: 0.25, model: "duel_kunai", y: 0.35 } },
+      command: { name: "Talon de l'iris", clip: "Kick_Axe", startup: 16, active: 3, recovery: 14, damage: 65, reach: [0.3, 1.4], hitstun: 19, blockstun: 10, push: 0.4, lunge: 0.3, level: "high" },
     },
   },
   goro: {
@@ -463,6 +493,8 @@ const DATA: Record<FighterId, FighterData> = {
       tech: { name: "Poing de lave", clip: "Palms_Thrust", startup: 16, active: 1, recovery: 22, damage: 105, reach: [0, 0], hitstun: 22, blockstun: 16, push: 0.8, armor: true, guardCrush: 3, projectile: { speed: 6.5, life: 120, kind: "fire", size: 0.6, color: "#ff5a36", y: 1.2 } },
       rise: { name: "Corne montante", clip: "Uppercut", startup: 5, active: 10, recovery: 26, damage: 145, reach: [0.1, 1.3], hitstun: 30, blockstun: 18, push: 0.9, launch: 6, armor: true, knockdown: true },
       super: { name: "Colère du volcan", clip: "Shield_OneShot", startup: 8, active: 30, recovery: 30, damage: 350, reach: [-1.4, 1.6], hitstun: 40, blockstun: 20, push: 1.4, hits: 5, armor: true, guardCrush: 2, knockdown: true },
+      rev: { name: "Ruée de lave", clip: "Body_Combo", startup: 14, active: 18, recovery: 22, damage: 150, reach: [0.2, 1.4], hitstun: 24, blockstun: 14, push: 0.8, lunge: 1, hits: 3, armor: true, knockdown: true },
+      command: { name: "Marteau du démon", clip: "Sword_Regular_C", startup: 22, active: 4, recovery: 20, damage: 120, reach: [0.3, 1.5], hitstun: 24, blockstun: 16, push: 0.8, level: "high", armor: true },
     },
   },
   rin: {
@@ -491,6 +523,8 @@ const DATA: Record<FighterId, FighterData> = {
       tech: { name: "Griffe de vent", clip: "Spell_Simple_Shoot", startup: 13, active: 1, recovery: 22, damage: 88, reach: [0, 0], hitstun: 20, blockstun: 13, push: 0.5, projectile: { speed: 9, life: 120, kind: "orb", size: 0.4, color: "#ffb02e" } },
       rise: { name: "Saut du roi singe", clip: "NinjaJump_Start", startup: 2, active: 18, recovery: 22, damage: 122, reach: [-0.3, 1.15], hitstun: 28, blockstun: 14, push: 0.8, launch: 10, hits: 3, invuln: [0, 6], knockdown: true },
       super: { name: "Danse du roi singe", clip: "Kick_Double", startup: 5, active: 30, recovery: 24, damage: 295, reach: [-0.4, 1.4], hitstun: 40, blockstun: 20, push: 1.1, lunge: 2.4, launch: 9, hits: 6, invuln: [0, 10], knockdown: true },
+      rev: { name: "Roulade du singe", clip: "Roll", startup: 10, active: 10, recovery: 20, damage: 75, reach: [0, 1.2], hitstun: 0, blockstun: 12, push: 0.5, lunge: 2.2, through: true, level: "low", knockdown: true },
+      command: { name: "Croissant du singe", clip: "Kick_SpinCrescent", startup: 17, active: 4, recovery: 15, damage: 70, reach: [0.3, 1.5], hitstun: 19, blockstun: 10, push: 0.5, level: "high" },
     },
   },
   vesna: {
@@ -516,6 +550,8 @@ const DATA: Record<FighterId, FighterData> = {
       tech: { name: "Collet de chasse", clip: "OverhandThrow", startup: 14, active: 1, recovery: 20, damage: 90, reach: [0, 0], hitstun: 24, blockstun: 14, push: 0.6, level: "low", knockdown: true, projectile: { speed: 0, life: 240, kind: "wave", size: 0.5, y: 0.3, at: 2.6 } },
       rise: { name: "Piqué du rapace", clip: "NinjaJump_Start", startup: 3, active: 16, recovery: 22, damage: 118, reach: [-0.3, 1.15], hitstun: 28, blockstun: 14, push: 0.8, launch: 9, hits: 2, invuln: [0, 6], knockdown: true },
       super: { name: "Tempête de plumes", clip: "OverhandThrow", startup: 9, active: 25, recovery: 24, damage: 290, reach: [0, 0], hitstun: 40, blockstun: 16, push: 1, hits: 5, invuln: [0, 10], knockdown: true, projectile: { speed: 12, life: 90, kind: "star", size: 0.4 } },
+      rev: { name: "Piège à mâchoires", clip: "OverhandThrow", startup: 14, active: 1, recovery: 22, damage: 85, reach: [0, 0], hitstun: 26, blockstun: 12, push: 0.4, level: "low", knockdown: true, projectile: { speed: 0, life: 180, kind: "star", size: 0.4, color: "#c9b27a", at: 2.3, y: 0.2 } },
+      command: { name: "Serre plongeante", clip: "Kick_Axe", startup: 18, active: 3, recovery: 15, damage: 75, reach: [0.3, 1.5], hitstun: 20, blockstun: 11, push: 0.5, level: "high" },
     },
   },
   taila: {
@@ -545,6 +581,8 @@ const DATA: Record<FighterId, FighterData> = {
       tech: { name: "Éclairs jumeaux", clip: "Spell_Simple_Shoot", startup: 11, active: 12, recovery: 20, damage: 96, reach: [0, 0], hitstun: 18, blockstun: 12, push: 0.4, hits: 2, projectile: { speed: 14, life: 80, kind: "bolt", size: 0.35, color: "#7fb8ff", y: 1.2 } },
       rise: { name: "Paratonnerre", clip: "NinjaJump_Start", startup: 3, active: 16, recovery: 22, damage: 116, reach: [-0.3, 1.1], hitstun: 28, blockstun: 14, push: 0.8, launch: 9.5, hits: 2, invuln: [0, 6], knockdown: true },
       super: { name: "Orage d'été", clip: "Sword_Dash", startup: 7, active: 30, recovery: 24, damage: 290, reach: [-0.8, 1.2], hitstun: 40, blockstun: 20, push: 1.1, lunge: 4.5, hits: 5, through: true, invuln: [0, 10], knockdown: true },
+      rev: { name: "Boule d'orage", clip: "Palms_Thrust", startup: 15, active: 1, recovery: 24, damage: 90, reach: [0, 0], hitstun: 22, blockstun: 14, push: 0.5, hits: 2, projectile: { speed: 5, life: 160, kind: "orb", size: 0.55, color: "#9fd8ff", y: 1.1 } },
+      command: { name: "Foudre descendante", clip: "Kick_Crescent", startup: 17, active: 3, recovery: 15, damage: 70, reach: [0.3, 1.5], hitstun: 19, blockstun: 10, push: 0.5, level: "high" },
     },
   },
   kayn: {
@@ -573,6 +611,8 @@ const DATA: Record<FighterId, FighterData> = {
       tech: { name: "Contre-ut", clip: "Shield_OneShot", startup: 3, active: 20, recovery: 22, damage: 130, reach: [0, 1.3], hitstun: 30, blockstun: 0, push: 1, counter: true, knockdown: true },
       rise: { name: "Crescendo", clip: "Kick_SpinCrescent", startup: 5, active: 12, recovery: 26, damage: 112, reach: [-0.5, 1.2], hitstun: 28, blockstun: 14, push: 0.6, hits: 3, invuln: [0, 9], knockdown: true },
       super: { name: "Aria finale", clip: "Spell_Simple_Shoot", startup: 10, active: 24, recovery: 26, damage: 300, reach: [0, 0], hitstun: 40, blockstun: 18, push: 1.2, hits: 3, invuln: [0, 10], knockdown: true, projectile: { speed: 7, life: 140, kind: "wave", size: 1, y: 1, color: "#ffe08a" } },
+      rev: { name: "Écho grave", clip: "Spell_Simple_Shoot", startup: 14, active: 1, recovery: 22, damage: 80, reach: [0, 0], hitstun: 20, blockstun: 12, push: 0.5, level: "low", projectile: { speed: 7, life: 100, kind: "wave", size: 0.55, color: "#b48cff", y: 0.3 } },
+      command: { name: "Point d'orgue", clip: "Sword_Regular_B", startup: 19, active: 4, recovery: 15, damage: 75, reach: [0.3, 1.7], hitstun: 20, blockstun: 11, push: 0.5, level: "high" },
     },
   },
   diane: {
@@ -599,17 +639,41 @@ const DATA: Record<FighterId, FighterData> = {
       tech: { name: "Lame de lumière", clip: "Sword_Regular_B", startup: 15, active: 1, recovery: 22, damage: 96, reach: [0, 0], hitstun: 22, blockstun: 14, push: 0.6, projectile: { speed: 8, life: 110, kind: "wave", size: 0.6, y: 0.9 } },
       rise: { name: "Botte montante", clip: "Kick_Push", startup: 4, active: 10, recovery: 24, damage: 120, reach: [0.1, 1.2], hitstun: 28, blockstun: 16, push: 0.8, launch: 7, invuln: [0, 5], knockdown: true },
       super: { name: "Jugement d'argent", clip: "Sword_Heavy_Combo", startup: 10, active: 20, recovery: 30, damage: 320, reach: [0.2, 2.8], hitstun: 40, blockstun: 20, push: 1.3, hits: 3, armor: true, invuln: [0, 10], knockdown: true },
+      rev: { name: "Parade du serment", clip: "Sword_Block", startup: 4, active: 16, recovery: 24, damage: 130, reach: [0, 1.6], hitstun: 30, blockstun: 0, push: 1, counter: true, knockdown: true },
+      command: { name: "Taille plongeante", clip: "Sword_Regular_B", startup: 20, active: 4, recovery: 16, damage: 80, reach: [0.3, 1.8], hitstun: 20, blockstun: 11, push: 0.5, level: "high" },
     },
   },
 };
 
 /** Coups communs : bas et balayage tirés des coups rapide et fort, projection selon la puissance. */
+/** Renforcée : plus rapide, plus forte, un coup de plus, renverse ; blindée au corps à corps, tir plus vif et plus gros. */
+function reinforce(mv: Move): Move {
+  const startup = Math.max(Math.min(3, mv.startup), mv.startup - 2);
+  return {
+    ...mv,
+    ex: true,
+    startup,
+    damage: Math.round(mv.damage * 1.3),
+    hits: (mv.hits ?? 1) + 1,
+    active: mv.active + (mv.counter ? 8 : mv.hits || mv.projectile ? 0 : 4),
+    hitstun: mv.hitstun + 4,
+    knockdown: true,
+    guardCrush: (mv.guardCrush ?? 1) * 1.5,
+    ...(mv.invuln ? { invuln: [mv.invuln[0], mv.invuln[1] + 4] as [number, number] } : mv.projectile || mv.counter ? {} : { armor: true }),
+    ...(mv.projectile ? { projectile: { ...mv.projectile, speed: mv.projectile.speed * 1.25, size: mv.projectile.size * 1.25 } } : {}),
+  };
+}
+
 function complete(d: FighterData): FighterDef {
   const { light, heavy } = d.moves;
   return {
     ...d,
     moves: {
       ...d.moves,
+      exSpecial: reinforce(d.moves.special),
+      exTech: reinforce(d.moves.tech),
+      exRise: reinforce(d.moves.rise),
+      exRev: reinforce(d.moves.rev),
       // Un coup de pied ne se donne pas accroupi : le coup bas reprend alors un jab.
       low: { name: "Coup bas", clip: `Crouch:${light.clip.startsWith("Kick_") ? "Jab" : light.clip}`, startup: light.startup, active: light.active, recovery: light.recovery + 1, damage: Math.round(light.damage * 0.8), reach: [light.reach[0], light.reach[1]], hitstun: light.hitstun, blockstun: light.blockstun, push: light.push, level: "low" },
       sweep: { name: "Balayage", clip: "Slide_Start", startup: heavy.startup + 2, active: 6, recovery: heavy.recovery + 8, damage: Math.round(heavy.damage * 0.7), reach: [0.2, Math.max(1.5, heavy.reach[1])], hitstun: 0, blockstun: heavy.blockstun, push: 0.6, level: "low", knockdown: true },
@@ -623,4 +687,6 @@ export const FIGHTER_IDS = Object.keys(FIGHTERS) as FighterId[];
 
 /** « de Sora », « d'Elle » : élision devant une voyelle. */
 export const ofName = (name: string) => (/^[aeiouyéèêàâîôû]/i.test(name) ? `d'${name}` : `de ${name}`);
-export const MOVE_IDS: MoveId[] = ["light", "heavy", "special", "tech", "rise", "super", "low", "sweep", "throw"];
+export const MOVE_IDS: MoveId[] = ["light", "heavy", "special", "tech", "rise", "rev", "command", "super", "low", "sweep", "throw", "exSpecial", "exTech", "exRise", "exRev"];
+/** Technique renforcée correspondant à une technique. */
+export const EX_OF: Partial<Record<MoveId, ExMoveId>> = { special: "exSpecial", tech: "exTech", rise: "exRise", rev: "exRev" };
