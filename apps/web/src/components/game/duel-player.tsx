@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { CARD, FighterCard, FighterSummary, Versus } from "./fighter-card";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from "react";
-import { Btn, FIGHTERS, FIGHTER_IDS, METER_MAX, ofName, ROUNDS_TO_WIN, STAGES, STAGE_IDS, type Difficulty, type DuelHandle, type Dummy, type DuelLink, type DuelMode, type DuelState, type FighterId, type Move, type MoveId, type RoundHow, type StageId } from "@nexus/lantern-duel";
+import { Btn, FIGHTERS, FIGHTER_IDS, fightScore, METER_MAX, ofName, ROUNDS_TO_WIN, STAGES, STAGE_IDS, type Difficulty, type DuelHandle, type Dummy, type DuelLink, type DuelMode, type DuelState, type FighterId, type Move, type MoveId, type RoundHow, type StageId } from "@nexus/lantern-duel";
 
 const coarse = (cb: () => void) => {
   const mq = matchMedia("(pointer: coarse)");
@@ -16,6 +16,25 @@ type SetupMode = DuelMode | "arcade";
 type Setup = { mode: SetupMode; p1: FighterId; p2: FighterId | "random"; stage: StageId | "random"; difficulty: Difficulty; dummy: Dummy };
 /** Arcade : un tiers d'adversaires faciles, puis normaux, les derniers difficiles. */
 const arcadeLevel = (at: number, total: number): Difficulty => (at < total * 0.3 ? "easy" : at < total * 0.7 ? "normal" : "hard");
+/** Arcade : meilleur score par combattant, gardé sur l'appareil. */
+const recordKey = (id: FighterId) => `nexus:duel:arcade:best:${id}`;
+const recordListeners = new Set<() => void>();
+const subscribeRecord = (cb: () => void) => {
+  recordListeners.add(cb);
+  addEventListener("storage", cb);
+  return () => {
+    recordListeners.delete(cb);
+    removeEventListener("storage", cb);
+  };
+};
+const readRecord = (id: FighterId) => {
+  try {
+    return Number(localStorage.getItem(recordKey(id))) || 0;
+  } catch {
+    return 0;
+  }
+};
+const points = (n: number) => n.toLocaleString("fr-FR");
 const pick = <T,>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)]!;
 const DUMMIES: { id: Dummy; label: string }[] = [
   { id: "stand", label: "Immobile" },
@@ -240,7 +259,7 @@ export function DuelPlayer({ online }: { online?: OnlineFight } = {}) {
   const [setup, setSetup] = useState<Setup>({ mode: "cpu", p1: "tetsu", p2: "random", stage: "random", difficulty: "normal", dummy: "stand" });
   const [localFight, setFight] = useState<{ p1: FighterId; p2: FighterId; stage: StageId; key: number; difficulty?: Difficulty } | null>(null);
   /** Arcade : ordre des adversaires et rang du combat en cours. */
-  const [ladder, setLadder] = useState<{ order: FighterId[]; at: number } | null>(null);
+  const [ladder, setLadder] = useState<{ order: FighterId[]; at: number; banked: number; continues: number } | null>(null);
   const fight = online ? { p1: online.p1, p2: online.p2, stage: online.stage, key: online.key } : localFight;
   const fightKey = fight?.key ?? null;
   const [state, setState] = useState<DuelState | null>(null);
@@ -291,11 +310,28 @@ export function DuelPlayer({ online }: { online?: OnlineFight } = {}) {
 
   useEffect(() => handleRef.current?.setMuted(muted), [muted, state?.phase]);
 
+  const over = state?.phase === "over";
+  const arcade = !online && setup.mode === "arcade" ? ladder : null;
+  const arcadeWon = !!arcade && over && state?.winner === 0;
+  const arcadeDone = arcadeWon && arcade.at === arcade.order.length - 1;
+  const earned = arcadeWon ? fightScore(state.results) : null;
+  const arcadeTotal = (arcade?.banked ?? 0) + (earned?.total ?? 0);
+  const record = useSyncExternalStore(subscribeRecord, () => readRecord(setup.p1), () => 0);
+  useEffect(() => {
+    if (!arcadeDone || arcadeTotal <= readRecord(setup.p1)) return;
+    try {
+      localStorage.setItem(recordKey(setup.p1), String(arcadeTotal));
+    } catch {
+      return;
+    }
+    for (const cb of recordListeners) cb();
+  }, [arcadeDone, arcadeTotal, setup.p1]);
+
   const stageFor = () => (setup.stage === "random" ? pick(STAGE_IDS) : setup.stage);
-  const launchArcade = (order: FighterId[], at: number) => {
+  const launchArcade = (order: FighterId[], at: number, banked = 0, continues = 0) => {
     setState(null);
     setError(null);
-    setLadder({ order, at });
+    setLadder({ order, at, banked, continues });
     setFight({ p1: setup.p1, p2: order[at]!, stage: stageFor(), key: Date.now(), difficulty: arcadeLevel(at, order.length) });
   };
   const start = () => {
@@ -394,7 +430,9 @@ export function DuelPlayer({ online }: { online?: OnlineFight } = {}) {
             </p>
             <FighterPicker name="duel-p1" legend="Joueur 1 : votre combattant" value={setup.p1} onChange={(v) => setSetup((s) => ({ ...s, p1: v as FighterId }))} />
             {setup.mode === "arcade" ? (
-              <p className="rounded-2xl bg-ivory/5 p-4 text-sm">Les {FIGHTER_IDS.length - 1} autres combattants à la suite, dans le désordre : faciles d’abord, de plus en plus coriaces. Une défaite se rejoue.</p>
+              <p className="rounded-2xl bg-ivory/5 p-4 text-sm">Les {FIGHTER_IDS.length - 1} autres combattants à la suite, dans le désordre : faciles d’abord, de plus en plus coriaces. Une défaite se rejoue. Chaque manche gagnée rapporte des points, avec des bonus de santé, de temps, de parfait et de furie.
+                {record > 0 && <span className="mt-1 block text-[#ffe0b0]">Record avec {FIGHTERS[setup.p1].name} : {points(record)} points</span>}
+              </p>
             ) : (
               <FighterPicker
                 name="duel-p2"
@@ -491,13 +529,9 @@ export function DuelPlayer({ online }: { online?: OnlineFight } = {}) {
 
   const phase = state?.phase ?? "loading";
   const [a, b] = state?.fighters ?? [];
-  const over = phase === "over";
   /** Issues des manches gagnées par un joueur (une égalité compte pour les deux). */
   const wonBy = (i: number) => (state?.results ?? []).filter((r) => r.winner === i || r.winner === null).map((r) => r.how);
   const training = !online && setup.mode === "training";
-  const arcade = !online && setup.mode === "arcade" ? ladder : null;
-  const arcadeWon = !!arcade && over && state?.winner === 0;
-  const arcadeDone = arcadeWon && arcade.at === arcade.order.length - 1;
 
   return (
     <main id="contenu" className="fixed inset-0 bg-[#1b1534] text-ivory select-none">
@@ -598,6 +632,7 @@ export function DuelPlayer({ online }: { online?: OnlineFight } = {}) {
               <p className="rounded-full bg-void/60 px-2 text-xs tabular-nums backdrop-blur">
                 <span className="sr-only">Arcade : combat </span>
                 {arcade.at + 1}/{arcade.order.length}
+                {arcade.banked > 0 && ` · ${points(arcade.banked)} points`}
               </p>
             )}
             {!over && (
@@ -706,7 +741,7 @@ export function DuelPlayer({ online }: { online?: OnlineFight } = {}) {
       )}
 
       {over && a && b && (
-        <section aria-labelledby="duel-result" className="absolute inset-x-3 bottom-6 mx-auto max-w-md rounded-2xl bg-void/85 p-5 text-center backdrop-blur">
+        <section aria-labelledby="duel-result" className="absolute inset-x-3 bottom-6 mx-auto max-h-[calc(100dvh-3rem)] max-w-md overflow-y-auto rounded-2xl bg-void/85 p-5 text-center backdrop-blur">
           <h2 id="duel-result" className="font-display text-3xl">
             {arcadeDone ? "Arcade terminée !" : state?.winner === null ? "Match nul" : `${state?.winner === 0 ? a.name : b.name} gagne le duel`}
           </h2>
@@ -715,6 +750,27 @@ export function DuelPlayer({ online }: { online?: OnlineFight } = {}) {
               <blockquote className="font-display text-lg text-[#ffe0b0]">« {FIGHTERS[(state.winner === 0 ? a : b).id].quote} »</blockquote>
               <figcaption className="text-xs text-silver">{state.winner === 0 ? a.name : b.name}</figcaption>
             </figure>
+          )}
+          {earned && (
+            <dl aria-label="Points du combat" className="mx-auto mt-3 grid max-w-xs grid-cols-[1fr_auto] gap-x-4 text-left text-sm tabular-nums">
+              {(
+                [
+                  ["Manches gagnées", earned.win],
+                  ["Bonus de santé", earned.life],
+                  ["Bonus de temps", earned.time],
+                  ["Parfaits et furies", earned.finish],
+                ] as const
+              ).map(([label, n]) => (
+                <div key={label} className="contents">
+                  <dt className="text-silver">{label}</dt>
+                  <dd className="text-right">{points(n)}</dd>
+                </div>
+              ))}
+              <div className="contents font-semibold">
+                <dt>Score de l’arcade</dt>
+                <dd className="text-right text-[#ffe0b0]">{points(arcadeTotal)}</dd>
+              </div>
+            </dl>
           )}
           {!!state?.results.length && (
             <ol className="mt-2 text-xs text-silver">
@@ -727,7 +783,7 @@ export function DuelPlayer({ online }: { online?: OnlineFight } = {}) {
           )}
           <p className="mt-1 text-sm text-silver">
             {arcadeDone
-              ? `${a.name} a vaincu les ${arcade.order.length} combattants.`
+              ? `${a.name} a vaincu les ${arcade.order.length} combattants avec ${arcade.continues ? `${arcade.continues} continu${arcade.continues > 1 ? "s" : ""}` : "aucun continu"}. ${arcadeTotal >= record ? "Nouveau record !" : `Record : ${points(record)} points.`}`
               : arcade
                 ? `Combat ${arcade.at + 1} sur ${arcade.order.length} ${arcadeWon ? "remporté" : "à rejouer"} · manches ${a.rounds} – ${b.rounds}`
                 : `Manches : ${a.name} ${a.rounds} – ${b.rounds} ${b.name}`}
@@ -740,12 +796,20 @@ export function DuelPlayer({ online }: { online?: OnlineFight } = {}) {
                     Rejouer l’arcade
                   </button>
                 ) : arcadeWon ? (
-                  <button type="button" className="btn-primary" autoFocus onClick={() => launchArcade(arcade.order, arcade.at + 1)}>
+                  <button type="button" className="btn-primary" autoFocus onClick={() => launchArcade(arcade.order, arcade.at + 1, arcadeTotal, arcade.continues)}>
                     Combat suivant : {FIGHTERS[arcade.order[arcade.at + 1]!].name}
                   </button>
                 ) : (
-                  <button type="button" className="btn-primary" autoFocus onClick={rematch}>
-                    Réessayer
+                  <button
+                    type="button"
+                    className="btn-primary"
+                    autoFocus
+                    onClick={() => {
+                      setLadder({ ...arcade, continues: arcade.continues + 1 });
+                      rematch();
+                    }}
+                  >
+                    Continuer
                   </button>
                 )}
                 <button type="button" className="btn-ghost" onClick={backToSelect}>

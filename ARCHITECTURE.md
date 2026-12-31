@@ -118,6 +118,8 @@ ai.ts         ordinateur en trois niveaux (temps de réaction, garde, enchaînem
               immobile, en garde, qui saute ou qui riposte ; saisie de commande contre une garde tenue, parade sur un coup qui part de près,
               ruée traversante à mi-distance ; l'arcade (côté interface) enchaîne tous les autres combattants,
               faciles, puis normaux, puis difficiles
+score.ts      barème de l'arcade : 10 000 par manche gagnée, santé et secondes restantes (gardées dans `RoundResult`), parfait et furie ;
+              l'interface cumule les combats gagnés, compte les continus et garde le record par combattant sur l'appareil
 game.ts       rendu Three.js vu de côté : positions interpolées entre deux images du sim, demi-tours adoucis, gestes fondus
               même quand un coup rejoue le même clip (seconde instance), chaînes alternant les gestes, étincelles, flammes des attaques de zone, anneau de parade, secousses,
               ralenti du K.-O. décisif, annonces de fin de manche ; en entraînement, historique des entrées du joueur 1 et
