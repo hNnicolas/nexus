@@ -1366,6 +1366,50 @@
     "use": "Froissements des gestes, saisies et lancers de Lantern Duel"
   },
   {
+    "name": "Female RPG Voice Starter Pack",
+    "authors": [
+      "cicifyre"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://opengameart.org/content/female-rpg-voice-starter-pack",
+    "source": "OpenGameArt (miroir GitHub zuujis-cc0)",
+    "game": "lantern-duel",
+    "use": "Voix des combattantes de Lantern Duel : cris d'attaque, coups reçus, élans"
+  },
+  {
+    "name": "Male Grunt/Yelling sounds",
+    "authors": [
+      "HaelDB"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://opengameart.org/content/male-gruntyelling-sounds",
+    "source": "OpenGameArt (miroir GitHub zuujis-cc0)",
+    "game": "lantern-duel",
+    "use": "Voix des combattants de Lantern Duel : cris d'attaque, coups reçus, K.-O."
+  },
+  {
+    "name": "15 vocal male strain/hurt/pain/jump sounds",
+    "authors": [
+      "qubodup"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://opengameart.org/content/15-vocal-male-strainhurtpainjump-sounds",
+    "source": "OpenGameArt (miroir GitHub zuujis-cc0)",
+    "game": "lantern-duel",
+    "use": "Voix d'un combattant de Lantern Duel : efforts et coups reçus"
+  },
+  {
+    "name": "Voiceover Pack: Fighter",
+    "authors": [
+      "Kenney"
+    ],
+    "license": "CC0 1.0",
+    "url": "https://kenney.nl/assets/voiceover-pack-fighter",
+    "source": "Kenney (miroir GitHub zuujis-cc0)",
+    "game": "lantern-duel",
+    "use": "Annonceur de Lantern Duel : manches, combattez, parfait, temps, victoire"
+  },
+  {
     "name": "Music Jingles",
     "authors": [
       "Kenney"

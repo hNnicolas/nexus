@@ -11,6 +11,7 @@ import { applyGaze, createGaze, mixamoName, retargetToMixamo, type Gaze } from "
 import { FIGHTERS, ofName, type FighterId } from "./fighters";
 import { HASH_EVERY, Lockstep, stateHash, type DuelLink } from "./netplay";
 import { STAGES, type StageId } from "./stages";
+import { ANNOUNCER, VOICES, voiceFiles } from "./voices";
 import { Btn, FPS, GUARD_MAX, INTRO_FIRST, METER_MAX, ROUNDS_TO_WIN, STAGE_HALF, STUN_MAX, TAUNT_FRAMES, createMatch, stepMatch, timerSeconds, type Fighter, type Match, type MatchEvent, type MatchPhase, type RoundResult } from "./sim";
 
 export type DuelMode = "cpu" | "versus" | "training";
@@ -128,7 +129,7 @@ type Sfx = keyof typeof SFX;
  * Sons chargés seulement quand le son est actif ; tant qu'un fichier n'est pas décodé (ou si le navigateur ne lit pas l'OGG),
  * une tonalité synthétique le remplace. Le panoramique suit la position du coup sur la scène.
  */
-function createAudio(base: string) {
+function createAudio(base: string, extra: string[] = []) {
   let ctx: AudioContext | null = null;
   let out: AudioNode | null = null;
   let muted = false;
@@ -151,7 +152,7 @@ function createAudio(base: string) {
     if (muted || loading) return;
     loading = true;
     const c = context();
-    for (const file of new Set(Object.values(SFX).flat()))
+    for (const file of new Set([...Object.values(SFX).flat(), ...extra]))
       fetch(`${base}/audio/${file}`)
         .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.statusText))))
         .then((data) => c.decodeAudioData(data))
@@ -189,6 +190,29 @@ function createAudio(base: string) {
     src.start(c.currentTime + at);
     return true;
   };
+  /** Voix d'un combattant : une seule à la fois, la nouvelle coupe la précédente. */
+  const voices: (AudioBufferSourceNode | null)[] = [null, null];
+  const say = (who: 0 | 1 | null, takes: string[], { gain = 1, rate = 1, x = 0, at = 0 } = {}) => {
+    if (muted || !takes.length) return;
+    prepare();
+    const buf = buffers.get(takes[Math.floor(Math.random() * takes.length)]!);
+    if (!buf) return;
+    const c = context();
+    const src = c.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.value = rate * (who === null ? 1 : 0.97 + Math.random() * 0.06);
+    const g = c.createGain();
+    g.gain.value = gain;
+    const pan = c.createStereoPanner();
+    pan.pan.value = THREE.MathUtils.clamp(x / 7, -0.8, 0.8);
+    src.connect(g).connect(pan).connect(out!);
+    if (who !== null) {
+      voices[who]?.stop();
+      voices[who] = src;
+      src.onended = () => voices[who] === src && (voices[who] = null);
+    }
+    src.start(c.currentTime + at);
+  };
   const sfx = (name: Sfx, fallback: () => void, o?: Parameters<typeof play>[1]) => {
     if (muted) return;
     prepare();
@@ -200,6 +224,8 @@ function createAudio(base: string) {
       if (!m) prepare();
     },
     prepare,
+    voice: (who: 0 | 1, takes: string[], o?: { gain?: number; rate?: number; x?: number }) => say(who, takes, o),
+    announcer: (file: string, at = 0) => say(null, [file], { gain: 0.9, at }),
     swing: () => sfx("swing", () => tone(420, 0, 0.09, 0.03, "sine", 0.5), { gain: 0.5 }),
     grab: () => sfx("grab", () => tone(300, 0, 0.12, 0.04, "sine", 0.6), { gain: 0.8 }),
     hit: (heavy: boolean, x = 0) =>
@@ -336,7 +362,15 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
   scene.background = new THREE.Color(stage.sky);
   scene.fog = new THREE.Fog(stage.dome?.horizon ?? stage.sky, 14, 40);
   const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 80);
-  const audio = createAudio(opts.assetBase);
+  const voiceOf = [opts.p1, opts.p2].map((id) => ({ ...FIGHTERS[id].voice, set: VOICES[FIGHTERS[id].voice.id] }));
+  const audio = createAudio(opts.assetBase, [...voiceOf.flatMap((v) => voiceFiles(v.set)), ...(opts.mode === "training" ? [] : Object.values(ANNOUNCER).flat())]);
+  /** Cri d'un combattant à sa hauteur ; `chance` pour ne pas crier à chaque coup rapide. */
+  const shout = (who: 0 | 1, pick: (v: (typeof voiceOf)[number]["set"]) => string[], { chance = 1, gain = 1, rate = 1 } = {}) => {
+    if (Math.random() > chance) return;
+    const v = voiceOf[who]!;
+    audio.voice(who, pick(v.set), { gain, rate: v.pitch * rate, x: match.f[who].x });
+  };
+  const announcer = (file: string, at = 0) => !match.training && audio.announcer(file, at);
   const disposables: { dispose(): void }[] = [];
   const keep = <T extends { dispose(): void }>(d: T) => (disposables.push(d), d);
   if (stage.dome) {
@@ -934,15 +968,21 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
 
   const handleEvents = (events: MatchEvent[]) => {
     for (const e of events) {
-      if (e.type === "round") say(match.training ? "Entraînement" : e.final ? "Manche décisive" : `Manche ${e.round}`, 1.3);
-      else if (e.type === "fight") {
+      if (e.type === "round") {
+        say(match.training ? "Entraînement" : e.final ? "Manche décisive" : `Manche ${e.round}`, 1.3);
+        announcer(e.final ? ANNOUNCER.final : ANNOUNCER.round[Math.min(e.round, 3) - 1]!);
+      } else if (e.type === "fight") {
         audio.bell();
+        announcer(ANNOUNCER.fight);
         say("Combattez !", 0.9);
       } else if (e.type === "attack") {
         audio.swing();
         // Nom des techniques réservé aux lecteurs d'écran : l'écran reste au combat.
         const who = match.f[e.who];
         const mv = who.def.moves[e.move];
+        if (e.move === "light" || e.move === "low") shout(e.who, (v) => v.attack, { chance: 0.55, gain: 0.75 });
+        else if (e.move === "heavy" || e.move === "sweep" || e.move === "command" || e.move === "throw") shout(e.who, (v) => v.attack, { gain: 0.9 });
+        else shout(e.who, (v) => v.strong, { gain: e.move === "super" ? 1.15 : 1, rate: e.move === "super" ? 0.95 : 1 });
         if (mv.ex) {
           // Technique renforcée : éclat doré et mention brève, comme une furie en plus petit.
           spark(who.x, 1.2, "#ffd76b", 28);
@@ -979,6 +1019,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
         announce = `Parade ${ofName(match.f[e.who].def.name)}`;
       } else if (e.type === "rise") {
         audio.swing();
+        shout(e.who, (v) => v.effort, { gain: 0.7 });
         puff(T.smoke, "#d9cbb0", e.x, 0.2, 0.9, 0.45, { vx: e.back ? -match.f[e.who].facing * 1.5 : 0, vy: 0.3, grow: 1.4, alpha: 0.5 });
         announce = `${match.f[e.who].def.name} se relève ${e.back ? "en roulant en arrière" : "aussitôt"}`;
       } else if (e.type === "taunt") {
@@ -988,6 +1029,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
         announce = `Provocation ${ofName(who.def.name)} : jauge de furie adverse entamée`;
       } else if (e.type === "tech") {
         audio.block(e.x);
+        shout(e.who, (v) => v.effort, { gain: 0.8 });
         spark(e.x, e.y, "#ffffff", 16);
         say("Dégagement !", 0.8);
       }
@@ -999,7 +1041,10 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
       } else if (e.type === "hit") {
         lastDamage = e.damage;
         if (e.blocked) audio.block(e.x);
-        else audio.hit(e.heavy, e.x);
+        else {
+          audio.hit(e.heavy, e.x);
+          shout((1 - e.who) as 0 | 1, (v) => v.hurt, { chance: e.heavy ? 1 : 0.5, gain: e.heavy ? 0.95 : 0.75 });
+        }
         spark(e.x, e.y, e.blocked ? "#8fd3ff" : e.heavy ? "#ffb347" : "#fff1c2", e.blocked ? 10 : e.heavy ? 26 : 16);
         burst(e.x, e.y, e.heavy ? "#ffb347" : "#fff1c2", e.heavy, e.blocked);
         if (!e.blocked && !opts.reducedMotion) shake = e.counter ? 0.22 : e.heavy ? 0.16 : 0.07;
@@ -1020,6 +1065,10 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
         }
       } else if (e.type === "ko") {
         audio.ko(e.timeout || e.loser === null ? null : match.f[e.loser].x);
+        if (e.loser !== null) shout(e.loser, (v) => [v.ko], { gain: 1.1, rate: voiceOf[e.loser]!.set.koRate ?? 1 });
+        if (e.timeout) announcer(ANNOUNCER.time);
+        if (e.how === "perfect") announcer(ANNOUNCER.perfect, 1.1);
+        else if (e.how === "draw") announcer(ANNOUNCER.draw, 1.1);
         say(e.timeout ? "Temps écoulé !" : e.loser === null ? "Double K.-O. !" : "K.-O. !", 1.2);
         // Les manches sont déjà comptées quand l'événement arrive ici.
         const decisive = match.f.some((f) => f.rounds >= ROUNDS_TO_WIN);
@@ -1031,6 +1080,7 @@ export function mountDuel(container: HTMLElement, opts: DuelOptions): DuelHandle
         setTimeout(() => !disposed && (announce = text), 1600);
       } else if (e.type === "match") {
         audio.win();
+        if (opts.mode === "cpu" && e.winner !== null) announcer(e.winner === 0 ? ANNOUNCER.win : ANNOUNCER.lose, 0.8);
         say(e.winner === null ? "Match nul !" : `${match.f[e.winner].def.name} gagne le duel !`, 9999);
       }
     }

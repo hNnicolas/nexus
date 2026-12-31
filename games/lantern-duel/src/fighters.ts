@@ -1,4 +1,5 @@
 import type { Prop, PropModel } from "./props";
+import type { VoiceId } from "./voices";
 
 /** Une attaque : durées en images (60 par seconde), distances en mètres devant le combattant. */
 export interface Move {
@@ -100,6 +101,8 @@ export interface FighterDef {
   emblem: string;
   /** Armes et objets tenus en main. */
   props?: Prop[];
+  /** Voix et sa hauteur (vitesse de lecture). */
+  voice: { id: VoiceId; pitch: number };
   color: string;
   health: number;
   walk: number;
@@ -126,6 +129,7 @@ const DATA: Record<FighterId, FighterData> = {
     walkClip: "Walk_Guard",
     art: { clip: "Shield_Dash", t: 0.45 },
     emblem: "鉄",
+    voice: { id: "m3", pitch: 1.0 },
     color: "#7fb4ff",
     health: 1000,
     walk: 3.2,
@@ -157,6 +161,7 @@ const DATA: Record<FighterId, FighterData> = {
     walkClip: "Walk_Guard",
     art: { clip: "Sword_Dash", t: 0.45 },
     emblem: "拳",
+    voice: { id: "m4", pitch: 0.9 },
     color: "#ff9b5e",
     health: 1150,
     walk: 2.6,
@@ -186,6 +191,7 @@ const DATA: Record<FighterId, FighterData> = {
     art: { clip: "Spell_Simple_Shoot", t: 0.35 },
     emblem: "薔",
     props: [{ model: "duel_chochin", hand: "Left" }],
+    voice: { id: "f3", pitch: 1.04 },
     color: "#e8364f",
     health: 900,
     walk: 2.9,
@@ -218,6 +224,7 @@ const DATA: Record<FighterId, FighterData> = {
     walkClip: "Walk_Guard",
     art: { clip: "Melee_Hook", t: 0.45 },
     emblem: "楓",
+    voice: { id: "f2", pitch: 1.06 },
     color: "#7fe0b0",
     health: 900,
     walk: 3.8,
@@ -248,6 +255,7 @@ const DATA: Record<FighterId, FighterData> = {
     art: { clip: "Punch_Cross", t: 0.45 },
     emblem: "影",
     props: [{ model: "duel_shuriken", hand: "Right" }],
+    voice: { id: "m1", pitch: 1.05 },
     color: "#ffd166",
     health: 950,
     walk: 3.3,
@@ -278,6 +286,7 @@ const DATA: Record<FighterId, FighterData> = {
     walkClip: "Walk_Guard",
     art: { clip: "Sword_Dash", t: 0.45 },
     emblem: "機",
+    voice: { id: "m5", pitch: 1.08 },
     color: "#2ee6c5",
     health: 980,
     walk: 3.4,
@@ -307,6 +316,7 @@ const DATA: Record<FighterId, FighterData> = {
     introClip: "Intro_Rise",
     art: { clip: "Shield_Dash", t: 0.45 },
     emblem: "狼",
+    voice: { id: "f3", pitch: 0.92 },
     color: "#e05a5a",
     health: 1080,
     walk: 2.9,
@@ -334,6 +344,7 @@ const DATA: Record<FighterId, FighterData> = {
     winClip: "Victory_Jump",
     art: { clip: "Sword_Dash", t: 0.45 },
     emblem: "旋",
+    voice: { id: "f1", pitch: 1.0 },
     color: "#5ad1e6",
     health: 880,
     walk: 3.9,
@@ -364,6 +375,7 @@ const DATA: Record<FighterId, FighterData> = {
     walkClip: "Walk_Guard",
     art: { clip: "OverhandThrow", t: 0.4 },
     emblem: "隼",
+    voice: { id: "f2", pitch: 1.0 },
     color: "#ff7ab6",
     health: 880,
     walk: 3.8,
@@ -393,6 +405,7 @@ const DATA: Record<FighterId, FighterData> = {
     introClip: "Intro_Rise",
     art: { clip: "Sword_Regular_C", t: 0.45 },
     emblem: "茜",
+    voice: { id: "f3", pitch: 0.98 },
     color: "#ff8fab",
     health: 980,
     walk: 3.3,
@@ -423,6 +436,7 @@ const DATA: Record<FighterId, FighterData> = {
     tauntClip: "Taunt_Beckon",
     art: { clip: "Palms_Thrust", t: 0.45 },
     emblem: "鬼",
+    voice: { id: "f3", pitch: 0.86 },
     color: "#b6ff3b",
     health: 1120,
     walk: 2.7,
@@ -452,6 +466,7 @@ const DATA: Record<FighterId, FighterData> = {
     art: { clip: "Melee_Hook", t: 0.45 },
     emblem: "菖",
     props: [{ model: "duel_kunai", hand: "Right" }, { model: "duel_kunai", hand: "Left", reverse: true }],
+    voice: { id: "f2", pitch: 1.1 },
     color: "#d94dff",
     health: 870,
     walk: 3.8,
@@ -480,6 +495,7 @@ const DATA: Record<FighterId, FighterData> = {
     tauntClip: "Taunt_Beckon",
     art: { clip: "Shield_Dash", t: 0.45 },
     emblem: "剛",
+    voice: { id: "m2", pitch: 0.88 },
     color: "#ff5a36",
     health: 1080,
     walk: 2.7,
@@ -510,6 +526,7 @@ const DATA: Record<FighterId, FighterData> = {
     walkClip: "Walk_Guard",
     art: { clip: "Melee_Hook", t: 0.45 },
     emblem: "猿",
+    voice: { id: "f1", pitch: 1.08 },
     color: "#ffb02e",
     health: 890,
     walk: 3.7,
@@ -537,6 +554,7 @@ const DATA: Record<FighterId, FighterData> = {
     winClip: "Victory_Fist",
     art: { clip: "Spell_Simple_Shoot", t: 0.35 },
     emblem: "翼",
+    voice: { id: "f2", pitch: 0.94 },
     color: "#ff6f91",
     health: 900,
     walk: 3.4,
@@ -568,6 +586,7 @@ const DATA: Record<FighterId, FighterData> = {
     walkClip: "Walk_Guard",
     art: { clip: "Punch_Cross", t: 0.4 },
     emblem: "嵐",
+    voice: { id: "f1", pitch: 0.94 },
     color: "#4f8dff",
     health: 880,
     walk: 3.8,
@@ -598,6 +617,7 @@ const DATA: Record<FighterId, FighterData> = {
     walkClip: "Walk_Guard",
     art: { clip: "Spell_Simple_Shoot", t: 0.4 },
     emblem: "歌",
+    voice: { id: "f3", pitch: 1.1 },
     color: "#f2c94c",
     health: 940,
     walk: 3.2,
@@ -626,6 +646,7 @@ const DATA: Record<FighterId, FighterData> = {
     introClip: "Bow",
     art: { clip: "Sword_Heavy_Combo", t: 0.3 },
     emblem: "誓",
+    voice: { id: "f2", pitch: 0.9 },
     color: "#7c9cff",
     health: 1000,
     walk: 3.1,

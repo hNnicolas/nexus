@@ -7,6 +7,7 @@ import { dedup, mergeDocuments, meshopt, metalRough, prune, resample, simplify, 
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from "meshoptimizer";
 import sharp from "sharp";
 import { DRIVEN, concat, parseBvh, retarget } from "./bvh.mjs";
+import { toOgg } from "./audio.mjs";
 import { ASSETS, CACHE, exists, loadSources, outputDir } from "./lib.mjs";
 
 /** Budget triangles par modèle de décor : au-delà, simplification meshopt. */
@@ -515,12 +516,14 @@ async function optimizeSprites(asset, src, out) {
   return { files: [file] };
 }
 
-/** Sons : fichiers OGG Vorbis d'origine (déjà légers), aplatis en « <id>_<nom>.ogg ». */
+/** Sons aplatis en « <id>_<chemin>.ogg » : OGG d'origine copiés tels quels, WAV et FLAC nettoyés et encodés. */
 async function optimizeSounds(asset, src, out) {
   const files = [];
   for (const file of asset.files) {
-    const dest = join(out, `${asset.id}_${file.split("/").pop()}`);
-    await copyFile(join(src, file), dest);
+    const name = file.replace(/\.(ogg|wav|flac)$/i, "").toLowerCase().replace(/[^a-z0-9_.-]+/g, "_");
+    const dest = join(out, `${asset.id}_${name}.ogg`);
+    if (/\.ogg$/i.test(file)) await copyFile(join(src, file), dest);
+    else await toOgg(join(src, file), dest);
     files.push(dest);
   }
   return { files };
